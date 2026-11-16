@@ -7,6 +7,7 @@ section and printed page).
 
 from __future__ import annotations
 
+import hashlib
 import json
 import random
 import re
@@ -45,6 +46,10 @@ NOT_FOUND_MESSAGE = {
     ),
 }
 
+HISTORY_TURNS = 2  # earlier chat turns sent with a question; more would slow the first word
+_REFERS_BACK = re.compile(
+    r"\b(it|its|that|this|these|those|they|them|another|more|again|same|previous|one|ones|else)\b", re.I
+)
 QUIZ_SIZE = 5
 QUIZ_SPARE = 3  # extra questions written, to replace ones that fail checking
 # "A. ", "b) ", "(C) " option labels; options get shuffled, so labels go.
@@ -109,6 +114,7 @@ def _is_not_found(text: str) -> bool:
     return re.sub(r"[^A-Z]", "", text.upper()).startswith("NOTINTEXTBOOK")
 
 
+_NUMBER_IN_TEXT = re.compile(r"[-−–]?\d[\d,]*(?:\.\d+)?")
 _PASSAGE_REFERENCE = re.compile(r",?\s*\b(?:from|as (?:shown|stated) in|according to|in) the passage\b.*$", re.I | re.S)
 
 
@@ -121,6 +127,15 @@ def _sound_explanation(question: dict) -> dict | None:
     explanation = _PASSAGE_REFERENCE.sub("", question["explanation"]).strip()
     if explanation and explanation[-1] not in ".!?":
         explanation += "."
+    # An explanation that works out a different option than the key (seen:
+    # key "200", explanation "… = 100 tiles") means the key is wrong.
+    values = [option_value(o) for o in question["options"]]
+    stated = [v for n in _NUMBER_IN_TEXT.findall(explanation) if (v := option_value(n)) is not None]
+    if question.get("checked_by") != "calculator" and all(v is not None for v in values) and stated:
+        key = values[question["answer_index"]]
+        names_other = any(same(v, o) for v in stated for o in values if not same(o, key))
+        if names_other and not any(same(v, key) for v in stated):
+            return None
     if has_false_equation(explanation):
         if question.get("checked_by") != "calculator" or not question["check"]:
             return None
@@ -138,6 +153,7 @@ def _adds_variety(question: dict, accepted: list[dict]) -> bool:
     return not same_answer and from_passage < 2
 
 
+_POINTS_AT_TEXT = re.compile(r"\b(?:passage|the (?:table|figure|diagram|example|text|textbook)|above|below)\b", re.I)
 _LIST_ITEM = re.compile(r"^\s*\(?[a-z][.)]\s", re.M)
 
 
@@ -201,6 +217,11 @@ def _language(code: str) -> str:
     return code if code in LANGUAGES else "en"
 
 
+def _is_follow_up(question: str) -> bool:
+    """A question that only makes sense after the one before it ("why?", "another example")."""
+    return len(question.split()) <= 3 or bool(_REFERS_BACK.search(question))
+
+
 def _within_budget(hits: list[Hit], budget: int) -> list[Hit]:
     """The best passages that fit in ``budget`` characters (always at least one)."""
     kept: list[Hit] = []
@@ -251,6 +272,10 @@ class StudyAssistant:
         # A CPU reads about 95 tokens a second, so every passage sent to the
         # model delays the first word of the answer by 3-4 seconds.
         self.context_chars = context_chars
+        # Saved answers are only reused while the textbook index and the model stay the same.
+        self._version = hashlib.sha1(
+            ("|".join(c.id for c in index.chunks) + str(getattr(model, "chat_model", ""))).encode()
+        ).hexdigest()[:12]
 
     def _model_language(self, language: str) -> str:
         """Language the chat model writes in: English when we translate."""
@@ -271,19 +296,37 @@ class StudyAssistant:
 
     # -------------------------------------------------------------------- ask
 
-    def ask(self, unit_id: str, question: str, language: str = "en") -> Iterator[dict]:
+    def ask(
+        self, unit_id: str, question: str, language: str = "en", history: list[dict] | None = None
+    ) -> Iterator[dict]:
         """Stream events: ``sources``, then ``token``s, then ``done``.
 
         If no passage is close enough to the question, or the model reports
         that the passages do not contain the answer, a polite "not in the
         textbook" message is sent instead of a guess.
+
+        ``history`` is the last few turns of the chat (``question`` and
+        ``answer``), so a follow-up such as "give me another example" works.
+        A question asked before, with no history, is answered from the saved
+        answer at once instead of running the model again.
         """
         language = _language(language)
         unit = self.unit(unit_id)
         question = question.strip()
-        query = self.model.embed([question], kind="query")[0]
-        hits = [h for h in self.index.search(query, unit.id, self.top_k) if h.score >= self.min_score]
-        hits = _within_budget(hits, self.context_chars)
+        history = [h for h in (history or []) if str(h.get("question", "")).strip()][-HISTORY_TURNS:]
+        cache_key = None if history else self._cache_key(unit.id, question, language)
+        cached = self.db.cached_answer(cache_key) if cache_key else None
+        if cached:
+            yield {"type": "sources", "sources": cached["sources"]}
+            yield {"type": "token", "text": cached["answer"]}
+            self.db.log_question(unit.id, question, language, answered=True)
+            yield {"type": "done", "answered": True}
+            return
+
+        hits = self._find(unit, question)
+        if history and (not hits or _is_follow_up(question)):
+            # "Why?" matches no passage on its own: search with the question before it too.
+            hits = self._find(unit, f"{history[-1]['question']} {question}") or hits
 
         if not hits:
             yield {"type": "sources", "sources": []}
@@ -292,10 +335,13 @@ class StudyAssistant:
             yield {"type": "done", "answered": False}
             return
 
-        yield {"type": "sources", "sources": _sources(hits)}
+        sources = _sources(hits)
+        yield {"type": "sources", "sources": sources}
         model_language = self._model_language(language)
+        # Earlier answers are shown to the model only when it wrote them itself (not our translation).
+        turns = [{"question": h["question"], "answer": h.get("answer", "") if model_language == language else ""} for h in history]
         stream = plain_math_stream(
-            iter(self.model.chat_stream(self._answer_messages(unit, question, hits, model_language)))
+            iter(self.model.chat_stream(self._answer_messages(unit, question, hits, model_language, turns)))
         )
         # Hold back the first characters to catch the model's "not found" signal.
         buffer = ""
@@ -304,14 +350,18 @@ class StudyAssistant:
             if len(buffer.strip()) > len(NOT_FOUND_TOKEN):
                 break
         answered = not _is_not_found(buffer)
+        said: list[str] = []
         if answered and model_language != language:
             # Translate each sentence as soon as it is complete.
             for sentence in _sentences(_prepend(buffer, stream)):
-                yield {"type": "token", "text": self._translate([sentence], language)[0] + " "}
+                said.append(self._translate([sentence], language)[0] + " ")
+                yield {"type": "token", "text": said[-1]}
         elif answered:
             if buffer:
+                said.append(buffer)
                 yield {"type": "token", "text": buffer}
             for token in stream:
+                said.append(token)
                 yield {"type": "token", "text": token}
         else:
             close = getattr(stream, "close", None)
@@ -319,11 +369,26 @@ class StudyAssistant:
                 close()
             yield {"type": "sources", "sources": []}
             yield {"type": "token", "text": NOT_FOUND_MESSAGE[language]}
+        if answered and cache_key and "".join(said).strip():
+            self.db.cache_answer(cache_key, "".join(said).strip(), sources)
         self.db.log_question(unit.id, question, language, answered=answered)
         yield {"type": "done", "answered": answered}
 
+    def _find(self, unit: Unit, text: str) -> list[Hit]:
+        """The passages of this unit that are close enough to ``text``, within the reading budget."""
+        query = self.model.embed([text], kind="query")[0]
+        hits = [h for h in self.index.search(query, unit.id, self.top_k) if h.score >= self.min_score]
+        return _within_budget(hits, self.context_chars)
+
+    def _cache_key(self, unit_id: str, question: str, language: str) -> str:
+        normal = " ".join(question.lower().split()).rstrip("?!. ")
+        settings = f"{self.top_k}|{self.context_chars}|{self.min_score}"   # a changed setting changes the answer
+        return hashlib.sha1(f"{self._version}|{settings}|{unit_id}|{language}|{normal}".encode()).hexdigest()
+
     @staticmethod
-    def _answer_messages(unit: Unit, question: str, hits: list[Hit], language: str) -> list[dict]:
+    def _answer_messages(
+        unit: Unit, question: str, hits: list[Hit], language: str, history: list[dict] | None = None
+    ) -> list[dict]:
         passages = "\n\n".join(
             f"[Passage {i}: section {h.chunk.section_number} "
             f"{h.chunk.section_title}, page {h.chunk.page or '-'}]\n{h.chunk.text}"
@@ -344,7 +409,12 @@ class StudyAssistant:
             f"Grade {unit.grade}, Unit {unit.number}: {unit.title}\n\nTextbook passages:\n{passages}\n\n"
             f"Student's question: {question}"
         )
-        return [{"role": "system", "content": system}, {"role": "user", "content": user}]
+        earlier: list[dict] = []
+        for turn in history or []:
+            earlier.append({"role": "user", "content": turn["question"]})
+            if turn.get("answer"):
+                earlier.append({"role": "assistant", "content": turn["answer"][:600]})
+        return [{"role": "system", "content": system}, *earlier, {"role": "user", "content": user}]
 
     # ---------------------------------------------------------------- summary
 
@@ -441,7 +511,15 @@ class StudyAssistant:
             t["title"] for t in raw["topics"]
         ) + "."
 
-        found = next(((s, m[0]) for s in sections if (m := _EXAMPLE.search(s.text))), None)
+        found = next(
+            (
+                (s, m[0])
+                for s in sections
+                for m in _EXAMPLE.finditer(s.text)
+                if len(_LIST_ITEM.findall(m[0])) < 2  # one problem, not "a. … b. … c. …"
+            ),
+            None,
+        )
         if found:
             section, text = found
             example = self._small_json(
@@ -478,11 +556,10 @@ class StudyAssistant:
     def _section_messages(unit: Unit, section, language: str) -> list[dict]:
         system = (
             f"You help Grade {unit.grade} students revise one section of their mathematics textbook. "
-            "Use ONLY the textbook text given. Return JSON with: 2-3 key ideas, each one short sentence "
-            "that states the fact or rule itself (write 'The sum of an integer and its opposite is 0', "
-            "not 'Understanding opposites'); up to 2 formulas or rules from the text, written with plain "
-            "symbols (for example a × (b + c) = a × b + a × c), never LaTeX, or an empty list if the text "
-            "has none; and 1-2 key terms with simple meanings. "
+            "Use ONLY the textbook text given. Return JSON with: 2-3 key ideas from this section, each one "
+            "short sentence that states a fact or rule itself, not a learning goal such as 'Understanding "
+            "the topic'; up to 2 formulas or rules that appear in the text, written with plain symbols, "
+            "never LaTeX, or an empty list if the text has none; and 1-2 key terms with simple meanings. "
             f"Write all text in {LANGUAGES[language]}; keep math symbols as they are."
         )
         user = (
@@ -652,7 +729,8 @@ class StudyAssistant:
         can: the option equal to the value of the calculation becomes the key,
         and the question is dropped if no single option matches. The
         calculation is the one the question asks for outright ("What is
-        4 + (−8)?") or else the model's ``check`` expression. "Which of these
+        4 + (−8)?"); the model's ``check`` expression can only confirm the
+        model's own key. "Which of these
         is a perfect square?" is tested option by option. Other questions keep
         their key only if the model, answering blind, picks the same option.
         """
@@ -666,6 +744,8 @@ class StudyAssistant:
                 continue
             # A bare number in "check" is only the model repeating itself.
             check = asked_expression(q["question"]) or (q["check"] if is_calculation(q["check"]) else "")
+            asked = asked_expression(q["question"])
+            check = asked or (q["check"] if is_calculation(q["check"]) else "")
             if check:
                 value = evaluate(check)
                 matches = [i for i, v in enumerate(values) if same(v, value)]
@@ -673,7 +753,10 @@ class StudyAssistant:
                 matches = options_with_property(q["question"], values)
             if matches is None:
                 rest.append(q)
-            elif len(matches) == 1:
+            # A calculation stated in the question decides the key. The
+            # model's own "check" may be for something else (seen: "4 + 6" for
+            # a set intersection), so it can only confirm the model's key.
+            elif len(matches) == 1 and (not check or asked or matches[0] == q["answer_index"]):
                 calculated[n] = {**q, "check": check, "answer_index": matches[0], "checked_by": "calculator"}
         blind = {id(q) for q in self._blind_check(unit, passages, rest)}
         checked = [
@@ -713,7 +796,6 @@ class StudyAssistant:
             },
             "required": ["answers"],
         }
-        text = "\n\n".join(f"[Passage {i}]\n{c.text}" for i, c in enumerate(passages, 1))
         listing = "\n\n".join(
             f"Question {n}: {q['question']}\n" + "\n".join(f"  {i}) {o}" for i, o in enumerate(q["options"]))
             for n, q in enumerate(questions, 1)
@@ -723,11 +805,12 @@ class StudyAssistant:
                 "role": "system",
                 "content": (
                     f"You are a careful Grade {unit.grade} mathematics teacher. Solve each question "
-                    "step by step in your head, then give the number (0-3) of the one correct option. "
-                    "Use the passages and correct mathematics."
+                    "step by step in your head, then give the number (0-3) of the one correct option."
                 ),
             },
-            {"role": "user", "content": f"Passages:\n{text}\n\nQuestions:\n{listing}"},
+            # No passages: a question that cannot be answered without the
+            # textbook page ("What is the temperature on Monday?") fails here.
+            {"role": "user", "content": f"Questions:\n{listing}"},
         ]
         try:
             answers = self.model.chat_json(messages, schema).get("answers", [])
@@ -812,6 +895,7 @@ class StudyAssistant:
             question = str(q.get("question", "")).strip()
             if (
                 not question
+                or _POINTS_AT_TEXT.search(question)
                 or len(options) != 4
                 or any(not o for o in options)
                 or len({o.lower() for o in options}) != 4

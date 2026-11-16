@@ -52,7 +52,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     chunks = chunk_units(units)
-    model = OllamaModel(settings.ollama_url, settings.chat_model, settings.embed_model)
+    model = OllamaModel(settings.ollama_url, settings.chat_model, settings.embed_model, num_gpu=settings.num_gpu)
     print(f"- embedding {len(chunks)} passages with {settings.embed_model} …")
     started = time.time()
     try:

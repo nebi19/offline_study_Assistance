@@ -54,11 +54,11 @@ def test_same_tolerates_rounded_options():
 def test_calculator_fixes_wrong_answer_key(assistant, model):
     reply = quiz_reply(5)
     q = reply["questions"][0]
-    q.update(question="What is the sum of 4 and -8?", options=["-12", "4", "-4", "12"], answer_index=0, check="4 + (-8)")
+    q.update(question="What is 4 + (-8)?", options=["-12", "4", "-4", "12"], answer_index=0, check="-12")
     model.json_replies = [reply]
     quiz = assistant.create_quiz("g7-math:u1", rng=random.Random(2))
     stored = assistant.db.get_quiz(quiz["quiz_id"])["questions"]
-    fixed = next(x for x in stored if x["question"].startswith("What is the sum"))
+    fixed = next(x for x in stored if x["question"] == "What is 4 + (-8)?")
     assert fixed["options"][fixed["answer_index"]] == "-4"
     assert fixed["checked_by"] == "calculator"
 
@@ -194,3 +194,24 @@ def test_exercise_lists_are_recognized():
     exercise = "Exercise 1.2.1\n1. State true or false.\na. {1} ⊆ {1,2}\nb. {2,6} ⊆ {6}\nc. {a} = {a}\n"
     assert _is_exercise_list(exercise)
     assert not _is_exercise_list("Definition 1.5 A set A is a proper subset of B if …\na. first\nb. second")
+
+
+def test_model_check_cannot_change_the_key(assistant, model):
+    reply = quiz_reply(8)
+    reply["questions"][0].update(
+        question="If A = {3,4,5,6} and B = {4,6,8,10}, how many elements are in A ∩ B?",
+        options=["2", "10", "4", "6"], answer_index=0, check="4 + 6",
+    )
+    reply["questions"][1].update(question="What is the final position of the submarine in Passage 1?")
+    model.json_replies = [reply]
+    asked = [q["question"] for q in assistant.create_quiz("g7-math:u1", rng=random.Random(2))["questions"]]
+    assert len(asked) == 5 and not any("A ∩ B" in q or "Passage" in q for q in asked)
+
+
+def test_explanation_that_works_out_another_option_rejects_the_question():
+    q = _q(answer="200", explanation="The room is 40000 cm² and a tile 400 cm², so 40000 / 400 = 100 tiles.", checked_by="model")
+    q["options"] = ["200", "100", "150", "300"]
+    assert _sound_explanation(q) is None
+    q["options"] = ["100", "200", "150", "300"]
+    assert _sound_explanation(q) is not None
+    assert _sound_explanation(_q(answer="7", explanation="Add the two numbers.", checked_by="model")) is not None

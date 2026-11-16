@@ -43,10 +43,14 @@ PC. No student data leaves the machine and students do not log in.
    model is not called at all and the student gets a polite "not in your
    textbook" message. The model can also signal that the passages do not
    contain the answer.
-5. **Summaries.** The model returns the summary as JSON constrained by a
-   schema (section numbers can only be ones that exist in the unit). Page
-   numbers come from `books.json`, never from the model. The page draws the
-   concept map with a bundled copy of Mermaid.
+5. **Summaries.** The summary is built from several small model calls: one
+   per section (key ideas, formulas, terms), one for the overview and one that
+   rewrites a worked example found in the text. Each reply is constrained by a
+   JSON schema and capped in length, and is retried once if unusable. Section
+   titles and page numbers come from `books.json`, never from the model.
+   Setup writes the summaries for every unit ahead of time, so students open
+   them instantly. The page draws the concept map with a bundled copy of
+   Mermaid.
 6. **Quizzes.** Small models make arithmetic mistakes, so generated questions
    are checked before a student sees them (see below).
 7. **Amharic.** Small local models cannot write usable Amharic, so the model
@@ -63,10 +67,14 @@ rejected ones can be replaced:
 
 | Check | What it does |
 | --- | --- |
-| Calculator | The model must give the arithmetic expression for its answer. `mathcheck.py` evaluates it with a small safe parser (no `eval`) and the matching option becomes the answer key. If no single option matches, the question is dropped. |
-| Blind answer | Questions without a calculation are answered again by the model without the key. The question is kept only if both agree. |
-| Explanation | An explanation that states wrong arithmetic is rebuilt from the checked expression, or the question is dropped. |
-| Variety | No two questions with the same correct answer, and at most two from one passage. |
+| Stands alone | Questions that point at "the passage", "the table" or "the figure" are dropped. |
+| Calculator | Used when all four options are numbers. If the question itself asks for a calculation ("What is 4 + (−8)?"), `mathcheck.py` evaluates it with a small safe parser (no `eval`) and the matching option becomes the answer key. The model's own `check` expression can only confirm the model's key, never change it. |
+| Number property | "Which of these is a perfect square / prime / multiple of 6?" is tested option by option. The question is dropped unless exactly one option qualifies. |
+| Blind answer | Other questions are answered again by the model without the key and without the textbook passages. The question is kept only if both agree, which also removes questions that cannot be answered without the page. |
+| Explanation | An explanation that states wrong arithmetic is rebuilt from the checked expression, or the question is dropped. So is a question whose explanation works out a different option than the key. |
+| Variety | No two questions with the same correct answer, and at most two from one passage. Passages that are exercise lists are not used. |
+
+Strict checking means a quiz sometimes has fewer than 5 questions.
 
 ## Setup (once, with internet)
 
@@ -88,8 +96,10 @@ scripts/setup.sh
 
 `setup.sh` installs the Python packages, downloads the two models
 (`qwen2.5:3b`, 1.9 GB, and `nomic-embed-text`, 274 MB), reads the textbooks
-and builds the index. The first run OCRs the scanned Grade 7 book, which
-takes about five minutes; later runs reuse the cached text.
+builds the index and writes the unit summaries. The first run OCRs the
+scanned Grade 7 book (about five minutes) and writes the summaries (2–3
+minutes per unit, about 25 minutes for this demo's 11 units; skip with
+`SKIP_SUMMARIES=1`). Later runs reuse both.
 
 **Amharic (optional).** Download the translation model (620 MB) into
 `models/nllb-600m-int8/`:
@@ -123,6 +133,8 @@ Options (environment variables):
 | `CHAT_MODEL` | `qwen2.5:3b` | Any Ollama chat model |
 | `NUM_GPU` | `0` | `0` = CPU only. `auto` lets Ollama use a GPU |
 | `MIN_SCORE` | `0.62` | How close a passage must be to count as "in the textbook" |
+| `CONTEXT_CHARS` | `1800` | Passage text sent with a question. More is better grounded but slower |
+| `TRANSLATE_QUIZZES` | `0` | `1` = translate quizzes to Amharic (quality is poor, see Known limits) |
 
 ## Adding content
 
@@ -165,30 +177,30 @@ lab PC will be slower.
 
 | Feature | Time |
 | --- | --- |
-| Answer: first words | 10–19 s (about 5 s when the same passages were just used) |
+| Answer: first words | 3.5–9 s over 8 new questions (English and Amharic) |
 | "Not in your textbook" reply | under 1 s (the model is not called) |
-| Quiz in English (written and checked) | 2–3 min, 4–5 questions |
-| Quiz in Amharic | about 6 min, 3 questions, poor quality (see Known limits) |
-| Unit summary | 1–5 min when it works; not reliable yet (see Known limits) |
+| Quiz (written and checked) | 2–3.5 min, 2–5 questions |
+| Unit summary | instant (written during setup); 1.5–2.5 min to write one |
 
-Most of the wait for an answer is the model reading the retrieved passages,
-not writing. The target of first words within 10 seconds is not met yet.
+The CPU reads about 95 tokens of prompt per second, so the wait for an
+answer is mostly the model reading the retrieved passages. The app
+therefore sends only the best passages that fit in 1,800 characters
+(usually two). With four passages the first words took 13–17 s.
 
 The model is kept in memory between questions and loaded when the server
 starts, so the first student does not wait for it.
 
 ## Known limits
 
-- **Summaries can fail.** On the latest CPU run the summary for Grade 7
-  Unit 2 ran until the output cap and returned an error after 5 minutes.
-  Earlier runs for Unit 1 worked. The cause is not yet found.
-- **Amharic quizzes are not usable yet.** The Unit 1 quiz came back with 3
-  questions built from multi-part textbook exercises, with confusing options
-  and explanations. Amharic answers and the Amharic interface work.
-- **Quiz questions can still be flawed.** One generated question had two
-  correct options ("which is a perfect square?" with both 441 and 324), and
-  the model usually gives a bare answer instead of a calculation, so most
-  questions are checked by the weaker blind re-answer, not the calculator.
+- **Quizzes are short and uneven.** The checks reject many questions, so
+  a quiz can have 2–4 questions instead of 5 (2 for the Grade 7 area unit
+  in the last run). A question with more than one defensible option can
+  still get through when the options are not plain numbers.
+- **Quizzes are in English.** Translated quizzes read badly, so the Amharic
+  interface shows English quizzes with a note. Amharic answers, summaries
+  and the interface work.
+- **Summaries are only as good as the first 2,400 characters of each
+  section**, and the worked example is sometimes a multi-part one.
 - **OCR and formulas.** The Grade 7 book is a scan. OCR reads its text well
   but loses the layout of fractions and some symbols, and figures are not
   read at all. Questions about a diagram cannot be answered.
@@ -206,7 +218,7 @@ starts, so the first student does not wait for it.
 
 ```bash
 uv sync
-uv run pytest          # 95 tests; they use a fake model, so no Ollama needed
+uv run pytest          # 117 tests; they use a fake model, so no Ollama needed
 ```
 
 | Path | What it is |
@@ -221,6 +233,5 @@ uv run pytest          # 95 tests; they use a fake model, so no Ollama needed
 | `studyassistant/llm.py` | Ollama client |
 | `studyassistant/db.py` | SQLite log for the teacher view |
 | `studyassistant/app.py` | HTTP API |
+| `studyassistant/prepare.py` | Writes all unit summaries ahead of time |
 | `static/` | The web page (no build step) |
-# offline_study_Assistance
-# offline_study_Assistance

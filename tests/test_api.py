@@ -84,3 +84,46 @@ def test_home_page_is_served(client):
     res = client.get("/")
     assert res.status_code == 200 and "Study Assistant" in res.text
     assert client.get("/static/vendor/mermaid.min.js").status_code == 200
+
+
+def test_textbook_pdf_is_served_when_present(assistant, monkeypatch, tmp_path):
+    (tmp_path / "book.pdf").write_bytes(b"%PDF-1.4 test")
+    (tmp_path / "books.json").write_text(
+        '{"books": [{"id": "g7-math", "file": "book.pdf", "page_offset": 6},'
+        ' {"id": "missing", "file": "nope.pdf"}, {"id": "outside", "file": "../books.json"}]}'
+    )
+    monkeypatch.setenv("TEXTBOOKS_DIR", str(tmp_path))
+    monkeypatch.setenv("BOOKS_FILE", str(tmp_path / "books.json"))
+    client = TestClient(create_app(assistant))
+
+    res = client.get("/api/books/g7-math/pdf")
+    assert res.status_code == 200
+    assert res.headers["content-type"] == "application/pdf"
+    assert client.get("/api/books/missing/pdf").status_code == 404
+    assert client.get("/api/books/outside/pdf").status_code == 404
+
+    unit = client.get("/api/library").json()["grades"][0]["units"][0]
+    assert unit["pdf"] == {"url": "/api/books/g7-math/pdf", "page_offset": 6}
+    assert unit["sections"][0]["first_page"] == 1
+
+
+def test_library_has_no_pdf_link_without_the_file(assistant, monkeypatch, tmp_path):
+    monkeypatch.setenv("TEXTBOOKS_DIR", str(tmp_path))
+    client = TestClient(create_app(assistant))
+    assert client.get("/api/library").json()["grades"][0]["units"][0]["pdf"] is None
+
+
+def test_only_a_teacher_can_ask_for_a_new_summary(assistant, model, monkeypatch):
+    monkeypatch.setenv("TEACHER_PIN", "4321")
+    client = TestClient(create_app(assistant, status=lambda: None))
+    model.json_replies = summary_replies() + summary_replies()
+    assert client.get("/api/units/g7-math:u1/summary").status_code == 200            # students can read it
+    assert client.get("/api/units/g7-math:u1/summary?refresh=true").status_code == 401
+    assert client.get("/api/units/g7-math:u1/summary?refresh=true", headers={"X-Teacher-Pin": "4321"}).status_code == 200
+
+
+def test_ask_accepts_chat_history(client, model):
+    history = [{"question": "What is a proper subset?", "answer": "A subset that is not equal to the set."}]
+    events = ndjson(client.post("/api/ask", json={"unit_id": "g7-math:u1", "question": "Why?", "history": history}))
+    assert events[-1] == {"type": "done", "answered": True}
+    assert [m["role"] for m in model.last_messages] == ["system", "user", "assistant", "user"]

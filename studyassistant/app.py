@@ -19,22 +19,54 @@ from pydantic import BaseModel, Field
 
 from .assistant import GenerationFailed, StudyAssistant, UnitNotFound
 from .config import ROOT, Settings, get_settings
+from .curriculum import load_books
 from .db import Database
 from .index import SearchIndex
 from .llm import ModelUnavailable, OllamaModel
+from .practice import check_answer, save_answer_key
 from .translate import Translator
 
 STATIC_DIR = ROOT / "static"
+
+
+class Turn(BaseModel):
+    """An earlier question in the same chat, and the answer the student saw."""
+
+    question: str = Field(max_length=500)
+    answer: str = Field(default="", max_length=3000)
 
 
 class AskRequest(BaseModel):
     unit_id: str
     question: str = Field(min_length=2, max_length=500)
     language: str = "en"
+    history: list[Turn] = Field(default_factory=list, max_length=6)
+
+
+class AnswerKeyRequest(BaseModel):
+    """The teacher's answer to one exercise question. No answer at all removes the key."""
+
+    unit_id: str
+    question: str = Field(min_length=2, max_length=1200)
+    options: list[str] = Field(default_factory=list, max_length=6)
+    answer_index: int | None = None
+    answer: str = Field(default="", max_length=300)
 
 
 class QuizRequest(BaseModel):
     unit_id: str
+    language: str = "en"
+
+
+class CheckRequest(BaseModel):
+    """A student's answer to one textbook exercise question."""
+
+    unit_id: str
+    question: str = Field(min_length=2, max_length=1200)
+    answer: str = Field(default="", max_length=300)
+    options: list[str] = Field(default_factory=list, max_length=6)
+    choice: int | None = None
+    context: str = Field(default="", max_length=600)
     language: str = "en"
 
 
@@ -80,6 +112,20 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
     def get_assistant() -> StudyAssistant:
         return app.state.assistant
 
+    # Textbook PDFs that are present on this PC, so students can open the real pages.
+    textbooks_dir = settings.textbooks_dir.resolve()
+    pdfs: dict[str, tuple[Path, int]] = {}
+    if settings.books_file.exists():
+        for book in load_books(settings.books_file):
+            path = (textbooks_dir / book.get("file", "")).resolve()
+            if path.is_file() and path.parent == textbooks_dir:
+                pdfs[book["id"]] = (path, int(book.get("page_offset", 0)))
+
+    def pdf_info(book_id: str) -> dict | None:
+        if book_id not in pdfs:
+            return None
+        return {"url": f"/api/books/{book_id}/pdf", "page_offset": pdfs[book_id][1]}
+
     def require_teacher(x_teacher_pin: str = Header(default="")) -> None:
         if teacher_pin and x_teacher_pin != teacher_pin:
             raise HTTPException(status_code=401, detail="Teacher PIN required")
@@ -110,8 +156,9 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
                     "title": unit.title,
                     "book": unit.book_title,
                     "hidden": unit.id in hidden,
+                    "pdf": pdf_info(unit.book_id),
                     "sections": [
-                        {"id": s.id, "number": s.number, "title": s.title, "pages": s.pages_label}
+                        {"id": s.id, "number": s.number, "title": s.title, "pages": s.pages_label, "first_page": s.first_page}
                         for s in unit.sections
                     ],
                 }
@@ -136,6 +183,13 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
             "pages": [{"page": p, "text": t} for p, t in sec.text_by_page],
         }
 
+    @app.get("/api/books/{book_id}/pdf")
+    def book_pdf(book_id: str) -> FileResponse:
+        """The textbook itself, shown in the browser's own PDF viewer."""
+        if book_id not in pdfs:
+            raise HTTPException(404, "This textbook is not on this computer")
+        return FileResponse(pdfs[book_id][0], media_type="application/pdf")
+
     # ------------------------------------------------------------ AI features
 
     @app.post("/api/ask")
@@ -147,15 +201,37 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
 
         def events() -> Iterator[bytes]:
             try:
-                for event in a.ask(req.unit_id, req.question, req.language):
+                history = [turn.model_dump() for turn in req.history]
+                for event in a.ask(req.unit_id, req.question, req.language, history):
                     yield (json.dumps(event, ensure_ascii=False) + "\n").encode()
             except ModelUnavailable as exc:
                 yield (json.dumps({"type": "error", "message": str(exc)}) + "\n").encode()
 
         return StreamingResponse(events(), media_type="application/x-ndjson")
 
+    @app.post("/api/check")
+    def check(req: CheckRequest, a: StudyAssistant = Depends(get_assistant)) -> dict:
+        try:
+            return _call(
+                lambda: check_answer(
+                    a, req.unit_id, req.question, req.answer, req.options, req.choice, req.context, req.language
+                )
+            )
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+
     @app.get("/api/units/{unit_id}/summary")
-    def summary(unit_id: str, language: str = "en", refresh: bool = False, a: StudyAssistant = Depends(get_assistant)) -> dict:
+    def summary(
+        unit_id: str,
+        language: str = "en",
+        refresh: bool = False,
+        x_teacher_pin: str = Header(default=""),
+        a: StudyAssistant = Depends(get_assistant),
+    ) -> dict:
+        if refresh:
+            # Writing a new summary keeps the model busy for minutes and replaces
+            # the saved one for everybody: a teacher's decision, not a student's.
+            require_teacher(x_teacher_pin)
         return _call(lambda: a.summary(unit_id, language, refresh=refresh))
 
     @app.post("/api/quizzes")
@@ -189,6 +265,19 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
                 }
             )
         return {"units": units}
+
+    @app.get("/api/teacher/answer-keys/{unit_id}", dependencies=[Depends(require_teacher)])
+    def answer_keys(unit_id: str, a: StudyAssistant = Depends(get_assistant)) -> dict:
+        return {"keys": a.db.answer_keys(unit_id)}
+
+    @app.put("/api/teacher/answer-keys", dependencies=[Depends(require_teacher)])
+    def put_answer_key(req: AnswerKeyRequest, a: StudyAssistant = Depends(get_assistant)) -> dict:
+        try:
+            return _call(
+                lambda: save_answer_key(a, req.unit_id, req.question, req.options, req.answer_index, req.answer)
+            )
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
 
     @app.post("/api/teacher/visibility", dependencies=[Depends(require_teacher)])
     def set_visibility(req: VisibilityRequest, a: StudyAssistant = Depends(get_assistant)) -> dict:

@@ -94,8 +94,12 @@ class OllamaModel:
         vectors: list[list[float]] = []
         for start in range(0, len(texts), 32):
             batch = [prefix + t for t in texts[start : start + 32]]
-            # keep_alive: reloading the embedding model costs every first question 3 s.
-            data = self._post("/api/embed", {"model": self.embed_model, "input": batch, "keep_alive": KEEP_ALIVE})
+            payload = {"model": self.embed_model, "input": batch, "keep_alive": KEEP_ALIVE}
+            if self.num_gpu is not None:
+                # Same device as the chat model. Left to itself Ollama put this
+                # model on the GPU path and every question waited 2 s for it.
+                payload["options"] = {"num_gpu": self.num_gpu}
+            data = self._post("/api/embed", payload)
             vectors.extend(data["embeddings"])
         return np.asarray(vectors, dtype=np.float32)
 

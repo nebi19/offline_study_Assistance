@@ -37,7 +37,23 @@ CREATE TABLE IF NOT EXISTS quiz_attempts (
 CREATE TABLE IF NOT EXISTS hidden_units (
     unit_id TEXT PRIMARY KEY
 );
+CREATE TABLE IF NOT EXISTS answer_cache (
+    key TEXT PRIMARY KEY,              -- unit, question, language and index version
+    created_at REAL NOT NULL,
+    answer TEXT NOT NULL,
+    sources_json TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS answer_keys (
+    key TEXT PRIMARY KEY,              -- unit, question text and options
+    unit_id TEXT NOT NULL,
+    question TEXT NOT NULL,
+    options_json TEXT NOT NULL,
+    answer_index INTEGER,              -- for multiple choice and true/false
+    answer_text TEXT,                  -- for typed answers
+    updated_at REAL NOT NULL
+);
 CREATE INDEX IF NOT EXISTS idx_questions_unit ON questions(unit_id);
+CREATE INDEX IF NOT EXISTS idx_answer_keys_unit ON answer_keys(unit_id);
 """
 
 
@@ -87,6 +103,50 @@ class Database:
             "INSERT INTO quiz_attempts (quiz_id, submitted_at, score, total) VALUES (?, ?, ?, ?)",
             (quiz_id, time.time(), score, total),
         )
+
+    # ----------------------------------------------------------- saved answers
+
+    def cached_answer(self, key: str) -> dict | None:
+        """An answer the model already gave to this exact question."""
+        row = self._execute("SELECT answer, sources_json FROM answer_cache WHERE key = ?", (key,)).fetchone()
+        return None if row is None else {"answer": row["answer"], "sources": json.loads(row["sources_json"])}
+
+    def cache_answer(self, key: str, answer: str, sources: list[dict]) -> None:
+        self._execute(
+            "INSERT OR REPLACE INTO answer_cache (key, created_at, answer, sources_json) VALUES (?, ?, ?, ?)",
+            (key, time.time(), answer, json.dumps(sources, ensure_ascii=False)),
+        )
+
+    # ------------------------------------------------- teacher's answer keys
+
+    def answer_key(self, key: str) -> dict | None:
+        row = self._execute("SELECT * FROM answer_keys WHERE key = ?", (key,)).fetchone()
+        return None if row is None else self._key_row(row)
+
+    def answer_keys(self, unit_id: str) -> list[dict]:
+        rows = self._execute("SELECT * FROM answer_keys WHERE unit_id = ? ORDER BY updated_at", (unit_id,)).fetchall()
+        return [self._key_row(r) for r in rows]
+
+    def set_answer_key(
+        self, key: str, unit_id: str, question: str, options: list[str], answer_index: int | None, answer_text: str | None
+    ) -> None:
+        self._execute(
+            """INSERT OR REPLACE INTO answer_keys
+               (key, unit_id, question, options_json, answer_index, answer_text, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (key, unit_id, question, json.dumps(options, ensure_ascii=False), answer_index, answer_text, time.time()),
+        )
+
+    def delete_answer_key(self, key: str) -> None:
+        self._execute("DELETE FROM answer_keys WHERE key = ?", (key,))
+
+    @staticmethod
+    def _key_row(row: sqlite3.Row) -> dict:
+        return {
+            "question": row["question"],
+            "options": json.loads(row["options_json"]),
+            "answer_index": row["answer_index"],
+            "answer": row["answer_text"],
+        }
 
     # ------------------------------------------------------------- visibility
 

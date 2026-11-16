@@ -242,3 +242,40 @@ def test_passages_sent_to_the_model_fit_the_budget(assistant, model):
     assistant.context_chars = 100_000
     list(assistant.ask("g7-math:u1", "What is a proper subset?"))
     assert model.last_messages[-1]["content"].count("[Passage ") == 3
+
+
+# ------------------------------------------------- saved answers and chat follow-ups
+
+
+def test_repeated_question_is_answered_from_the_saved_answer(assistant, model, db):
+    first = list(assistant.ask("g7-math:u1", "What is a proper subset?"))
+    again = list(assistant.ask("g7-math:u1", "  what is a PROPER subset "))
+    assert model.calls.count("chat") == 1
+    text = lambda events: "".join(e["text"] for e in events if e["type"] == "token").strip()  # noqa: E731
+    assert text(again) == text(first) and again[0]["sources"] == first[0]["sources"]
+    assert again[-1] == {"type": "done", "answered": True}
+    assert db.unit_stats()["g7-math:u1"]["questions"] == 2          # both are still counted for the teacher
+    list(assistant.ask("g7-math:u2", "What is a proper subset?"))    # another unit: not reused
+    list(assistant.ask("g7-math:u1", "What is a subset?"))           # another question: not reused
+    assert model.calls.count("chat") >= 2
+
+
+def test_not_found_answers_are_not_saved(assistant, model):
+    model.answer = "NOT_IN_TEXTBOOK"
+    list(assistant.ask("g7-math:u1", "What is a proper subset?"))
+    model.answer = "A proper subset has fewer elements than the set."
+    events = list(assistant.ask("g7-math:u1", "What is a proper subset?"))
+    assert events[-1]["answered"] is True and model.calls.count("chat") == 2
+
+
+def test_follow_up_uses_the_earlier_question_and_answer(assistant, model):
+    history = [{"question": "What is a proper subset?", "answer": "A subset that is not equal to the set."}]
+    events = list(assistant.ask("g7-math:u1", "Why?", history=history))
+    assert events[-1]["answered"] is True and events[0]["sources"]    # "Why?" alone matches no passage
+    roles = [m["role"] for m in model.last_messages]
+    assert roles == ["system", "user", "assistant", "user"]
+    assert model.last_messages[1]["content"] == "What is a proper subset?"
+    # A follow-up depends on the chat before it, so it is neither read from nor written to the saved answers.
+    list(assistant.ask("g7-math:u1", "Why?", history=history))
+    assert model.calls.count("chat") == 2
+    assert list(assistant.ask("g7-math:u1", "Why?"))[-1]["answered"] is False
