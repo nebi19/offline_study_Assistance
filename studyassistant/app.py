@@ -293,7 +293,8 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
 
         @app.get("/", include_in_schema=False)
         def index() -> FileResponse:
-            return FileResponse(STATIC_DIR / "index.html")
+            # Always revalidate the page so browsers pick up new ?v= stylesheet/script links.
+            return FileResponse(STATIC_DIR / "index.html", headers={"Cache-Control": "no-cache"})
 
     return app
 
