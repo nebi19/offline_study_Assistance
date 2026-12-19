@@ -4,17 +4,136 @@ A study assistant for Ethiopian Grade 7 and 8 Mathematics that runs **without
 internet** on one school-lab computer. Students open it in a browser on any
 lab PC or tablet and can:
 
-- **read** the textbook by grade, unit and section,
-- see a **visual summary** of a unit: concept map, key formulas, key terms and a worked example,
-- **ask questions** and get short answers taken only from the textbook, with the unit, section and page shown,
+- **read** the textbook by grade, unit and lesson, laid out as definitions, examples and exercises,
+- **answer the textbook exercises** in the page (choose an option, tap True/False or type an answer) and get instant feedback,
+- open the **original textbook page** (PDF) next to any lesson,
+- see a **visual summary** of a unit: concept map, key formulas, flashcards for key terms and a worked example,
+- **ask questions** and get short answers taken only from the textbook, with the unit, section and page shown, including follow-up questions,
 - take a **5-question quiz** with scoring and explanations,
-- switch between **English and Amharic**.
+- switch to **game mode**: units become stops on a path and a lesson becomes a deck of short cards,
+- switch between **English and Amharic**, light and dark, on a PC or a phone.
 
 Teachers get a view of the most-asked questions and average quiz scores per
-unit, and can hide units from students.
+unit, can hide units from students, and can mark the right answers to
+textbook exercises so students get a reliable check instead of the AI's guess.
 
 Everything (the AI model, the search index, the database) lives on the lab
 PC. No student data leaves the machine and students do not log in.
+
+## Demo walkthrough
+
+The screenshots below are from the running app (`docs/screenshots/`). Each
+one has a short note on what it shows, which doubles as a script for a live
+demo.
+
+### 1. Pick a unit
+
+![Home page with units by grade](docs/screenshots/01-home.png)
+
+Units are grouped by grade. "Continue where you stopped" takes the student
+back to their last lesson, and each card shows how much of the unit has been
+read. Progress is kept in the browser, so students do not need an account.
+
+### 2. Follow the lessons in order
+
+![Lesson list of a unit](docs/screenshots/02-unit-lessons.png)
+
+Each unit has four tabs: **Lessons, Summary, Ask, Quiz**. Lessons follow the
+textbook's sections with their printed page numbers, and the next lesson to
+read is highlighted.
+
+### 3. Read a lesson
+
+![Lesson reader with a highlighted definition](docs/screenshots/03-lesson-reader.png)
+
+The textbook text is split into definitions, examples (with a "Show
+solution" button) and exercises, instead of a wall of OCR text. The text
+size can be changed, and every page marker opens that page of the real book.
+
+### 4. Answer the textbook exercises
+
+![Exercise questions with correct and incorrect feedback](docs/screenshots/04-exercise-feedback.png)
+
+Exercise questions become answerable: options to choose, True/False
+buttons, or a box to type in. The check comes from, in order of trust:
+the **teacher's answer key**, a **calculator** for plain arithmetic and
+set membership ("0 ∈ {0.5, 1.2, 4, 10}", "8 ∉ {1, 3, 5, …}"), and
+otherwise the **AI**, which is clearly labelled as possibly wrong. Here the
+teacher marked the right answers, so the feedback is definite.
+
+### 5. See the whole unit at a glance
+
+![Visual summary with overview and big ideas](docs/screenshots/05-summary.png)
+
+![Flashcards and key formulas](docs/screenshots/06-summary-flashcards.png)
+
+The summary has an overview, the big ideas per section, a concept map,
+flashcards for key terms (tap to flip) and the key formulas, each with the
+section and page it came from. Summaries are written during setup, so they
+open instantly.
+
+### 6. Ask the textbook
+
+![Chat answer with textbook source and an off-topic refusal](docs/screenshots/07-ask.png)
+
+Answers come only from the unit's textbook passages (retrieval-augmented
+generation) and show where they came from. An off-topic question ("who won
+the world cup?") gets a polite "not in your textbook" reply without calling
+the model at all. Follow-up questions ("give me an example of it") keep the
+last two turns of the conversation.
+
+### 7. Open the real textbook page
+
+![Textbook PDF opened at the lesson's page](docs/screenshots/08-textbook-pdf.png)
+
+Any page marker or the "Open the textbook" button shows the original PDF at
+the right page, so figures, tables and fractions the OCR could not read are
+one tap away.
+
+### 8. Game mode
+
+![Units as stops on a path](docs/screenshots/09-game-journey.png)
+
+![A lesson as a deck of cards](docs/screenshots/10-game-card.png)
+
+For students who prefer to learn like a game: units are stops on a path,
+and a lesson is cut into small cards (one definition, one example, one
+question), with a progress bar and "Got it" / "I tried it" to move on.
+
+### 9. Quiz
+
+![Quiz question with options and progress](docs/screenshots/15-quiz.png)
+
+The local model writes the quiz from the unit's passages, and every
+question is checked before a student sees it (see [Quiz checking](#quiz-checking)).
+
+### 10. Teacher view
+
+![Teacher view with stats and per-unit table](docs/screenshots/11-teacher.png)
+
+Totals of questions asked, questions not found in the textbook, quiz
+attempts and the average score; per unit, the most-asked questions, a switch
+to hide the unit, and a button to rewrite its summary. **Answer-key mode**
+lets the teacher open any lesson and tap the right answer under each
+exercise question.
+
+### 11. Dark mode and phones
+
+![Lesson in dark mode](docs/screenshots/12-dark-mode.png)
+
+| Phone: home | Phone: exercise |
+| --- | --- |
+| ![Home page on a phone](docs/screenshots/13-phone-home.png) | ![Exercise on a phone](docs/screenshots/14-phone-exercise.png) |
+
+### A two-minute live demo
+
+1. Open a unit, then a lesson: point out the definitions and examples taken from the book.
+2. Answer one exercise right and one wrong, and show the feedback.
+3. Ask "What is a proper subset?", then "who won the world cup?" to show it stays on the textbook.
+4. Open the Summary tab and flip a flashcard.
+5. Switch on game mode and go through two cards.
+6. Open the Teacher view and turn on answer-key mode.
+7. Finish by unplugging the network cable: everything keeps working.
 
 ## How it works
 
@@ -164,7 +283,7 @@ of contents), and `page_offset` (PDF page number minus printed page number).
 | Book | Units | Notes |
 | --- | --- | --- |
 | Mathematics Student Textbook, Grade 7 (new curriculum, Addis Ababa City Administration Education Bureau) | 7 units, 34 sections | Scanned PDF, read with OCR |
-| Mathematics Student Textbook, Grade 8 (Ministry of Education, GEQIP edition) | Units 1–3 | The copy published by Camara Ethiopia contains only these units |
+| Mathematics Student Textbook, Grade 8 (Ministry of Education, GEQIP edition) | 7 units, 25 sections | Old curriculum. 32 pages of a civics book are removed from the download (see `textbooks/README.md`) |
 | Teacher lesson: Linear Inequalities | 1 section | Example of a Markdown lesson |
 
 The textbook PDFs are copyrighted and are **not** in this repository. See
@@ -181,6 +300,8 @@ lab PC will be slower.
 | "Not in your textbook" reply | under 1 s (the model is not called) |
 | Quiz (written and checked) | 2–3.5 min, 2–5 questions |
 | Unit summary | instant (written during setup); 1.5–2.5 min to write one |
+| A question asked before | instant (answers are cached per unit and language) |
+| Exercise check | instant with a teacher's answer key or the calculator; a few seconds with the AI |
 
 The CPU reads about 95 tokens of prompt per second, so the wait for an
 answer is mostly the model reading the retrieved passages. The app
@@ -211,14 +332,20 @@ starts, so the first student does not wait for it.
   mathematical terms are not always the ones Ethiopian textbooks use.
   Students can ask in Amharic only if the question matches English textbook
   text closely enough; asking in English works better.
-- **Grade 8** has units 1–3 only (see above), from the earlier curriculum.
+- **Exercise layout.** The book prints short exercise items in columns
+  (a, c, e beside b, d, f), and the extracted text comes out row by row. The
+  page puts them back in order, but a few pages with many powers, roots and
+  fractions are too scrambled to rebuild; those items point to the textbook
+  page instead. The AI's check of an exercise answer can be wrong, which is
+  why the teacher's answer key always wins.
+- **Grade 8** is from the earlier curriculum; no new-curriculum copy was found.
 - **One model at a time.** Ten students asking at once will queue.
 
 ## Development
 
 ```bash
 uv sync
-uv run pytest          # 117 tests; they use a fake model, so no Ollama needed
+uv run pytest          # 135 tests; they use a fake model, so no Ollama needed
 ```
 
 | Path | What it is |
@@ -228,10 +355,12 @@ uv run pytest          # 117 tests; they use a fake model, so no Ollama needed
 | `studyassistant/index.py` | Embedding index and search |
 | `studyassistant/assistant.py` | Ask, summary and quiz logic |
 | `studyassistant/mathcheck.py` | Safe calculator for checking quiz answers |
+| `studyassistant/practice.py` | Checks answers to textbook exercises (teacher key, calculator, model) |
 | `studyassistant/mathtext.py` | LaTeX to plain maths symbols |
 | `studyassistant/translate.py` | Offline English → Amharic |
 | `studyassistant/llm.py` | Ollama client |
-| `studyassistant/db.py` | SQLite log for the teacher view |
+| `studyassistant/db.py` | SQLite: teacher log, answer cache, answer keys |
 | `studyassistant/app.py` | HTTP API |
 | `studyassistant/prepare.py` | Writes all unit summaries ahead of time |
-| `static/` | The web page (no build step) |
+| `static/` | The web page: plain HTML, CSS and JavaScript, no build step; Inter font and Mermaid bundled for offline use |
+| `docs/screenshots/` | Screenshots used in this README |

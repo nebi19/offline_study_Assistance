@@ -127,3 +127,12 @@ def test_answer_key_endpoints_need_the_teacher_pin(assistant, monkeypatch):
     # Students get the benefit without a PIN.
     assert client.post("/api/check", json={"unit_id": UNIT, "question": QUESTION, "options": OPTIONS, "choice": 3}).json()["correct"] is True
     assert client.put("/api/teacher/answer-keys", json={**body, "answer_index": 7}, headers=pin).status_code == 422
+
+
+def test_set_membership_true_false_uses_the_calculator_not_the_model(assistant, model):
+    wrong = check_answer(assistant, UNIT, "0 ∈ {0.5,1.2,4,10}", options=["True", "False"], choice=0)
+    right = check_answer(assistant, UNIT, "8 ∉ {1,3,5, ... }", options=["True", "False"], choice=0)
+    assert wrong["correct"] is False and wrong["answer_index"] == 1 and wrong["checked_by"] == "calculator"
+    assert wrong["explanation"].startswith("False:")
+    assert right["correct"] is True and right["answer_index"] == 0
+    assert model.calls == []

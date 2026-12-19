@@ -618,6 +618,63 @@ const RE = {
   figure: /^(Figure\s+\d[\d.]*)\s*(.*)$/,
   item: /^(\(?[a-z]\)|[a-z]\.|\d{1,2}[.)]|[-•])\s+(.*)$/,
 };
+// ---- items printed in columns: "a) … c) … e) …" / "b) … d) … f) …"
+// OCR sometimes drops the space after "e." ("e.C∪B"); "e.g." is not a marker.
+const LETTER_MARK = { ")": /(^|\s)\(?([a-z])\)\s+/g, ".": /(^|\s)([a-z])\.(?![a-z]\.)\s*(?=\S)/g };
+const LETTER_LINE = /^\(?([a-z])(?:\)\s|\.(?![a-z]\.)\s*(?=\S))/;
+const LONE_NUMBER = /^\d{1,3}$/;
+
+/**
+ * One printed row holding several items → one line per item, or null. To leave
+ * ordinary sentences alone ("… of x. Find …"), every marker must use the same
+ * style as the first and the letters must step evenly: a c e, or a b c.
+ */
+function splitRow(line) {
+  const first = line.match(LETTER_LINE);
+  if (!first) return null;
+  const style = first[0].trim().slice(-1);
+  const marks = [...line.matchAll(LETTER_MARK[style])];
+  if (marks.length < 2) return null;
+  const letters = marks.map((m) => m[2].charCodeAt(0));
+  const step = letters[1] - letters[0];
+  if (step < 1 || step > 4 || letters.some((c, k) => k && c - letters[k - 1] !== step)) return null;
+  return marks.map((m, k) => line.slice(m.index + m[1].length, k + 1 < marks.length ? marks[k + 1].index : undefined).trim()
+    .replace(/^(\(?[a-z][.)])\s*/, "$1 "));                                // "e.C∪B" → "e. C∪B"
+}
+
+/**
+ * The textbook prints short exercise items in a grid, and the text comes out
+ * row by row (a, c, e, then b, d, f). Split each row into items and put the
+ * run back in a, b, c order. A bare number between items is half of a printed
+ * fraction that cannot be rebuilt, so that item points to the textbook instead.
+ */
+function splitColumns(lines) {
+  const out = [];
+  for (let i = 0; i < lines.length; i++) {
+    // a row of several items, or one item per line printed column-wise ("a." "c." "b." "d.")
+    const grid = splitRow(lines[i]);
+    const first = grid || (LETTER_LINE.test(lines[i]) && LETTER_LINE.test(lines[i + 1] || "") ? [lines[i]] : null);
+    if (!first) { out.push(lines[i]); continue; }
+    const run = [...first];
+    let j = i + 1;
+    for (; j < lines.length; j++) {
+      // inside a grid a bare number is half a fraction; elsewhere it may be the page number
+      if (grid && LONE_NUMBER.test(lines[j])) { run[run.length - 1] += " (fraction, see textbook)"; continue; }
+      const more = splitRow(lines[j]) || (LETTER_LINE.test(lines[j]) ? [lines[j]] : null);
+      if (!more) break;
+      run.push(...more);
+    }
+    const letters = run.map((s) => s.match(LETTER_LINE)[1]);
+    if (new Set(letters).size === letters.length) run.sort((a, b) => a.match(LETTER_LINE)[1].localeCompare(b.match(LETTER_LINE)[1]));
+    out.push(...run);
+    i = j - 1;
+  }
+  return out;
+}
+
+/** OCR spacing: "30. 91" → "30.91", "(9.1) ²" → "(9.1)²". */
+const tidyMaths = (text) => text.replace(/(\d)\.\s+(\d)/g, "$1.$2").replace(/([)\d])\s+([²³])/g, "$1$2");
+
 const CLOSES_AFTER_SENTENCE = new Set(["definition", "note", "goals"]);
 const KEEPS_ACROSS_PAGES = new Set(["example", "exercise", "activity", "solution"]);
 
@@ -648,7 +705,19 @@ function parseSection(pages) {
     else target.push({ kind: "p", text: line });
     after(line);
   };
+  // "= 16.2" pushed onto its own line (after the next question) by a superscript:
+  // give it back to the last item that is still missing its "= …".
+  const attachEquals = (line) => {
+    for (let p = target.length - 1; p >= 0; p--) {
+      const items = target[p].kind === "list" ? target[p].items : [];
+      for (let k = items.length - 1; k >= 0; k--) {
+        if (!items[k].text.includes("=") && /[²³)\]]$/.test(items[k].text)) { items[k].text += " " + tidyMaths(line); return true; }
+      }
+    }
+    return false;
+  };
   const addItem = (marker, text) => {
+    text = tidyMaths(text);
     ensure();
     const last = target[target.length - 1];
     if (last?.kind === "list") last.items.push({ marker, text }); else target.push({ kind: "list", items: [{ marker, text }] });
@@ -662,7 +731,7 @@ function parseSection(pages) {
       if (cur && KEEPS_ACROSS_PAGES.has(cur.type)) { target.push({ kind: "page", page: pg.page }); open = false; }
       else { close(); blocks.push({ type: "page", page: pg.page }); }
     }
-    const lines = pg.text.split("\n").map((s) => s.trim()).filter(Boolean);
+    const lines = splitColumns(pg.text.split("\n").map((s) => s.trim()).filter(Boolean));
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
       let m;
@@ -675,6 +744,7 @@ function parseSection(pages) {
       else if ((m = line.match(RE.exercise))) { begin("exercise", m[1].replace(/\.$/, "")); if (m[2]) addText(m[2]); }
       else if ((m = line.match(RE.review))) begin("exercise", m[1]);
       else if (inExercise() && RE.roman.test(line)) open = false;                       // "I.", "II." part numbers
+      else if (inExercise() && /^=\s*\S/.test(line) && attachEquals(line)) open = false;
       else if (inExercise() && (m = line.match(RE.optionLine))) { target.push({ kind: "opt", letter: m[1], text: m[2] }); open = false; }
       else if ((m = line.match(RE.activity))) { begin("activity", m[1].replace(/\.$/, "")); if (m[2]) addText(m[2]); }
       else if ((m = line.match(RE.definition))) { begin("definition", m[1].replace(/\.$/, "")); if (m[2]) addText(m[2]); }
@@ -739,7 +809,7 @@ function splitOptions(text) {
   };
 }
 
-const NEEDS_PICTURE = /\b(venn|diagram|figure|shown|shaded|graph|number line|table|draw|sketch|picture|below|above)\b/i;
+const NEEDS_PICTURE = /\b(venn|diagram|figure|shown|shaded|graph|number line|table|draw|sketch|picture|below|above|see textbook)\b/i;
 const IS_TRUE_FALSE = /\btrue\b[\s\S]*\bfalse\b/i;
 
 /**

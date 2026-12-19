@@ -2,7 +2,7 @@ import random
 
 import pytest
 
-from studyassistant.mathcheck import evaluate, option_value, same
+from studyassistant.mathcheck import evaluate, option_value, same, set_membership
 
 from .test_assistant import quiz_reply
 
@@ -215,3 +215,38 @@ def test_explanation_that_works_out_another_option_rejects_the_question():
     q["options"] = ["100", "200", "150", "300"]
     assert _sound_explanation(q) is not None
     assert _sound_explanation(_q(answer="7", explanation="Add the two numbers.", checked_by="model")) is not None
+
+
+@pytest.mark.parametrize(
+    ("statement", "truth"),
+    [
+        ("0 ∈ {0.5,1.2,4,10}", False),          # the small model said True
+        ("1 ∉ {1,2,5,7}", False),
+        ("10 ∈ {0,2,4, ...}", True),
+        ("8 ∉ {1,3,5, ... }", True),
+        ("−4 ∈ {−6, −4, −2, …}", True),
+        ("11 ∈ {1,2,3,...,10}", False),
+        ("5 ∈ {1,2,...,10}", True),
+        ("1/2 ∈ {0.5, 1}", True),
+        ("a ∈ {a, b}", True),
+        ("c ∈ {a, b}", False),
+        ("2 ∈ { }", False),
+    ],
+)
+def test_set_membership_is_decided_exactly(statement, truth):
+    found = set_membership(statement)
+    assert found is not None and found[0] is truth and found[1]
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "3 ∈ {1, 2, ...}",                  # two terms: could be 1, 2, 4, 8 …
+        "9 ∈ {1, 2, 4, ...}",               # not an even step
+        "x ∈ {x | x > 2}",                  # set-builder notation
+        "A set is a subset of itself.",
+        "{1} ∈ {1, 2}",
+    ],
+)
+def test_set_membership_leaves_unclear_statements_alone(statement):
+    assert set_membership(statement) is None

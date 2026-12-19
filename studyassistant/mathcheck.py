@@ -175,3 +175,82 @@ def options_with_property(question: str, values: list[float]) -> list[int] | Non
             wanted = match[1] is None
             return [i for i, v in enumerate(values) if bool(test(int(v), k)) == wanted]
     return None
+
+
+# ------------------------------------------------------------ set membership
+# "0 ∈ {0.5, 1.2, 4, 10}", "8 ∉ {1, 3, 5, ...}", "10 ∈ {0, 2, 4, …, 20}".
+# A small model gets these wrong surprisingly often; they can be decided exactly.
+_MEMBERSHIP = re.compile(r"^\s*(?P<x>[^{}∈∉]+?)\s*(?P<op>[∈∉])\s*\{(?P<items>[^{}]*)\}\s*[.?]?\s*$")
+_ELLIPSIS = re.compile(r"^(?:\.\s*){2,}$|^…$")
+
+
+def _set_value(text: str) -> Fraction | str | None:
+    """A set element as an exact number when it is one, else its text ("a", "red")."""
+    text = text.strip().translate(_NORMALIZE).replace(" ", "")
+    if not text:
+        return None
+    if re.fullmatch(r"-?\d+(?:\.\d+)?(?:/\d+)?", text):
+        try:
+            return Fraction(text)
+        except (ValueError, ZeroDivisionError):
+            return None
+    return text if re.fullmatch(r"[A-Za-z]\w*", text) else None
+
+
+def set_membership(statement: str) -> tuple[bool, str] | None:
+    """Is "x ∈ {…}" (or "x ∉ {…}") true? Returns (truth, explanation) or None.
+
+    A listed set is checked directly. A set with "..." is checked only when
+    the listed numbers step evenly (at least three before an open "...", or
+    two before "..., last"), since anything else is a guess about the pattern.
+    """
+    match = _MEMBERSHIP.match(statement)
+    if not match:
+        return None
+    x = _set_value(match["x"])
+    parts = [p.strip() for p in match["items"].split(",")]
+    if x is None:
+        return None
+    gaps = [i for i, p in enumerate(parts) if _ELLIPSIS.match(p)]
+    negate = match["op"] == "∉"
+    shown_x = match["x"].strip()
+
+    if not gaps:
+        if parts == [""]:
+            member, why = False, "the empty set has no elements"
+        else:
+            values = [_set_value(p) for p in parts]
+            if any(v is None for v in values):
+                return None
+            member = x in values
+            why = f"{shown_x} is {'one' if member else 'not one'} of the listed elements"
+        return member != negate, why
+
+    if len(gaps) != 1 or not isinstance(x, Fraction):
+        return None
+    before, after = parts[: gaps[0]], parts[gaps[0] + 1 :]
+    terms = [_set_value(p) for p in before]
+    last = [_set_value(p) for p in after]
+    if any(not isinstance(v, Fraction) for v in terms + last) or len(last) > 1:
+        return None
+    if len(terms) < (2 if last else 3):
+        return None
+    step = terms[1] - terms[0]
+    if step == 0 or any(b - a != step for a, b in zip(terms, terms[1:])):
+        return None
+    k = (x - terms[0]) / step
+    member = k.denominator == 1 and k >= 0
+    if last:
+        end = last[0]
+        if (end - terms[0]) / step < 0 or ((end - terms[0]) / step).denominator != 1:
+            return None
+        member = member and (x - end) / step <= 0
+    pattern = f"the set goes {', '.join(before)}, … in steps of {_plain_number(step)}"
+    if last:
+        pattern += f" up to {after[0]}"
+    why = f"{pattern}, so {shown_x} {'is' if member else 'is not'} in it"
+    return member != negate, why
+
+
+def _plain_number(value: Fraction) -> str:
+    return str(value.numerator) if value.denominator == 1 else f"{float(value):g}"

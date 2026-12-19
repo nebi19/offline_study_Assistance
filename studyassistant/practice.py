@@ -22,7 +22,7 @@ from __future__ import annotations
 import hashlib
 
 from .assistant import LANGUAGES, GenerationFailed, StudyAssistant, _language, _plain, _sources, _within_budget
-from .mathcheck import asked_expression, evaluate, option_value, same
+from .mathcheck import asked_expression, evaluate, option_value, same, set_membership
 
 # Less textbook text than for a question in the Ask tab: the student waits
 # for this after every exercise question.
@@ -153,7 +153,7 @@ def check_answer(
     if by_key:
         return by_key
 
-    by_calculator = _check_calculation(question, answer, options, choice)
+    by_calculator = _check_membership(question, options, choice) or _check_calculation(question, answer, options, choice)
     if by_calculator:
         return by_calculator
 
@@ -195,6 +195,26 @@ def check_answer(
             expected = assistant._translate([expected], language)[0]
         result.update(correct=None, expected=expected)
     return result
+
+
+def _check_membership(question: str, options: list[str], choice: int | None) -> dict | None:
+    """Decide a true/false "x ∈ {…}" statement exactly, or None if this is not one."""
+    if [o.lower() for o in options] != ["true", "false"]:
+        return None
+    found = set_membership(question)
+    if not found:
+        return None
+    truth, why = found
+    right = 0 if truth else 1
+    return {
+        "correct": choice == right,
+        "hint": "",
+        "explanation": f"{'True' if truth else 'False'}: {why}.",
+        "answer_index": right,
+        "expected": None,
+        "checked_by": "calculator",
+        "sources": [],
+    }
 
 
 def _check_calculation(question: str, answer: str, options: list[str], choice: int | None) -> dict | None:
