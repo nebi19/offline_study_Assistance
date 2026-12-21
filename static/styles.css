@@ -678,6 +678,10 @@ td .btn { white-space: nowrap; }
 .work-item { width: 100%; display: flex; gap: 12px; align-items: center; text-align: left; padding: 10px 4px; background: none; border: 0; border-top: 1px solid var(--line); }
 .work li:first-child .work-item { border-top: 0; }
 .work-item:hover:not(:disabled) strong { color: var(--primary); }
+.work-item .chip.accented { background: var(--primary-soft); color: var(--primary); }
+#exerciseWork { display: grid; gap: 14px; }
+#exerciseWork .blk { margin: 0; }
+#exerciseWork .quiz-top { margin: 0; }
 .work-item .grow { flex: 1; min-width: 0; display: grid; }
 .work-item small { font-size: .82rem; }
 .work-item.done strong { color: var(--muted); }

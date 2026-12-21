@@ -9,7 +9,7 @@ from studyassistant.domain.errors import PermissionDenied, ValidationFailed
 from studyassistant.domain.school.insights import Period, Tally, group_questions, topic_key, weakest
 from studyassistant.infrastructure.xlsx import read_xlsx, write_xlsx
 
-from .test_learning import school, svc  # noqa: F401  (fixtures)
+from .test_learning import approve_questions, school, svc  # noqa: F401  (fixtures)
 
 S1, S2 = "g7:u1:s1.1", "g7:u1:s1.2"
 
@@ -101,6 +101,7 @@ def test_a_class_that_only_read_or_signed_in_is_in_use(svc, busy, engine, clock)
 
 
 def test_school_overview(svc, busy):  # noqa: F811
+    approve_questions(svc, busy["admin"])
     svc.learning.create_assignment(busy["teacher"], busy["7A"].id, AssignmentInput("quiz", "g7:u1"))
     data = svc.insights.school_overview(busy["admin"], Period())
     a = data.classes[0]

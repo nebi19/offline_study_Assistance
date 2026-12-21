@@ -10,6 +10,7 @@ from ...application.school.students import Learner
 from ...container import SchoolServices
 from ...domain.errors import NotFound
 from ...domain.school.entities import Staff
+from ...domain.school.learning import Exercise
 from ..dependencies import current_learner, current_staff, services
 from ..schemas import (
     AssignmentIn,
@@ -53,7 +54,8 @@ def list_assignments(class_id: str, include_archived: bool = False, staff: Staff
 def create_assignment(class_id: str, body: AssignmentIn, staff: Staff = Depends(current_staff),
                       s: SchoolServices = Depends(services)) -> dict:
     data = AssignmentInput(body.kind, body.unit_id, body.title, body.section_id, body.note,
-                           parse_ec_date(body.due_on) if body.due_on else None)
+                           parse_ec_date(body.due_on) if body.due_on else None,
+                           tuple(Exercise(**e.model_dump()) for e in body.exercises))
     a = s.learning.create_assignment(staff, class_id, data)
     return work_assignment_out(a, s.learning.unit(a.unit_id))
 
@@ -70,7 +72,8 @@ def class_progress(class_id: str, staff: Staff = Depends(current_staff), s: Scho
     p = s.learning.class_progress(staff, class_id)
     return {
         "class": class_out(p.section),
-        "assignments": [{"id": a.id, "title": a.title, "kind": str(a.kind)} for a in p.assignments],
+        "assignments": [{"id": a.id, "title": a.title, "kind": str(a.kind), "exercise_count": len(a.exercises)}
+                        for a in p.assignments],
         "students": [
             {**enrolled_out(e), "work": {a.id: status_out(p.status[(e.student.id, a.id)]) for a in p.assignments}}
             for e in p.students

@@ -243,13 +243,24 @@ class UnitVisibilityIn(BaseModel):
     hidden: bool | None  # None: follow the school-wide setting
 
 
+class ExerciseIn(BaseModel):
+    question: str = Field(max_length=1200)
+    label: str = Field(default="", max_length=20)
+    group: str = Field(default="", max_length=80)
+    context: str = Field(default="", max_length=600)
+    type: str = Field(pattern="^(choice|tf|open)$")
+    options: list[str] = Field(default_factory=list, max_length=6)
+    page: int | None = None
+
+
 class AssignmentIn(BaseModel):
-    kind: str = Field(pattern="^(section|quiz)$")
+    kind: str = Field(pattern="^(section|quiz|exercises)$")
     unit_id: str
     section_id: str | None = None
     title: str = Field(default="", max_length=160)
     note: str = Field(default="", max_length=1000)
     due_on: str | None = Field(default=None, description="Ethiopian date, YYYY-MM-DD")
+    exercises: list[ExerciseIn] = Field(default_factory=list, max_length=100)
 
 
 def unit_brief(u: CatalogUnit | None) -> dict | None:
@@ -266,17 +277,23 @@ def work_assignment_out(a: Assignment, unit: CatalogUnit | None = None) -> dict:
     section = unit.section(a.section_id) if (unit and a.section_id) else None
     return {"id": a.id, "class_section_id": a.class_section_id, "kind": str(a.kind), "unit": unit_brief(unit),
             "section": {"id": section.id, "number": section.number, "title": section.title} if section else None,
-            "title": a.title, "note": a.note, "due_on": ec_date(a.due_on) if a.due_on else None, "archived": a.archived}
+            "title": a.title, "note": a.note, "due_on": ec_date(a.due_on) if a.due_on else None, "archived": a.archived,
+            "exercise_count": len(a.exercises)}
 
 
 def status_out(st: WorkStatus | None) -> dict | None:
     if st is None:
         return None
-    return {"done": st.done, "best_score": st.best_score, "total": st.total}
+    out = {"done": st.done, "best_score": st.best_score, "total": st.total}
+    return out if st.tried is None else {**out, "tried": st.tried, "right": st.right}
 
 
 def work_out(w: AssignedWork) -> dict:
-    return {**work_assignment_out(w.assignment, w.unit), "status": status_out(w.status)}
+    a, tried = w.assignment, w.status.tried_keys if w.status else frozenset()
+    exercises = [{"question": e.question, "label": e.label, "group": e.group, "context": e.context, "type": e.type,
+                  "options": list(e.options), "page": e.page, "tried": key in tried}
+                 for e, key in zip(a.exercises, a.exercise_keys)]
+    return {**work_assignment_out(a, w.unit), "status": status_out(w.status), "exercises": exercises}
 
 
 # ------------------------------------------------------------- question bank
@@ -292,6 +309,10 @@ class BankQuestionIn(BaseModel):
 
 class GenerateIn(BaseModel):
     count: int = Field(default=5, ge=1, le=10)
+
+
+class WriteAheadIn(BaseModel):
+    on: bool
 
 
 class ReviewIn(BaseModel):

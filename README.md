@@ -132,10 +132,13 @@ From there the school:
 - optionally turns on **PIN sign-in** (needs the school to confirm guardians'
   consent) and prints **sign-in cards**, 8 per A4 page;
 - per class, chooses which **units** students can open, **sets work** (read a
-  section, or a practice quiz, with an optional due date) and sees **who has
+  section, chosen textbook exercises, or a quiz, with an optional due date) and sees **who has
   done it** and how the class uses each unit;
 - keeps a **question bank**: the AI drafts quiz questions, teachers approve,
-  edit or write their own, and practice quizzes then open at once;
+  edit or write their own, and quizzes then open at once. A quiz set as work
+  uses only approved questions (at least 3 per unit). While nobody uses the
+  app, the AI writes more drafts by itself, up to 10 per unit; reviewers can
+  turn that off;
 - sees **insights** per textbook section (weak sections, what students ask,
   who has not been active), a page per student, and the **live class**;
 - keeps **marks**: the academic lead sets the assessment plan (weights add up
@@ -404,7 +407,7 @@ starts, so the first student does not wait for it.
 
 ```bash
 uv sync
-uv run pytest          # 258 tests; they use a fake model, so no Ollama needed
+uv run pytest          # 261 tests; they use a fake model, so no Ollama needed
 ```
 
 | Path | What it is |

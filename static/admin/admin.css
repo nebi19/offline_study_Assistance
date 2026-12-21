@@ -170,6 +170,9 @@ input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible
 .question-form textarea { width: 100%; }
 .question-form .options { border: 0; padding: 0; margin: 0; display: grid; gap: 6px; }
 .question-form .options legend { font-weight: 600; font-size: .9rem; margin-bottom: 4px; }
+.exercise-picker { max-height: 420px; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px 14px; }
+.exercise-picker fieldset { margin: 8px 0; padding: 4px 14px 8px; }
+.exercise-picker legend .check { margin: 0; }
 .option-row { display: flex; gap: 8px; align-items: center; }
 .option-row .letter { width: 1.2em; font-weight: 700; }
 .option-row input[type=text], .option-row input:not([type]) { flex: 1; }

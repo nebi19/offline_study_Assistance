@@ -27,6 +27,13 @@ from .context import SchoolContext, require
 
 MAX_GENERATE = 10
 
+# Writing ahead: small batches while nobody uses the app, until each unit has a small stock.
+QUIET_SECONDS = 30 * 60
+STOCK = 10                # approved plus waiting for review
+BATCH = 3                 # a few minutes of the AI's time, so arriving students wait little
+RETRY_SECONDS = 24 * 3600  # after a batch that brought nothing new
+_SWITCH = "write_ahead"
+
 
 @dataclass(frozen=True)
 class QuestionInput:
@@ -84,9 +91,55 @@ class QuestionBankService:
         if running:
             return running[0]
         self.ctx.log(actor, "question_bank.generate", "unit", unit.id, count=count)
-        return self.ctx.jobs.submit("question_bank.generate", unit.id, lambda: self._generate(unit, count))
+        return self.ctx.jobs.submit("question_bank.generate", unit.id, lambda: self._generate(unit, count)[1])
 
-    def _generate(self, unit: CatalogUnit, count: int) -> str:
+    def writes_ahead(self) -> bool:
+        return self.ctx.state.get(_SWITCH) != "off"
+
+    def set_write_ahead(self, actor: Staff, on: bool) -> None:
+        require(actor, Permission.QUESTION_BANK_APPROVE)
+        with self.ctx.tx.transaction():
+            self.ctx.state.set(_SWITCH, "on" if on else "off", self.ctx.clock.now())
+            self.ctx.log(actor, "question_bank.write_ahead", on=on)
+
+    def write_ahead(self, quiet_seconds: float) -> Job | None:
+        """Start one small batch of drafts if nobody is using the app and a unit needs them.
+
+        Called regularly. Lab computers are often off at night, so it goes by quiet
+        time and not by the clock. Every question still waits for a reviewer.
+        """
+        if quiet_seconds < QUIET_SECONDS or not self.writes_ahead():
+            return None
+        if any(j.state in ("queued", "running") for j in self.ctx.jobs.jobs()):
+            return None
+        unit = self._unit_in_need()
+        if unit is None:
+            return None
+        self.ctx.state.set(_tried(unit), str(self.ctx.clock.now()), self.ctx.clock.now())
+
+        def work() -> str:
+            added, message = self._generate(unit, BATCH)
+            if added:
+                self.ctx.state.set(_tried(unit), "0", self.ctx.clock.now())
+            return message
+
+        return self.ctx.jobs.submit("question_bank.generate", unit.id, work)
+
+    def _unit_in_need(self) -> CatalogUnit | None:
+        """The unit with the fewest questions, among the grades that have classes this year."""
+        year = next((y for y in self.ctx.years.list() if y.is_current), None)
+        grades = {c.grade for c in self.ctx.classes.list(year.id)} if year else set()
+        counts, now = self.ctx.bank.counts(), self.ctx.clock.now()
+
+        def stock(u: CatalogUnit) -> int:
+            have = counts.get(u.id, {})
+            return have.get(QuestionStatus.APPROVED, 0) + have.get(QuestionStatus.DRAFT, 0)
+
+        needy = [u for u in self.ctx.catalog.units() if u.grade in grades and stock(u) < STOCK
+                 and now - float(self.ctx.state.get(_tried(u)) or 0) > RETRY_SECONDS]
+        return min(needy, key=lambda u: (stock(u), u.number, u.grade), default=None)
+
+    def _generate(self, unit: CatalogUnit, count: int) -> tuple[int, str]:
         written = self.ctx.generator.generate(unit.id, count)  # slow: outside any transaction
         added = skipped = 0
         with self.ctx.tx.transaction():
@@ -107,7 +160,7 @@ class QuestionBankService:
                 else:
                     skipped += 1
         message = f"{added} new question{'s' if added != 1 else ''} to review"
-        return message + (f" ({skipped} already in the bank or unusable)" if skipped else "")
+        return added, message + (f" ({skipped} already in the bank or unusable)" if skipped else "")
 
     # ---------------------------------------------------------------- editing
 
@@ -222,3 +275,7 @@ def _teacher_source(unit: CatalogUnit, section_id: str | None) -> dict:
     section = unit.section(section_id) if section_id else None
     source = {"unit": unit.label, "section": f"{section.number} {section.title}" if section else unit.label, "grade": unit.grade}
     return source
+
+
+def _tried(unit: CatalogUnit) -> str:
+    return f"write_ahead:{unit.id}"

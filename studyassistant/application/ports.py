@@ -245,6 +245,12 @@ class QuizResult:
 
 
 @dataclass(frozen=True)
+class ExerciseResult:
+    right: bool  # at least one try was marked right
+    at: float    # the last try
+
+
+@dataclass(frozen=True)
 class UnitActivity:
     unit_id: str
     questions: int = 0
@@ -278,6 +284,10 @@ class LearningRepository(Protocol):
     def completed_sections(self, class_section_id: str, student_id: str | None = None) -> dict[tuple[str, str], float]: ...
 
     def quiz_results(self, class_section_id: str, student_id: str | None = None) -> list[QuizResult]: ...
+
+    def exercise_results(self, class_section_id: str, student_id: str | None = None) -> dict[tuple[str, str], ExerciseResult]:
+        """Exercises tried, by (student_id, exercise key)."""
+        ...
 
     def class_activity(self, class_section_id: str) -> list[UnitActivity]: ...
 

@@ -1,6 +1,9 @@
 import { api, can, session } from "../api.js";
 import { busy, ecDateInput, ecLabel, empty, field, formData, h, input, pageHead, select, toast } from "../ui.js";
-import { currentYear, myClasses, recall, remember } from "./shared.js";
+import { currentYear, myClasses, recall, remember, workMark } from "./shared.js";
+
+const KIND = { section: ["", "Read"], quiz: ["accent-chip", "Quiz"], exercises: ["accent-chip", "Exercises"] };
+const MIN_READY = 3, MAX_EXERCISES = 40; // match the server
 
 export async function renderLearning(classId) {
   const classes = await myClasses();
@@ -26,9 +29,11 @@ export async function renderLearning(classId) {
   // ------------------------------------------------------------- assignments
   const work = h("section", { class: "card" }, h("h2", {}, "Work set for the class"),
     assignments.length ? h("ul", { class: "work-list" }, assignments.map((a) => h("li", {},
-      h("span", { class: `chip ${a.kind === "quiz" ? "accent-chip" : ""}` }, a.kind === "quiz" ? "Quiz" : "Read"),
+      h("span", { class: `chip ${KIND[a.kind][0]}` }, KIND[a.kind][1]),
       h("div", { class: "grow" }, h("strong", {}, a.title),
-        h("small", { class: "muted" }, a.unit?.label || "", a.due_on ? ` · due ${ecLabel(a.due_on)}` : "", a.note ? ` · ${a.note}` : "")),
+        h("small", { class: "muted" }, a.unit?.label || "", a.due_on ? ` · due ${ecLabel(a.due_on)}` : "", a.exercise_count ? ` · ${a.exercise_count} exercises` : "", a.note ? ` · ${a.note}` : ""),
+        a.kind === "quiz" && bank.some((b) => b.id === a.unit?.id && !b.ready)
+          ? h("small", { class: "bad-text" }, "Students cannot open this quiz: approve more questions in the ", h("a", { class: "link", href: `#/bank/${encodeURIComponent(a.unit.id)}` }, "question bank")) : null),
       manage ? h("button", { class: "link", onclick: (e) => busy(e.target, async () => {
         await api(`/school/assignments/${a.id}/archive`, { method: "POST" });
         toast("Removed from the students' list");
@@ -62,7 +67,7 @@ export async function renderLearning(classId) {
             progress.assignments.map((a) => {
               const st = s.work[a.id];
               return h("td", { class: st.done ? "cell-done" : "cell-open" },
-                st.done ? (st.total ? `${st.best_score}/${st.total}` : "✓") : "–");
+                workMark(st, a));
             })))))))
     : null;
 
@@ -87,30 +92,39 @@ function assignmentForm(classId, units, year, refresh, bank = []) {
     const unit = units.find((u) => u.id === unitSel.value);
     sectionSel.replaceChildren(...unit.sections.map((s) => h("option", { value: s.id }, `${s.number} ${s.title}`)));
   };
-  // For quizzes: say whether students get one at once (approved bank questions) or wait for the AI.
+  // A quiz set as work uses only approved questions.
   const quizHint = h("p", { class: "muted small", hidden: true });
   const fillHint = () => {
     const b = bank.find((u) => u.id === unitSel.value);
     quizHint.replaceChildren(b?.ready
-      ? `Instant quiz: ${b.counts.approved} approved questions in the question bank.`
-      : "No approved bank questions yet: the AI writes each quiz when a student opens it (a few minutes). ",
-    b?.ready ? "" : h("a", { href: `#/bank/${encodeURIComponent(unitSel.value)}` }, "Open the question bank"));
+      ? `Instant quiz from ${b.counts.approved} approved questions.`
+      : `This unit has ${b?.counts.approved || 0} of the ${MIN_READY} approved questions a quiz needs. `,
+    b?.ready ? "" : h("a", { class: "link", href: `#/bank/${encodeURIComponent(unitSel.value)}` }, "Open the question bank"));
+    submit.disabled = kindNow === "quiz" && !b?.ready;
   };
-  unitSel.addEventListener("change", () => { fillSections(); fillHint(); });
+  let kindNow = "section";
+  const submit = h("button", { class: "btn primary", type: "submit" }, "Set work");
+  const picker = exercisePicker();
+  const showPicker = () => { picker.node.hidden = kindNow !== "exercises"; if (kindNow === "exercises") picker.load(sectionSel.value); };
+  unitSel.addEventListener("change", () => { fillSections(); fillHint(); showPicker(); });
+  sectionSel.addEventListener("change", showPicker);
   fillSections();
   fillHint();
   const sectionField = field("Section", sectionSel);
   const kind = h("div", { class: "pills", role: "radiogroup" },
-    [["section", "Read a section"], ["quiz", "Practice quiz"]].map(([v, l], i) =>
+    [["section", "Read a section"], ["exercises", "Exercises"], ["quiz", "Practice quiz"]].map(([v, l], i) =>
       h("label", { class: "pill" }, h("input", { type: "radio", name: "kind", value: v, checked: i === 0,
-        onchange: () => { sectionField.hidden = v !== "section"; sectionSel.disabled = v !== "section"; quizHint.hidden = v !== "quiz"; } }), h("span", {}, l))));
+        onchange: () => { kindNow = v; sectionField.hidden = v === "quiz"; sectionSel.disabled = v === "quiz"; quizHint.hidden = v !== "quiz"; fillHint(); showPicker(); } }), h("span", {}, l))));
 
   const form = h("form", { class: "assign-form", onsubmit: (e) => {
     e.preventDefault();
     const d = formData(form);
+    const exercises = d.kind === "exercises" ? picker.chosen() : [];
+    if (d.kind === "exercises" && !exercises.length) { toast("Choose at least one exercise", "bad"); return; }
+    if (exercises.length > MAX_EXERCISES) { toast(`Choose at most ${MAX_EXERCISES} exercises`, "bad"); return; }
     busy(form.querySelector("button[type=submit]"), async () => {
       await api(`/school/classes/${classId}/assignments`, { method: "POST", body: {
-        kind: d.kind, unit_id: d.unit_id, section_id: d.kind === "section" ? d.section_id : null,
+        kind: d.kind, unit_id: d.unit_id, section_id: d.kind === "quiz" ? null : d.section_id, exercises,
         title: d.title, note: d.note, due_on: d.due_on || null } });
       toast("Work set. Students see it on their page.");
       await refresh();
@@ -122,9 +136,51 @@ function assignmentForm(classId, units, year, refresh, bank = []) {
   h("div", { class: "grid2" }, field("Unit", unitSel), sectionField,
     field("Title", input("title", { maxlength: 160, placeholder: "Leave empty for an automatic title" })),
     field("Due (optional)", ecDateInput("due_on", "", { year: year?.ec_year }))),
+  picker.node,
   field("Note for students", input("note", { maxlength: 1000, placeholder: "e.g. Try exercises 1–5" })),
-  h("div", { class: "actions" }, h("button", { class: "btn primary", type: "submit" }, "Set work")));
+  h("div", { class: "actions" }, submit));
   return form;
+}
+
+/** Tick the textbook exercises of a section that the app can check. */
+function exercisePicker() {
+  const node = h("div", { class: "exercise-picker", hidden: true });
+  let items = [], loaded = null;
+  const count = h("p", { class: "muted small", role: "status" });
+  const boxes = () => [...node.querySelectorAll("input[data-exercise]")];
+  const recount = () => { count.textContent = `${boxes().filter((b) => b.checked).length} of ${items.length} chosen`; };
+  const load = async (sectionId) => {
+    if (loaded === sectionId) return;
+    loaded = sectionId;
+    items = [];
+    node.replaceChildren(h("p", { class: "muted" }, "Loading…"));
+    try {
+      const section = await api(`/sections/${encodeURIComponent(sectionId)}`);
+      if (loaded !== sectionId) return; // another section was chosen meanwhile
+      items = window.sectionExercises(section.pages);
+    } catch (err) {
+      loaded = null;
+      node.replaceChildren(h("p", { class: "error" }, err.message));
+      return;
+    }
+    if (!items.length) { node.replaceChildren(h("p", { class: "muted" }, "This section has no exercises the app can check. Choose another section, or set it to read.")); return; }
+    const groups = [...new Set(items.map((e) => e.group))];
+    node.replaceChildren(h("p", { class: "muted small" }, "Read them before you choose: a few come out of the book scrambled. Exercises that need a picture are left out."), count, ...groups.map((g) => {
+      const all = h("input", { type: "checkbox", onchange: () => { set.querySelectorAll("input[data-exercise]").forEach((b) => { b.checked = all.checked; }); recount(); } });
+      let context = "";
+      const set = h("fieldset", {}, h("legend", {}, h("label", { class: "check" }, all, h("span", {}, g))),
+        items.map((e, i) => {
+          if (e.group !== g) return null;
+          const intro = e.context && e.context !== context ? h("p", { class: "muted small" }, e.context) : null;
+          context = e.context;
+          return [intro, h("label", { class: "check" }, h("input", { type: "checkbox", dataset: { exercise: i }, onchange: recount }),
+            h("span", {}, h("strong", {}, e.label), ` ${e.question}`))];
+        }));
+      return set;
+    }));
+    recount();
+  };
+  return { node, load, chosen: () => boxes().filter((b) => b.checked).map((b) => items[Number(b.dataset.exercise)]) };
 }
 
 const short = (t) => (t.length > 18 ? `${t.slice(0, 17)}…` : t);

@@ -65,7 +65,7 @@ class BankQuestion:
 
     @property
     def key(self) -> str:
-        """The same question written twice (case, spaces, punctuation aside)."""
+        """The same question written twice (see ``question_key``)."""
         return question_key(self.question)
 
     def as_quiz_question(self) -> dict:
@@ -75,7 +75,9 @@ class BankQuestion:
 
 
 def question_key(text: str) -> str:
-    return re.sub(r"[^\w]+", " ", (text or "").lower()).strip()
+    """Case, spaces and sentence punctuation do not matter; maths signs do (2 + 3 is not 2 − 3)."""
+    text = re.sub(r"[.,;:!?'\"“”‘’…]+", " ", (text or "").lower())
+    return " ".join(re.sub(r"([^\w\s])", r" \1 ", text).split())
 
 
 # A quiz built from the bank needs at least this many approved questions.

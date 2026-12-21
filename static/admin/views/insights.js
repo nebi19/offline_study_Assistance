@@ -2,7 +2,7 @@
 
 import { api } from "../api.js";
 import { busy, empty, h, pageHead, when } from "../ui.js";
-import { ago, classTabs, currentYear, download, myClasses, percent, periodPicker, periodQuery, pickClass } from "./shared.js";
+import { ago, classTabs, currentYear, download, myClasses, percent, periodPicker, periodQuery, pickClass, workMark } from "./shared.js";
 
 export async function renderInsights(classId) {
   const [classes, year] = await Promise.all([myClasses(), currentYear()]);
@@ -104,7 +104,7 @@ export async function renderLive(classId) {
         h("tbody", {}, d.students.map((s) => h("tr", {},
           h("td", {}, `${s.roster_no}. ${s.full_name}`),
           h("td", {}, h("span", { class: `chip ${s.here_now ? "good" : ""}` }, s.here_now ? "Working" : s.since ? "Was here today" : "Not signed in")),
-          work.map((a) => { const w = status.get(s.id)?.[a.id]; return h("td", { class: `num ${w?.done ? "cell-done" : "cell-open"}` }, w?.done ? (w.total ? `${w.best_score}/${w.total}` : "✓") : "–"); })))))))
+          work.map((a) => { const w = status.get(s.id)?.[a.id]; return h("td", { class: `num ${w?.done ? "cell-done" : "cell-open"}` }, workMark(w, a)); })))))))
         : empty("Students use the app without signing in, so only the class totals are shown."));
   };
   await draw();

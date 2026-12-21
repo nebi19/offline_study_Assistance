@@ -45,6 +45,17 @@ QUESTIONS = [
     ("What is the cube of 4?", ["64", "12", "16", "81"], "4 × 4 × 4 = 64.", 2),
     ("What is the cube root of 27?", ["3", "9", "13.5", "81"], "3 × 3 × 3 = 27.", 2),
 ]
+# Grade 7, Unit 1 (sets), so quiz work can be set there too
+QUESTIONS_7 = [
+    ("How many elements does the set {2, 4, 6, 8} have?", ["4", "3", "8", "20"], "Count them: 2, 4, 6 and 8.", 0),
+    ("Which of these sets is empty?", ["The whole numbers between 3 and 4", "{0}", "The even numbers less than 10", "The vowels of English"],
+     "No whole number lies between 3 and 4.", 0),
+    ("Which set is a proper subset of {a, b, c}?", ["{a, b}", "{a, b, c}", "{a, d}", "{c, d}"], "Every element of {a, b} is in the set, and c is left over.", 1),
+    ("If A = {1, 2, 3} and B = {3, 4}, what is A ∩ B?", ["{3}", "{1, 2, 3, 4}", "{1, 2}", "{4}"], "Only 3 is in both.", 2),
+    ("If A = {1, 2, 3} and B = {3, 4}, what is A ∪ B?", ["{1, 2, 3, 4}", "{3}", "{1, 2, 3}", "{3, 4}"], "All elements of A or B, each once.", 2),
+]
+# Grade 8 textbook, Exercise 1A ("Find the square"), with a teacher's answer key
+SQUARES = [("b)", "12", "144"), ("c)", "19", "361"), ("d)", "51", "2601"), ("e)", "63", "3969"), ("f)", "100", "10000")]
 QUIZ_RIGHT = [6, 5, 5, 4, 3, 2]  # each of the first 8A students knows this many of the questions above
 PLAN = [("Classwork", 10, 10), ("Quizzes", 15, 15), ("Mid-semester test", 25, 25), ("Final exam", 50, 50)]
 MARKS = {"Classwork": [9, 8, 7.5, 6, 8, 5, 9, 7, 6.5, 8], "Mid-semester test": [22, 19, 20, 14, 17, 11, 23, 16]}
@@ -123,6 +134,18 @@ def main(base: str, logins_file: str) -> None:
     api.call("PATCH", "/api/school", {"student_mode": "signed_in", "guardian_consent_confirmed": True})
     cards = {label: api.call("POST", f"/api/school/classes/{c['id']}/pins")["cards"] for label, c in classes.items()}
 
+    print("Checked quiz questions for unit 1 of both grades…")
+    # The AI also writes questions by itself when nobody uses the app; not in the middle of a demo.
+    api.call("PUT", "/api/school/question-bank/write-ahead", {"on": False})
+    first_unit = {label: api.call("GET", f"/api/school/classes/{classes[label]['id']}/units")["units"][0] for label in ("7A", "8A")}
+    unit8 = first_unit["8A"]
+    for unit, questions in ((first_unit["7A"], QUESTIONS_7), (unit8, QUESTIONS)):
+        for text, options, why, n in questions:
+            added = api.call("POST", f"/api/school/question-bank/units/{unit['id']}/questions", {
+                "question": text, "options": options, "answer_index": 0, "explanation": why,
+                "section_id": unit["sections"][n]["id"]})
+            api.call("POST", f"/api/school/question-bank/questions/{added['id']}/review", {"approve": True})
+
     print("Units and work for each class…")
     work = {}
     for label, c in classes.items():
@@ -143,13 +166,13 @@ def main(base: str, logins_file: str) -> None:
                 "kind": "quiz", "unit_id": first["id"], "note": "Try it more than once; your best score counts."}),
         ]
 
-    print("Checked quiz questions for grade 8…")
-    unit8 = api.call("GET", f"/api/school/classes/{classes['8A']['id']}/units")["units"][0]
-    for text, options, why, n in QUESTIONS:
-        lesson = unit8["sections"][min(n, len(unit8["sections"]) - 1)]
-        added = api.call("POST", f"/api/school/question-bank/units/{unit8['id']}/questions", {
-            "question": text, "options": options, "answer_index": 0, "explanation": why, "section_id": lesson["id"]})
-        api.call("POST", f"/api/school/question-bank/questions/{added['id']}/review", {"approve": True})
+    print("Chosen exercises for 8A, with the teacher's answers…")
+    for _, question, answer in SQUARES:
+        api.call("PUT", "/api/teacher/answer-keys", {"unit_id": unit8["id"], "question": question, "answer": answer})
+    api.call("POST", f"/api/school/classes/{classes['8A']['id']}/assignments", {
+        "kind": "exercises", "unit_id": unit8["id"], "section_id": unit8["sections"][0]["id"], "due_on": "2019-04-24",
+        "exercises": [{"question": q, "label": label, "group": "Exercise 1A", "type": "open", "page": 7,
+                       "context": "Find the square of each of the following."} for label, q, _ in SQUARES]})
 
     print("Assessment plans for semester 1…")
     term = year["terms"][0]["id"]

@@ -7,7 +7,7 @@ from studyassistant.application.school.learning import AssignmentInput
 from studyassistant.db import Database
 from studyassistant.domain.errors import Conflict, NotFound, PermissionDenied, ValidationFailed
 
-from .test_learning import school, svc  # noqa: F401  (fixtures)
+from .test_learning import approve_questions, school, svc  # noqa: F401  (fixtures)
 
 PLAN = [ComponentInput("Quizzes", 20, 10), ComponentInput("Mid test", 30, 50), ComponentInput("Final", 50, 100)]
 
@@ -78,6 +78,7 @@ def test_who_may_see_and_enter(svc, book):  # noqa: F811
 
 def test_app_quizzes_fill_in_marks_until_submitted(svc, book, engine):  # noqa: F811
     teacher, db, a = book["teacher"], Database(engine), book["7A"].id
+    approve_questions(svc, book["admin"])
     quizzes = [svc.learning.create_assignment(teacher, a, AssignmentInput("quiz", "g7:u1", title=t)) for t in ("Q1", "Q2")]
     db.save_quiz("q", "g7:u1", "en", [])
     take = lambda q, score: db.log_attempt("q", score, 5, a, book["sara"].id, q.id)  # noqa: E731

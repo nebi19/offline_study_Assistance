@@ -37,7 +37,7 @@ const AM = {
   "Mark as left": "ለቋል ብለህ መዝግብ", "Make cards": "ካርዶችን አዘጋጅ", "Make new cards": "አዲስ ካርዶች አዘጋጅ", "← Students": "← ተማሪዎች",
   "Delete all data": "ሁሉንም መረጃ ሰርዝ", "Students who left": "የለቀቁ ተማሪዎች", "Address in the QR code": "በQR ኮድ ውስጥ ያለው አድራሻ",
   // Class work
-  "Work set for the class": "ለክፍሉ የተሰጠ ሥራ", "Set new work": "አዲስ ሥራ ስጥ", "Set work": "ሥራ ስጥ", "Read a section": "ንዑስ ርዕስ አንብብ", "Practice quiz": "የልምምድ ፈተና",
+  "Work set for the class": "ለክፍሉ የተሰጠ ሥራ", "Set new work": "አዲስ ሥራ ስጥ", "Set work": "ሥራ ስጥ", "Read a section": "ንዑስ ርዕስ አንብብ", "Practice quiz": "የልምምድ ፈተና", "Exercises": "መልመጃዎች",
   "Title": "ርዕስ", "Due (optional)": "የማስረከቢያ ቀን (አማራጭ)", "Note for students": "ለተማሪዎች ማስታወሻ", "Done with it": "ተጠናቋል", "Quiz": "ፈተና", "Read": "ንባብ",
   "Hidden": "የተደበቀ", "Open": "ክፍት", "Follow the school": "የትምህርት ቤቱን ተከተል", "Who has done the work": "ሥራውን የሠሩ", "Student": "ተማሪ",
   "Class activity by unit": "የክፍል እንቅስቃሴ በምዕራፍ", "Questions asked": "የተጠየቁ ጥያቄዎች", "Not in the book": "በመጽሐፉ የሌለ", "Exercises checked": "የታረሙ መልመጃዎች",

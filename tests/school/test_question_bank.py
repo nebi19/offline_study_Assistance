@@ -4,12 +4,13 @@ import random
 
 import pytest
 
+from studyassistant.application.school.academic import ec_date
 from studyassistant.application.school.question_bank import QuestionInput
 from studyassistant.application.school.setup import FirstAdmin, SchoolProfile
 from studyassistant.container import build_school_services
 from studyassistant.domain.errors import Conflict, PermissionDenied, ValidationFailed
 from studyassistant.domain.school.entities import SchoolType
-from studyassistant.domain.school.question_bank import BankQuestion
+from studyassistant.domain.school.question_bank import BankQuestion, question_key
 from studyassistant.infrastructure.curriculum_catalog import StaticCatalog
 from studyassistant.infrastructure.jobs import InlineJobQueue, ThreadJobQueue
 
@@ -55,7 +56,9 @@ def people(svc):
 
 def test_questions_must_be_well_formed():
     ok = dict(id="q", unit_id="u", question="What is 2 + 2?", options=("4", "5", "6", "7"), answer_index=0)
-    assert BankQuestion(**ok).key == "what is 2 2"
+    assert BankQuestion(**ok).key == "what is 2 + 2"
+    assert question_key("What is 2+2 ?") == question_key("what is 2 + 2")
+    assert question_key("What is A ∩ B?") != question_key("What is A ∪ B?")
     with pytest.raises(ValidationFailed, match="different"):
         BankQuestion(**{**ok, "options": ("4", "4 ", "6", "7")})
     with pytest.raises(ValidationFailed, match="four"):
@@ -142,3 +145,29 @@ def test_background_queue_runs_jobs_in_order_and_survives_errors():
     states = {j.target: (j.state, j.message) for j in jobs.jobs()}
     assert done == [1, 3]
     assert states == {"a": ("done", "one"), "b": ("failed", "division by zero"), "c": ("done", "three")}
+
+
+def test_questions_are_written_ahead_while_nobody_is_there(svc, people, generator, clock):
+    admin, bank, quiet = people["admin"], svc.question_bank, 31 * 60
+    generator.replies = [written(3)]
+    assert bank.write_ahead(quiet) is None  # no classes yet
+    year = svc.academic.create_year(admin, 2019, ec_date("2019-01-01"), ec_date("2019-10-30"))
+    svc.academic.create_class(admin, year.id, "7", "A")
+    assert bank.write_ahead(60) is None  # somebody was here a minute ago
+
+    assert bank.write_ahead(quiet).target == "g7:u1"
+    generator.replies = [[]]
+    assert bank.write_ahead(quiet).target == "g7:u2"  # now the unit with fewer questions
+    generator.replies = [written(7, start=3)]
+    assert bank.write_ahead(quiet).target == "g7:u1"  # u2 brought nothing: not again today
+    assert bank.write_ahead(quiet) is None  # u1 has its stock of ten
+    assert {q.status for q in bank.questions(admin, "g7:u1")[1]} == {"draft"}  # a person still decides
+
+    clock.t += 25 * 3600
+    with pytest.raises(PermissionDenied):
+        bank.set_write_ahead(people["teacher"], False)
+    bank.set_write_ahead(people["lead"], False)
+    assert bank.write_ahead(quiet) is None
+    bank.set_write_ahead(people["lead"], True)
+    generator.replies = [written(1)]
+    assert bank.write_ahead(quiet).target == "g7:u2"

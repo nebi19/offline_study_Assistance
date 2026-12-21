@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
@@ -35,8 +36,43 @@ class CatalogUnit:
 
 
 class AssignmentKind(StrEnum):
-    SECTION = "section"  # read a section and try its exercises
-    QUIZ = "quiz"        # take a practice quiz on the unit
+    SECTION = "section"      # read a section and try its exercises
+    QUIZ = "quiz"            # take a practice quiz on the unit
+    EXERCISES = "exercises"  # answer chosen exercises of a section
+
+
+MAX_EXERCISES = 40
+_OPTIONS = {"choice": (2, 6), "tf": (2, 2), "open": (0, 0)}  # how many options each type has
+
+
+def exercise_key(section_id: str, question: str, options: list[str] | tuple[str, ...], context: str) -> str:
+    """The same question under another instruction or in another section is another exercise."""
+    parts = [section_id, context, question, *options]
+    return hashlib.sha1("\n".join(" ".join(p.split()) for p in parts).encode()).hexdigest()
+
+
+@dataclass(frozen=True)
+class Exercise:
+    """One textbook exercise the app can check, as the lesson page shows it."""
+
+    question: str
+    label: str = ""             # its number in the book: "3." or "a)"
+    group: str = ""             # "Exercise 1.2"
+    context: str = ""           # the instruction above it
+    type: str = "open"          # choice | tf | open
+    options: tuple[str, ...] = ()
+    page: int | None = None
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "options", tuple(self.options))
+        low, high = _OPTIONS.get(self.type, (1, 0))
+        if not low <= len(self.options) <= high:
+            raise ValidationFailed("An exercise has the wrong number of options")
+        if not 2 <= len(self.question.strip()) <= 1200:
+            raise ValidationFailed("An exercise has no question text")
+
+    def key(self, section_id: str) -> str:
+        return exercise_key(section_id, self.question, self.options, self.context)
 
 
 @dataclass(frozen=True)
@@ -51,12 +87,13 @@ class Assignment:
     note: str = ""
     due_on: date | None = None
     archived: bool = False
+    exercises: tuple[Exercise, ...] = ()
 
     def __post_init__(self) -> None:
         try:
             object.__setattr__(self, "kind", AssignmentKind(self.kind))
         except ValueError:
-            raise ValidationFailed("The kind of work must be 'section' or 'quiz'") from None
+            raise ValidationFailed("The kind of work must be 'section', 'quiz' or 'exercises'") from None
         title = " ".join((self.title or "").split())
         if not 2 <= len(title) <= 160:
             raise ValidationFailed("The title must be 2-160 characters")
@@ -64,7 +101,18 @@ class Assignment:
         object.__setattr__(self, "note", (self.note or "").strip())
         if len(self.note) > 1000:
             raise ValidationFailed("The note must be at most 1000 characters")
-        if self.kind == AssignmentKind.SECTION and not self.section_id:
+        if self.kind != AssignmentKind.QUIZ and not self.section_id:
             raise ValidationFailed("Choose the section to read")
+        if self.kind == AssignmentKind.EXERCISES:
+            unique = {e.key(self.section_id): e for e in self.exercises}
+            if not 1 <= len(unique) <= MAX_EXERCISES:
+                raise ValidationFailed(f"Choose 1 to {MAX_EXERCISES} exercises")
+            object.__setattr__(self, "exercises", tuple(unique.values()))
+        elif self.exercises:
+            object.__setattr__(self, "exercises", ())
         if self.kind == AssignmentKind.QUIZ and self.section_id:
             object.__setattr__(self, "section_id", None)
+
+    @property
+    def exercise_keys(self) -> list[str]:
+        return [e.key(self.section_id or "") for e in self.exercises]

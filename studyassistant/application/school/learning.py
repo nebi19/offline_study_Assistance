@@ -10,12 +10,13 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date
 
-from ...domain.errors import NotFound, PermissionDenied, ValidationFailed
+from ...domain.errors import Conflict, NotFound, PermissionDenied, ValidationFailed
 from ...domain.school.entities import ClassSection, Staff
-from ...domain.school.learning import Assignment, AssignmentKind, CatalogUnit
+from ...domain.school.learning import Assignment, AssignmentKind, CatalogUnit, Exercise
+from ...domain.school.question_bank import MIN_BANK_QUIZ, QuestionStatus
 from ...domain.school.roles import Permission
 from ...domain.school.students import EnrolledStudent
-from ..ports import QuizResult, UnitActivity
+from ..ports import ExerciseResult, QuizResult, UnitActivity
 from .context import SchoolContext
 from .students import Learner
 
@@ -36,6 +37,7 @@ class AssignmentInput:
     section_id: str | None = None
     note: str = ""
     due_on: date | None = None
+    exercises: tuple[Exercise, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -44,6 +46,9 @@ class WorkStatus:
     best_score: int | None = None
     total: int | None = None
     at: float | None = None
+    tried: int | None = None          # exercises: how many were answered, and marked right
+    right: int | None = None
+    tried_keys: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -95,16 +100,22 @@ class LearningService:
     # ----------------------------------------------------------- assignments
 
     def create_assignment(self, actor: Staff, class_id: str, data: AssignmentInput) -> Assignment:
-        """Set work for a class. A unit hidden from the class is opened for it."""
+        """Set work for a class. A unit hidden from the class is opened for it.
+
+        Quiz work needs approved questions: what counts for a class has been read by a person.
+        """
         with self.ctx.tx.transaction():
             section = self.ctx.require_class(actor, Permission.UNITS_MANAGE, class_id)
             unit = self._unit_for(section, data.unit_id)
-            if data.kind == AssignmentKind.SECTION and data.section_id and unit.section(data.section_id) is None:
+            if data.kind == AssignmentKind.QUIZ and not self._quiz_ready(unit.id):
+                raise Conflict(f"{unit.label} needs {MIN_BANK_QUIZ} approved questions in the question bank "
+                               "before you can set a quiz on it")
+            if data.kind != AssignmentKind.QUIZ and data.section_id and unit.section(data.section_id) is None:
                 raise ValidationFailed("That section is not in this unit")
             title = data.title.strip() or _default_title(unit, data)
             assignment = Assignment(
                 self.ctx.ids.new_id(), section.id, data.kind, unit.id, title, actor.id,
-                data.section_id, data.note, data.due_on,
+                data.section_id, data.note, data.due_on, exercises=data.exercises,
             )
             if unit.id not in self.visible_unit_ids(section.id):
                 self.ctx.learning.set_class_visibility(section.id, unit.id, False, self.ctx.clock.now())
@@ -136,9 +147,10 @@ class LearningService:
                                  self.ctx.students.in_class(section.id))
         done = self.ctx.learning.completed_sections(section.id)
         quizzes = self.ctx.learning.quiz_results(section.id)
+        tried = self.ctx.learning.exercise_results(section.id)
         for e in progress.students:
             for a in progress.assignments:
-                progress.status[(e.student.id, a.id)] = _status(a, e.student.id, done, quizzes)
+                progress.status[(e.student.id, a.id)] = _status(a, e.student.id, done, quizzes, tried)
         return progress
 
     def class_activity(self, actor: Staff, class_id: str) -> tuple[ClassSection, list[tuple[CatalogUnit, UnitActivity]]]:
@@ -153,13 +165,14 @@ class LearningService:
     def student_home(self, learner: Learner) -> list[AssignedWork]:
         """Open work for the learner's class, newest due date first; with status when signed in."""
         assignments = self.ctx.learning.assignments(learner.class_section_id)
-        done, quizzes = {}, []
+        done, quizzes, tried = {}, [], {}
         if learner.student_id:
             done = self.ctx.learning.completed_sections(learner.class_section_id, learner.student_id)
             quizzes = self.ctx.learning.quiz_results(learner.class_section_id, learner.student_id)
+            tried = self.ctx.learning.exercise_results(learner.class_section_id, learner.student_id)
         work = [
             AssignedWork(a, self.ctx.catalog.unit(a.unit_id),
-                         _status(a, learner.student_id, done, quizzes) if learner.student_id else None)
+                         _status(a, learner.student_id, done, quizzes, tried) if learner.student_id else None)
             for a in assignments
         ]
         return sorted(work, key=lambda w: (w.assignment.due_on is None, w.assignment.due_on or date.max))
@@ -190,6 +203,15 @@ class LearningService:
             raise NotFound("Assignment not found")
         return a
 
+    def quiz_waits_for_teacher(self, learner: Learner, unit_id: str) -> bool:
+        """The class has quiz work on this unit but too few approved questions are left.
+
+        The AI must not fill in then: its unread questions would count for the work.
+        """
+        return not self._quiz_ready(unit_id) and any(
+            a.kind == AssignmentKind.QUIZ and a.unit_id == unit_id
+            for a in self.ctx.learning.assignments(learner.class_section_id))
+
     def unit(self, unit_id: str) -> CatalogUnit | None:
         return self.ctx.catalog.unit(unit_id)
 
@@ -198,6 +220,9 @@ class LearningService:
     def _class(self, actor: Staff, class_id: str, *permissions: Permission) -> ClassSection:
         permission = next((p for p in permissions if actor.can(p)), permissions[0])
         return self.ctx.require_class(actor, permission, class_id)
+
+    def _quiz_ready(self, unit_id: str) -> bool:
+        return self.ctx.bank.counts().get(unit_id, {}).get(QuestionStatus.APPROVED, 0) >= MIN_BANK_QUIZ
 
     def _units_of(self, section: ClassSection) -> list[ClassUnit]:
         school_hidden = self.ctx.learning.school_hidden_units()
@@ -221,14 +246,23 @@ def _default_title(unit: CatalogUnit, data: AssignmentInput) -> str:
     if data.kind == AssignmentKind.QUIZ:
         return f"Practice quiz: {unit.label}"
     section = unit.section(data.section_id or "")
-    return f"Read {section.number} {section.title}" if section else f"Read {unit.label}"
+    where = f"{section.number} {section.title}" if section else unit.label
+    if data.kind == AssignmentKind.EXERCISES:
+        groups = list(dict.fromkeys(e.group for e in data.exercises if e.group))
+        return f"{groups[0]}: {where}"[:160] if len(groups) == 1 else f"Exercises: {where}"
+    return f"Read {where}"
 
 
 def _status(a: Assignment, student_id: str | None, done: dict[tuple[str, str], float],
-            quizzes: list[QuizResult]) -> WorkStatus:
+            quizzes: list[QuizResult], tried: dict[tuple[str, str], ExerciseResult]) -> WorkStatus:
     if a.kind == AssignmentKind.SECTION:
         at = done.get((student_id or "", a.section_id or ""))
         return WorkStatus(at is not None, at=at)
+    if a.kind == AssignmentKind.EXERCISES:
+        # Done means every one was tried: the app cannot mark answers in words right or wrong.
+        results = {k: tried[(student_id or "", k)] for k in a.exercise_keys if (student_id or "", k) in tried}
+        return WorkStatus(len(results) == len(a.exercises), at=max((r.at for r in results.values()), default=None),
+                          tried=len(results), right=sum(r.right for r in results.values()), tried_keys=frozenset(results))
     mine = [q for q in quizzes if q.student_id == student_id and q.assignment_id == a.id and q.total]
     if not mine:
         return WorkStatus(False)

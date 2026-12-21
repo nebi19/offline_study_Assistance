@@ -10,7 +10,7 @@ const STATUS = [["draft", "To review"], ["approved", "Approved"], ["rejected", "
 const CHECKED = { calculator: "Answer computed", model: "Answer checked by the AI", teacher: "Written by a teacher" };
 
 export async function renderBank(unitId, status) {
-  const { units } = await api("/school/question-bank/units");
+  const { units, write_ahead: ahead } = await api("/school/question-bank/units");
   if (!units.length) return h("div", {}, pageHead("Question bank"), empty("No textbook units are loaded on this computer."));
   unitId = units.some((u) => u.id === unitId) ? unitId : (units.find((u) => u.id === recall("bankUnit"))?.id || units[0].id);
   remember("bankUnit", unitId);
@@ -54,6 +54,13 @@ export async function renderBank(unitId, status) {
         }) }, "Write questions")),
     !running && last ? h("p", { class: last.state === "failed" ? "bad-text small" : "muted small" },
       last.state === "failed" ? `Last try failed: ${last.message}` : `Last run: ${last.message}`) : null);
+  generate.append(reviewer
+    ? h("label", { class: "check small" }, h("input", { type: "checkbox", checked: ahead, onchange: (e) => busy(null, async () => {
+        const on = e.target.checked;
+        await api("/school/question-bank/write-ahead", { method: "PUT", body: { on } });
+        toast(on ? "The AI will write questions while nobody uses the app" : "The AI writes questions only when asked");
+      }) }), h("span", {}, "Write questions by itself while nobody uses the app", h("small", { class: "muted" }, "Up to 10 per unit, for the grades with classes. They wait here for review.")))
+    : h("p", { class: "muted small" }, ahead ? "The AI also writes questions by itself while nobody uses the app." : ""));
   if (running) poll(box, unitId, refresh);
 
   // ------------------------------------------------------------- questions
@@ -71,7 +78,7 @@ export async function renderBank(unitId, status) {
       h("section", { class: `card notice ${ready ? "good" : ""}` },
         h("strong", {}, unit.label), " · ",
         ready ? `Students get instant quizzes from ${counts.approved} approved questions.`
-          : `${counts.approved || 0} of ${MIN_READY} approved questions needed for instant quizzes. Until then the AI writes each quiz (a few minutes).`),
+          : `${counts.approved || 0} of ${MIN_READY} approved questions needed for instant quizzes. Until then you cannot set a quiz on this unit, and the AI writes students\u2019 own practice quizzes (a few minutes each).`),
       generate,
       h("section", { class: "card" }, h("h2", {}, "Questions"), tabs, list,
         h("details", { class: "add-question" }, h("summary", {}, "Write a question yourself"),

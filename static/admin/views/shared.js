@@ -83,3 +83,9 @@ export function ago(ts) {
   const days = Math.floor((Date.now() / 1000 - ts) / 86400);
   return days < 1 ? "Today" : days === 1 ? "Yesterday" : `${days} days ago`;
 }
+
+/** How far a student is with one piece of work, for a table cell. */
+export function workMark(st, assignment) {
+  if (st?.done) return st.total ? `${st.best_score}/${st.total}` : "✓";
+  return st?.tried ? `${st.tried} of ${assignment.exercise_count}` : "–";
+}

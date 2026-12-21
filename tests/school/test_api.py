@@ -204,8 +204,6 @@ def test_student_classes_before_setup(client):
 
 
 def test_class_learning_from_teacher_to_student(client, admin_token, model, assistant):
-    from tests.test_assistant import quiz_reply
-
     h = auth(admin_token)
     year = client.post("/api/school/years", headers=h, json={
         "ec_year": 2019, "starts_on": "2019-01-01", "ends_on": "2019-10-30"}).json()["id"]
@@ -222,7 +220,15 @@ def test_class_learning_from_teacher_to_student(client, admin_token, model, assi
     read = client.post(f"/api/school/classes/{a}/assignments", headers=h, json={
         "kind": "section", "unit_id": "g7-math:u1", "section_id": "g7-math:u1:s1.2", "due_on": "2019-02-10"}).json()
     assert read["title"] == "Read 1.2 Relations among sets" and read["due_on"]["label_en"].startswith("Tikimt 10")
-    quiz_work = client.post(f"/api/school/classes/{a}/assignments", headers=h, json={"kind": "quiz", "unit_id": "g7-math:u1"}).json()
+    quiz_body = {"kind": "quiz", "unit_id": "g7-math:u1"}
+    assert client.post(f"/api/school/classes/{a}/assignments", headers=h, json=quiz_body).status_code == 409  # nothing approved yet
+    bank = []
+    for n in range(3):
+        q = client.post("/api/school/question-bank/units/g7-math:u1/questions", headers=h, json={
+            "question": f"Which is right for {n}?", "options": ["right", "wrong a", "wrong b", "wrong c"], "answer_index": 0}).json()
+        client.post(f"/api/school/question-bank/questions/{q['id']}/review", headers=h, json={"approve": True})
+        bank.append(q["id"])
+    quiz_work = client.post(f"/api/school/classes/{a}/assignments", headers=h, json=quiz_body).json()
 
     # 7A sees only Sets; 7B still sees both.
     class_a = {"X-Class-Id": a}
@@ -240,7 +246,6 @@ def test_class_learning_from_teacher_to_student(client, admin_token, model, assi
     assert home["signed_in"] and [w["status"]["done"] for w in home["assignments"]] == [False, False]
     assert client.post("/api/student/sections/g7-math:u1:s1.2/done", headers=me).status_code == 204
     client.post("/api/ask", headers=me, json={"unit_id": "g7-math:u1", "question": "What is a proper subset?"})
-    model.json_replies = [quiz_reply(5)]
     quiz = client.post("/api/quizzes", headers=me, json={"unit_id": "g7-math:u1"}).json()
     answers = [next(i for i, o in enumerate(q["options"]) if o.startswith("right")) for q in quiz["questions"]]
     done = client.post(f"/api/quizzes/{quiz['quiz_id']}/submit", headers=me,
@@ -256,10 +261,29 @@ def test_class_learning_from_teacher_to_student(client, admin_token, model, assi
     # The teacher sees it per student and per unit.
     progress = client.get(f"/api/school/classes/{a}/progress", headers=h).json()
     [abebe] = progress["students"]
-    assert abebe["work"][quiz_work["id"]] == {"done": True, "best_score": 5, "total": 5}
+    assert abebe["work"][quiz_work["id"]] == {"done": True, "best_score": 3, "total": 3}
     activity = client.get(f"/api/school/classes/{a}/activity", headers=h).json()["units"]
     sets = next(u for u in activity if u["id"] == "g7-math:u1")
     assert sets["questions"] == 1 and sets["quiz_attempts"] == 1 and sets["quiz_average"] == 100.0
+
+    # Chosen exercises: the check itself records them for the work.
+    exercise = {"question": "What is 6 × 7?", "label": "1.", "group": "Exercise 1.1", "context": "Work out.", "type": "open"}
+    client.post(f"/api/school/classes/{a}/assignments", headers=h, json={
+        "kind": "exercises", "unit_id": "g7-math:u1", "section_id": "g7-math:u1:s1.1", "exercises": [exercise]})
+    work = next(w for w in client.get("/api/student/home", headers=me).json()["assignments"] if w["kind"] == "exercises")
+    assert work["status"]["tried"] == 0 and work["exercises"] == [{**exercise, "options": [], "page": None, "tried": False}]
+    answer = {"unit_id": "g7-math:u1", "section_id": "g7-math:u1:s1.1", "question": "What is 6 × 7?", "context": "Work out.", "answer": "42"}
+    assert client.post("/api/check", headers=me, json=answer).json()["correct"]
+    work = next(w for w in client.get("/api/student/home", headers=me).json()["assignments"] if w["kind"] == "exercises")
+    assert work["status"]["done"] and work["status"]["right"] == 1 and work["exercises"][0]["tried"]
+
+    # Too few approved questions left: the quiz waits for the teacher; the AI does not fill in.
+    client.post(f"/api/school/question-bank/questions/{bank[0]}/review", headers=h, json={"approve": False})
+    waiting = client.post("/api/quizzes", headers=me, json={"unit_id": "g7-math:u1"})
+    assert waiting.status_code == 409 and "teacher" in waiting.json()["error"]["message"]
+
+    # Staff can read a section of a hidden unit to choose from it.
+    assert client.get("/api/sections/g7-math:u2:s2.1", headers={**h, **class_a}).status_code == 200
 
     # An expired or wrong student token is refused, so the page can ask to sign in again.
     assert client.get("/api/library", headers={"X-Student-Token": "bad"}).status_code == 401

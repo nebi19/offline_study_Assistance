@@ -10,6 +10,7 @@ import json
 import os
 import shutil
 import threading
+import time
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -35,8 +36,9 @@ from .config import ROOT, Settings, get_settings
 from .container import build_school_services
 from .curriculum import load_books
 from .db import Database
-from .domain.errors import AuthenticationFailed, PermissionDenied
+from .domain.errors import AuthenticationFailed, Conflict, PermissionDenied
 from .domain.school.entities import Staff
+from .domain.school.learning import exercise_key
 from .domain.school.roles import Permission
 from .index import SearchIndex
 from .infrastructure.curriculum_catalog import IndexCatalog
@@ -101,6 +103,31 @@ class VisibilityRequest(BaseModel):
     hidden: bool
 
 
+class QuietTime:
+    """How long nobody has used the app, so slow work waits until students are away."""
+
+    def __init__(self) -> None:
+        self._last = time.monotonic()
+
+    def reset(self) -> None:
+        self._last = time.monotonic()
+
+    def seconds(self) -> float:
+        return time.monotonic() - self._last
+
+
+class RequestWatcher:
+    """ASGI middleware: any request except a health check means somebody is here."""
+
+    def __init__(self, app, quiet: QuietTime) -> None:
+        self.app, self.quiet = app, quiet
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] == "http" and scope["path"] != "/api/health":
+            self.quiet.reset()
+        await self.app(scope, receive, send)
+
+
 def load_assistant(settings: Settings) -> StudyAssistant:
     """The assistant with the real local model, index and database."""
     if not SearchIndex.exists(settings.index_dir):
@@ -154,8 +181,11 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
         model=lambda: status() if status else None,
         units=lambda: len(app.state.assistant.index.units),
     )
+    quiet = QuietTime()
+    app.add_middleware(RequestWatcher, quiet=quiet)
     if real:
         start_daily_work(app.state.school.system.daily)
+        start_daily_work(lambda: app.state.school.question_bank.write_ahead(quiet.seconds()), every=10 * 60)
 
     def get_assistant() -> StudyAssistant:
         return app.state.assistant
@@ -253,11 +283,16 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
 
     @app.get("/api/sections/{section_id}")
     def section(
-        section_id: str, learner: Learner | None = Depends(current_learner), a: StudyAssistant = Depends(get_assistant)
+        section_id: str,
+        authorization: str = Header(default=""),
+        learner: Learner | None = Depends(current_learner),
+        a: StudyAssistant = Depends(get_assistant),
     ) -> dict:
         unit_id = section_id.rsplit(":s", 1)[0]
+        # Staff also read hidden units, to choose exercises from them.
+        staff = check_teacher(Permission.UNITS_MANAGE, authorization, "") if authorization else None
         try:
-            unit = a.unit(unit_id, class_opens(learner, unit_id))
+            unit = a.unit(unit_id, staff is not None or class_opens(learner, unit_id))
         except UnitNotFound:
             raise HTTPException(404, "Unit not found") from None
         sec = next((s for s in unit.sections if s.id == section_id), None)
@@ -315,7 +350,9 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from None
         in_unit = any(s.id == req.section_id for s in a.index.units[req.unit_id].sections)
-        a.db.log_exercise(req.unit_id, result.get("correct"), section_id=req.section_id if in_unit else None, **who(learner))
+        a.db.log_exercise(
+            req.unit_id, result.get("correct"), section_id=req.section_id if in_unit else None,
+            exercise_key=exercise_key(req.section_id, req.question, req.options, req.context) if in_unit else None, **who(learner))
         return result
 
     @app.get("/api/units/{unit_id}/summary")
@@ -345,6 +382,8 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
         ready = app.state.school.question_bank.quiz_questions(req.unit_id)
         if ready is not None:
             return _call(lambda: {**a.quiz_from_questions(req.unit_id, ready, req.language), "from_bank": True})
+        if learner is not None and app.state.school.learning.quiz_waits_for_teacher(learner, req.unit_id):
+            raise Conflict("Your teacher is still checking the questions for this quiz. Try again later.")
         return _call(lambda: a.create_quiz(req.unit_id, req.language, include_hidden=opens))
 
     @app.post("/api/quizzes/{quiz_id}/submit")

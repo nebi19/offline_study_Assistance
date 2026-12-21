@@ -8,7 +8,7 @@ from ...application.school.question_bank import QuestionInput
 from ...container import SchoolServices
 from ...domain.school.entities import Staff
 from ..dependencies import current_staff, services
-from ..schemas import BankQuestionIn, GenerateIn, ReviewIn, bank_question_out, bank_unit_out, job_out, unit_brief
+from ..schemas import BankQuestionIn, GenerateIn, WriteAheadIn, ReviewIn, bank_question_out, bank_unit_out, job_out, unit_brief
 
 router = APIRouter(prefix="/api/school/question-bank", tags=["question bank"])
 
@@ -19,7 +19,13 @@ def _input(body: BankQuestionIn) -> QuestionInput:
 
 @router.get("/units")
 def units(staff: Staff = Depends(current_staff), s: SchoolServices = Depends(services)) -> dict:
-    return {"units": [bank_unit_out(b) for b in s.question_bank.units(staff)]}
+    return {"units": [bank_unit_out(b) for b in s.question_bank.units(staff)], "write_ahead": s.question_bank.writes_ahead()}
+
+
+@router.put("/write-ahead")
+def set_write_ahead(body: WriteAheadIn, staff: Staff = Depends(current_staff), s: SchoolServices = Depends(services)) -> dict:
+    s.question_bank.set_write_ahead(staff, body.on)
+    return {"write_ahead": body.on}
 
 
 @router.get("/units/{unit_id}/questions")

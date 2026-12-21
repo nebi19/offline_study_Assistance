@@ -69,7 +69,7 @@ studyassistant/
 │       └── audit.py            Reading the audit log
 ├── infrastructure/             Adapters to the outside world
 │   ├── db/engine.py            The one SQLite connection: WAL, foreign keys, transactions
-│   ├── db/migrations/          Numbered SQL migrations (0001_... to 0008_...)
+│   ├── db/migrations/          Numbered SQL migrations (0001_... to 0009_...)
 │   ├── school/repositories.py  SQLite implementations of the school ports
 │   ├── school/activity.py, gradebook.py, system.py  The same for reports, marks and system state
 │   ├── backups.py              Consistent database copies, USB sticks, restore
@@ -92,6 +92,7 @@ studyassistant/
 └── app.py                      FastAPI app: mounts the routers + the student/teacher routes
 
 static/
+├── textbook.js                 Textbook text → lesson blocks and exercises (both pages use it)
 ├── index.html, app.js          Student page (class choice, PIN sign-in, work from the teacher)
 └── admin/                      School administration at /admin: ES modules, no build step
     ├── main.js                 Hash router; menu entries shown by permission
@@ -116,6 +117,11 @@ existed). `api/dependencies.current_learner` turns that into a `Learner`.
 - **Per textbook section:** questions, checked exercises and each quiz answer
   (`quiz_answers`) also carry the `section_id`, so insights can name the lesson
   that is weak. Rows from before migration 0006 count for the unit only.
+- **Exercises as work:** an assignment keeps a copy of the chosen exercises.
+  Checking any exercise stores its `exercise_key`, and work is done when every
+  key was tried. Answers in words cannot be marked, so "done" is not "right".
+- **Quiz work** never uses unread questions: if too few approved ones are left,
+  `/api/quizzes` answers 409 for that class instead of asking the AI.
 - **Privacy:** signed-in mode is off by default and needs the school to confirm
   guardians' consent. The sign-in list shows only roster numbers and names.
 

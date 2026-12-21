@@ -27,7 +27,7 @@ fresh=0
 DATA_DIR="$DEMO" TEACHER_PIN="" "$UV" run uvicorn studyassistant.app:create_app --factory \
   --host 0.0.0.0 --port "$PORT" > "$DEMO/server.log" 2>&1 &
 server=$!
-trap 'kill $server 2>/dev/null' INT TERM
+trap 'kill $server 2>/dev/null || true' EXIT
 for _ in $(seq 1 60); do
   curl -sf "http://localhost:$PORT/api/health" > /dev/null && break
   sleep 1

@@ -10,9 +10,10 @@ import json
 import sqlite3
 import time
 from collections.abc import Iterator
+from dataclasses import asdict
 from datetime import date
 
-from ...application.ports import AuditEntry, Credentials, QuizResult, StudentCredentials, UnitActivity
+from ...application.ports import AuditEntry, Credentials, ExerciseResult, QuizResult, StudentCredentials, UnitActivity
 from ...domain.school.entities import (
     AcademicYear,
     ClassSection,
@@ -23,7 +24,7 @@ from ...domain.school.entities import (
     Term,
 )
 from ...domain.school.roles import Role
-from ...domain.school.learning import Assignment
+from ...domain.school.learning import Assignment, AssignmentKind, Exercise
 from ...domain.school.question_bank import BankQuestion, QuestionStatus
 from ...domain.school.students import EnrolledStudent, Enrollment, EnrollmentStatus, Student
 from ..db.engine import SQLiteEngine
@@ -458,10 +459,11 @@ class SqlLearningRepository:
 
     def add_assignment(self, a: Assignment, created_at: float) -> None:
         self.db.execute(
-            """INSERT INTO assignments (id, class_section_id, kind, unit_id, section_id, title, note, due_on, created_by, created_at, archived)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            (a.id, a.class_section_id, str(a.kind), a.unit_id, a.section_id, a.title, a.note,
-             a.due_on.isoformat() if a.due_on else None, a.created_by, created_at, int(a.archived)),
+            """INSERT INTO assignments (id, class_section_id, kind, unit_id, section_id, title, note, due_on, created_by, created_at, archived, exercises_json)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (a.id, a.class_section_id, str(AssignmentKind.SECTION if a.exercises else a.kind), a.unit_id, a.section_id, a.title, a.note,
+             a.due_on.isoformat() if a.due_on else None, a.created_by, created_at, int(a.archived),
+             json.dumps([asdict(e) for e in a.exercises], ensure_ascii=False)),
         )
 
     def get_assignment(self, assignment_id: str) -> Assignment | None:
@@ -504,6 +506,15 @@ class SqlLearningRepository:
         return [QuizResult(r["student_id"], r["assignment_id"], r["unit_id"], r["score"], r["total"], r["submitted_at"])
                 for r in rows]
 
+    def exercise_results(self, class_section_id: str, student_id: str | None = None) -> dict[tuple[str, str], ExerciseResult]:
+        rows = self.db.fetch_all(
+            """SELECT student_id, exercise_key, MAX(COALESCE(correct, 0)) AS ok, MAX(checked_at) AS at FROM exercise_attempts
+               WHERE class_section_id = ? AND exercise_key IS NOT NULL AND student_id IS NOT NULL AND (? IS NULL OR student_id = ?)
+               GROUP BY student_id, exercise_key""",
+            (class_section_id, student_id, student_id),
+        )
+        return {(r["student_id"], r["exercise_key"]): ExerciseResult(bool(r["ok"]), r["at"]) for r in rows}
+
     def class_activity(self, class_section_id: str) -> list[UnitActivity]:
         stats: dict[str, dict] = {}
         for r in self.db.fetch_all(
@@ -526,10 +537,11 @@ class SqlLearningRepository:
 
 
 def _assignment(row: sqlite3.Row) -> Assignment:
+    exercises = tuple(Exercise(**e) for e in json.loads(row["exercises_json"]))
     return Assignment(
-        row["id"], row["class_section_id"], row["kind"], row["unit_id"], row["title"], row["created_by"],
+        row["id"], row["class_section_id"], AssignmentKind.EXERCISES if exercises else row["kind"], row["unit_id"], row["title"], row["created_by"],
         row["section_id"], row["note"],
-        date.fromisoformat(row["due_on"]) if row["due_on"] else None, bool(row["archived"]),
+        date.fromisoformat(row["due_on"]) if row["due_on"] else None, bool(row["archived"]), exercises,
     )
 
 
