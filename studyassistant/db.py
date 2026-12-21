@@ -25,12 +25,12 @@ class Database:
 
     def log_question(
         self, unit_id: str, question: str, language: str, answered: bool,
-        class_section_id: str | None = None, student_id: str | None = None,
+        class_section_id: str | None = None, student_id: str | None = None, section_id: str | None = None,
     ) -> None:
         self._execute(
-            """INSERT INTO questions (asked_at, unit_id, question, language, answered, class_section_id, student_id)
-               VALUES (?, ?, ?, ?, ?, ?, ?)""",
-            (time.time(), unit_id, question.strip(), language, int(answered), class_section_id, student_id),
+            """INSERT INTO questions (asked_at, unit_id, question, language, answered, class_section_id, student_id, section_id)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (time.time(), unit_id, question.strip(), language, int(answered), class_section_id, student_id, section_id),
         )
 
     def save_quiz(self, quiz_id: str, unit_id: str, language: str, questions: list[dict]) -> None:
@@ -53,20 +53,27 @@ class Database:
     def log_attempt(
         self, quiz_id: str, score: int, total: int,
         class_section_id: str | None = None, student_id: str | None = None, assignment_id: str | None = None,
+        answers: list[tuple[str | None, bool]] | None = None,
     ) -> None:
-        self._execute(
-            """INSERT INTO quiz_attempts (quiz_id, submitted_at, score, total, class_section_id, student_id, assignment_id)
-               VALUES (?, ?, ?, ?, ?, ?, ?)""",
-            (quiz_id, time.time(), score, total, class_section_id, student_id, assignment_id),
-        )
+        """A submitted quiz; ``answers`` gives the section and result of each question."""
+        with self.engine.transaction():
+            attempt = self._execute(
+                """INSERT INTO quiz_attempts (quiz_id, submitted_at, score, total, class_section_id, student_id, assignment_id)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                (quiz_id, time.time(), score, total, class_section_id, student_id, assignment_id),
+            ).lastrowid
+            for i, (section_id, correct) in enumerate(answers or []):
+                self._execute("INSERT INTO quiz_answers (attempt_id, position, section_id, correct) VALUES (?, ?, ?, ?)",
+                              (attempt, i, section_id, int(correct)))
 
     def log_exercise(
-        self, unit_id: str, correct: bool | None, class_section_id: str | None = None, student_id: str | None = None
+        self, unit_id: str, correct: bool | None, class_section_id: str | None = None, student_id: str | None = None,
+        section_id: str | None = None,
     ) -> None:
         """A textbook exercise checked by the app (``correct`` is None when it could not decide)."""
         self._execute(
-            "INSERT INTO exercise_attempts (checked_at, unit_id, class_section_id, student_id, correct) VALUES (?, ?, ?, ?, ?)",
-            (time.time(), unit_id, class_section_id, student_id, None if correct is None else int(correct)),
+            "INSERT INTO exercise_attempts (checked_at, unit_id, class_section_id, student_id, correct, section_id) VALUES (?, ?, ?, ?, ?, ?)",
+            (time.time(), unit_id, class_section_id, student_id, None if correct is None else int(correct), section_id),
         )
 
     # ----------------------------------------------------------- saved answers
@@ -93,12 +100,13 @@ class Database:
         return [self._key_row(r) for r in rows]
 
     def set_answer_key(
-        self, key: str, unit_id: str, question: str, options: list[str], answer_index: int | None, answer_text: str | None
+        self, key: str, unit_id: str, question: str, options: list[str], answer_index: int | None, answer_text: str | None,
+        set_by: str | None = None,
     ) -> None:
         self._execute(
             """INSERT OR REPLACE INTO answer_keys
-               (key, unit_id, question, options_json, answer_index, answer_text, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)""",
-            (key, unit_id, question, json.dumps(options, ensure_ascii=False), answer_index, answer_text, time.time()),
+               (key, unit_id, question, options_json, answer_index, answer_text, updated_at, set_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (key, unit_id, question, json.dumps(options, ensure_ascii=False), answer_index, answer_text, time.time(), set_by),
         )
 
     def delete_answer_key(self, key: str) -> None:
@@ -111,6 +119,8 @@ class Database:
             "options": json.loads(row["options_json"]),
             "answer_index": row["answer_index"],
             "answer": row["answer_text"],
+            "set_by": row["set_by"],
+            "updated_at": row["updated_at"],
         }
 
     # ------------------------------------------------------------- visibility

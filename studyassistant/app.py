@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import threading
 from collections.abc import Iterator
 from pathlib import Path
@@ -20,20 +21,26 @@ from pydantic import BaseModel, Field
 from .api.dependencies import current_learner, legacy_pin_ok
 from .api.errors import register_error_handlers
 from .api.routers import auth as auth_routes
+from .api.routers import gradebook as gradebook_routes
+from .api.routers import insights as insights_routes
 from .api.routers import learning as learning_routes
 from .api.routers import question_bank as question_bank_routes
 from .api.routers import school as school_routes
 from .api.routers import students as student_routes
+from .api.routers import system as system_routes
 from .application.school.students import Learner
+from .application.school.system import Probes
 from .assistant import GenerationFailed, StudyAssistant, UnitNotFound
 from .config import ROOT, Settings, get_settings
 from .container import build_school_services
 from .curriculum import load_books
 from .db import Database
 from .domain.errors import AuthenticationFailed, PermissionDenied
+from .domain.school.entities import Staff
 from .domain.school.roles import Permission
 from .index import SearchIndex
 from .infrastructure.curriculum_catalog import IndexCatalog
+from .infrastructure.jobs import start_daily_work
 from .infrastructure.question_generator import ModelQuestionGenerator
 from .llm import ModelUnavailable, OllamaModel
 from .practice import check_answer, save_answer_key
@@ -80,6 +87,7 @@ class CheckRequest(BaseModel):
     options: list[str] = Field(default_factory=list, max_length=6)
     choice: int | None = None
     context: str = Field(default="", max_length=600)
+    section_id: str | None = None  # the lesson the exercise is in
     language: str = "en"
 
 
@@ -116,6 +124,7 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
     settings = get_settings()
     teacher_pin = os.getenv("TEACHER_PIN", "")
 
+    real = assistant is None  # not a test
     if assistant is None:
         assistant = load_assistant(settings)
         model = assistant.model
@@ -136,6 +145,17 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
     app.include_router(learning_routes.staff_router)
     app.include_router(learning_routes.student_router)
     app.include_router(question_bank_routes.router)
+    app.include_router(insights_routes.router)
+    app.include_router(gradebook_routes.router)
+    app.include_router(system_routes.router)
+    app.include_router(system_routes.data_router)
+    app.state.probes = Probes(
+        free_disk=lambda: shutil.disk_usage(settings.data_dir if settings.data_dir.exists() else ROOT).free,
+        model=lambda: status() if status else None,
+        units=lambda: len(app.state.assistant.index.units),
+    )
+    if real:
+        start_daily_work(app.state.school.system.daily)
 
     def get_assistant() -> StudyAssistant:
         return app.state.assistant
@@ -154,7 +174,7 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
             return None
         return {"url": f"/api/books/{book_id}/pdf", "page_offset": pdfs[book_id][1]}
 
-    def check_teacher(permission: Permission, authorization: str, pin: str) -> None:
+    def check_teacher(permission: Permission, authorization: str, pin: str) -> Staff | None:
         """A signed-in staff member with ``permission``, or (until the teacher page
         signs staff in) the shared TEACHER_PIN as before."""
         scheme, _, token = authorization.partition(" ")
@@ -162,13 +182,14 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
             staff = app.state.school.auth.authenticate(token.strip())
             if not staff.can(permission):
                 raise PermissionDenied("You do not have permission to do this", permission=str(permission))
-            return
+            return staff
         if not legacy_pin_ok(pin):
             raise AuthenticationFailed("Teacher PIN required")
+        return None
 
     def require_teacher(permission: Permission):
-        def guard(x_teacher_pin: str = Header(default=""), authorization: str = Header(default="")) -> None:
-            check_teacher(permission, authorization, x_teacher_pin)
+        def guard(x_teacher_pin: str = Header(default=""), authorization: str = Header(default="")) -> Staff | None:
+            return check_teacher(permission, authorization, x_teacher_pin)
 
         return guard
 
@@ -293,7 +314,8 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
             )
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from None
-        a.db.log_exercise(req.unit_id, result.get("correct"), **who(learner))
+        in_unit = any(s.id == req.section_id for s in a.index.units[req.unit_id].sections)
+        a.db.log_exercise(req.unit_id, result.get("correct"), section_id=req.section_id if in_unit else None, **who(learner))
         return result
 
     @app.get("/api/units/{unit_id}/summary")
@@ -367,14 +389,24 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
 
     @app.get("/api/teacher/answer-keys/{unit_id}", dependencies=[Depends(require_teacher(Permission.ANSWER_KEYS_MANAGE))])
     def answer_keys(unit_id: str, a: StudyAssistant = Depends(get_assistant)) -> dict:
-        return {"keys": a.db.answer_keys(unit_id)}
+        names = {s.id: s.full_name for s in app.state.school.staff.names()}
+        return {"keys": [{**k, "set_by": names.get(k["set_by"])} for k in a.db.answer_keys(unit_id)]}
 
-    @app.put("/api/teacher/answer-keys", dependencies=[Depends(require_teacher(Permission.ANSWER_KEYS_MANAGE))])
-    def put_answer_key(req: AnswerKeyRequest, a: StudyAssistant = Depends(get_assistant)) -> dict:
+    @app.put("/api/teacher/answer-keys")
+    def put_answer_key(
+        req: AnswerKeyRequest,
+        staff: Staff | None = Depends(require_teacher(Permission.ANSWER_KEYS_MANAGE)),
+        a: StudyAssistant = Depends(get_assistant),
+    ) -> dict:
         try:
-            return _call(
-                lambda: save_answer_key(a, req.unit_id, req.question, req.options, req.answer_index, req.answer)
+            saved = _call(
+                lambda: save_answer_key(a, req.unit_id, req.question, req.options, req.answer_index, req.answer,
+                                        staff.id if staff else None)
             )
+            if staff:
+                app.state.school.audit.record(staff, "answer_key.set" if saved["saved"] else "answer_key.removed",
+                                              "unit", req.unit_id, question=req.question[:120])
+            return saved
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from None
 

@@ -1,5 +1,7 @@
 // Small DOM helpers. Text always goes in through textContent, never as HTML.
 
+import { MONTHS_AM, language, tr } from "./i18n.js";
+
 export function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
   for (const [key, value] of Object.entries(attrs || {})) {
@@ -9,7 +11,7 @@ export function h(tag, attrs = {}, ...children) {
     else if (key.startsWith("on") && typeof value === "function") el.addEventListener(key.slice(2), value);
     else if (key === "value") el.value = value;
     else if (value === true) el.setAttribute(key, "");
-    else el.setAttribute(key, value);
+    else el.setAttribute(key, ["placeholder", "aria-label", "title"].includes(key) ? tr(value) : value);
   }
   append(el, children);
   return el;
@@ -18,7 +20,7 @@ export function h(tag, attrs = {}, ...children) {
 function append(el, children) {
   for (const child of children.flat(Infinity)) {
     if (child === null || child === undefined || child === false) continue;
-    el.append(child instanceof Node ? child : document.createTextNode(String(child)));
+    el.append(child instanceof Node ? child : document.createTextNode(tr(String(child))));
   }
 }
 
@@ -81,6 +83,22 @@ export function pageHead(title, subtitle, ...actions) {
     actions.length ? h("div", { class: "actions" }, actions) : null);
 }
 
+/** A form in a dialog. It stays open if saving fails, so nothing typed is lost. */
+export function formDialog(title, fields, onSave, okLabel = "Save") {
+  const form = h("form", { class: "dialog-form" }, h("h2", {}, title), fields,
+    h("div", { class: "actions" },
+      h("button", { class: "btn", type: "button", onclick: () => dialog.close() }, "Cancel"),
+      h("button", { class: "btn primary", type: "submit" }, okLabel)));
+  const dialog = h("dialog", { class: "dialog" }, form);
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    busy(form.querySelector("button[type=submit]"), async () => { await onSave(formData(form), form); dialog.close(); });
+  });
+  dialog.addEventListener("close", () => dialog.remove());
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
 export const empty = (text, ...actions) => h("div", { class: "empty card" }, h("p", { class: "muted" }, text), actions);
 
 export function confirmDialog(message, okLabel = "Yes") {
@@ -106,7 +124,7 @@ export function ecDateInput(name, value = "", { year } = {}) {
   const [y, m, d] = (value || "").split("-").map(Number);
   const hidden = h("input", { type: "hidden", name, value });
   const day = select("", [["", "Day"], ...Array.from({ length: 30 }, (_, i) => [i + 1, i + 1])], d || "", { "aria-label": "Day" });
-  const month = select("", [["", "Month"], ...MONTHS.map((n, i) => [i + 1, n])], m || "", { "aria-label": "Month" });
+  const month = select("", [["", "Month"], ...(language() === "am" ? MONTHS_AM : MONTHS).map((n, i) => [i + 1, n])], m || "", { "aria-label": "Month" });
   const yr = h("input", { type: "number", min: 1990, max: 2100, value: y || year || "", "aria-label": "Year (E.C.)", class: "year" });
   const sync = () => {
     hidden.value = day.value && month.value && yr.value
@@ -117,7 +135,7 @@ export function ecDateInput(name, value = "", { year } = {}) {
   return h("span", { class: "ec-date" }, day, month, yr, hidden);
 }
 
-export const ecLabel = (d) => (d ? d.label_en : "");
+export const ecLabel = (d) => (d ? (language() === "am" ? d.label_am || d.label_en : d.label_en) : "");
 
 export function when(ts) {
   return new Date(ts * 1000).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });

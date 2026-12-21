@@ -317,6 +317,7 @@ class StudentAuthService:
         with ctx.tx.transaction():
             ctx.students.record_pin_attempt(student_id, success=True, locked_until=None)
             ctx.student_sessions.add(ctx.tokens.digest(token), student_id, section.id, now, now + STUDENT_SESSION_SECONDS)
+            ctx.activity.start_visit(student_id, section.id, now)
         return token, creds.student, section
 
     def authenticate(self, token: str) -> tuple[Student, ClassSection]:
@@ -333,6 +334,7 @@ class StudentAuthService:
         """Who is using the student page: a signed-in student, a chosen class, or nobody."""
         if token:
             student, section = self.authenticate(token)
+            self.ctx.activity.touch_visit(student.id, self.ctx.clock.now())
             return Learner(section.id, student.id)
         if class_id:
             return Learner(self._current_class(class_id).id)

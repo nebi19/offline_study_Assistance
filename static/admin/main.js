@@ -13,20 +13,33 @@ import { renderCards } from "./views/cards.js";
 import { renderLearning } from "./views/learning.js";
 import { renderBank } from "./views/bank.js";
 import { renderAudit } from "./views/audit.js";
+import { renderInsights, renderLive, renderStudent } from "./views/insights.js";
+import { renderMarks } from "./views/marks.js";
+import { renderData, renderSystem } from "./views/system.js";
+import { language, setLanguage } from "./i18n.js";
 
 // Menu entries; a staff member sees those their permissions allow.
 const ROUTES = [
   { path: "overview", label: "Overview", render: renderOverview, show: () => true },
   { path: "learning", label: "Class work", render: renderLearning, show: () => can("units.manage") || can("insights.view") },
+  { path: "insights", label: "Insights", render: renderInsights, show: () => can("insights.view") },
+  { path: "marks", label: "Marks", render: renderMarks, show: () => can("marks.enter") || can("marks.lock") },
   { path: "bank", label: "Question bank", render: renderBank, show: () => can("units.manage") || can("question_bank.approve") },
   { path: "students", label: "Students", render: renderStudents, show: () => can("students.manage") || can("insights.view") || can("students.print_cards") },
   { path: "classes", label: "Classes & subjects", render: renderClasses, show: () => can("school.manage") },
   { path: "staff", label: "Staff", render: renderStaff, show: () => can("staff.manage") },
   { path: "years", label: "Academic years", render: renderYears, show: () => can("school.manage") },
   { path: "school", label: "School settings", render: renderSchool, show: () => can("school.manage") },
+  { path: "system", label: "System", render: renderSystem, show: () => can("system.manage") },
+  { path: "data", label: "Exports and data", render: renderData, show: () => can("data.export") },
   { path: "audit", label: "Activity log", render: renderAudit, show: () => can("audit.view") },
 ];
-const HIDDEN_ROUTES = [{ path: "cards", render: renderCards, show: () => can("students.print_cards") }];
+// Screens opened from another one; "menu" is the entry to highlight.
+const HIDDEN_ROUTES = [
+  { path: "cards", menu: "students", render: renderCards, show: () => can("students.print_cards") },
+  { path: "student", menu: "students", render: renderStudent, show: () => can("insights.view") },
+  { path: "live", menu: "insights", render: renderLive, show: () => can("insights.view") },
+];
 
 const app = document.getElementById("app");
 const nav = document.getElementById("nav");
@@ -72,6 +85,11 @@ function renderShell() {
   document.title = `${name} · Administration`;
   mount(who,
     h("span", { class: "who-name" }, session.me.full_name),
+    h("button", { class: "ghost-btn", lang: language() === "am" ? "en" : "am", onclick: () => {
+      setLanguage(language() === "am" ? "en" : "am");
+      renderShell();
+      show();
+    } }, language() === "am" ? "English" : "አማርኛ"),
     h("button", { class: "ghost-btn", onclick: signOut }, "Sign out"));
 }
 
@@ -84,7 +102,7 @@ async function show() {
   if (!session.me) return;
   const { path, params } = route();
   const found = [...ROUTES, ...HIDDEN_ROUTES].find((r) => r.path === path && r.show());
-  renderNav(found?.path === "cards" ? "students" : found?.path || "overview");
+  renderNav(found?.menu || found?.path || "overview");
   const view = found || ROUTES[0];
   const box = h("div", { class: "screen" }, h("p", { class: "muted loading" }, "Loading…"));
   mount(app, box);

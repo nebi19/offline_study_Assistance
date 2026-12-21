@@ -70,7 +70,8 @@ class BankQuestion:
 
     def as_quiz_question(self) -> dict:
         return {"question": self.question, "options": list(self.options), "answer_index": self.answer_index,
-                "explanation": self.explanation, "source": self.source, "bank_id": self.id}
+                "explanation": self.explanation, "source": self.source, "section_id": self.section_id,
+                "bank_id": self.id}
 
 
 def question_key(text: str) -> str:

@@ -36,6 +36,18 @@ NAMES = [
     ("Biruk Tesfaye", "M"), ("Lidya Solomon", "F"), ("Natnael Girma", "M"), ("Hanna Yohannes", "F"),
     ("Samuel Bekele", "M"), ("Mahlet Asfaw", "F"), ("Dagim Fikre", "M"),
 ]
+# Grade 8, Unit 1 (squares, square roots, cubes): question, options with the right one first, why, lesson number
+QUESTIONS = [
+    ("What is the square of 12?", ["144", "24", "122", "124"], "12 × 12 = 144.", 0),
+    ("Which number is a perfect square?", ["49", "48", "50", "47"], "7 × 7 = 49.", 0),
+    ("What is the value of (−5)²?", ["25", "−25", "10", "−10"], "(−5) × (−5) = 25.", 0),
+    ("What is the positive square root of 81?", ["9", "8", "40.5", "18"], "9 × 9 = 81.", 1),
+    ("What is the cube of 4?", ["64", "12", "16", "81"], "4 × 4 × 4 = 64.", 2),
+    ("What is the cube root of 27?", ["3", "9", "13.5", "81"], "3 × 3 × 3 = 27.", 2),
+]
+QUIZ_RIGHT = [6, 5, 5, 4, 3, 2]  # each of the first 8A students knows this many of the questions above
+PLAN = [("Classwork", 10, 10), ("Quizzes", 15, 15), ("Mid-semester test", 25, 25), ("Final exam", 50, 50)]
+MARKS = {"Classwork": [9, 8, 7.5, 6, 8, 5, 9, 7, 6.5, 8], "Mid-semester test": [22, 19, 20, 14, 17, 11, 23, 16]}
 PARENTS = ["Kebede Alemu", "Ali Mohammed", "Haile Gebre", "Tadesse Mulu", "Tesfaye Bekele"]
 
 
@@ -131,6 +143,21 @@ def main(base: str, logins_file: str) -> None:
                 "kind": "quiz", "unit_id": first["id"], "note": "Try it more than once; your best score counts."}),
         ]
 
+    print("Checked quiz questions for grade 8…")
+    unit8 = api.call("GET", f"/api/school/classes/{classes['8A']['id']}/units")["units"][0]
+    for text, options, why, n in QUESTIONS:
+        lesson = unit8["sections"][min(n, len(unit8["sections"]) - 1)]
+        added = api.call("POST", f"/api/school/question-bank/units/{unit8['id']}/questions", {
+            "question": text, "options": options, "answer_index": 0, "explanation": why, "section_id": lesson["id"]})
+        api.call("POST", f"/api/school/question-bank/questions/{added['id']}/review", {"approve": True})
+
+    print("Assessment plans for semester 1…")
+    term = year["terms"][0]["id"]
+    for grade in ("7", "8"):
+        plan = api.call("PUT", "/api/school/gradebook/plan", {
+            "subject_id": maths["id"], "grade": grade, "term_id": term,
+            "components": [{"name": n, "weight": w, "max_mark": m} for n, w, m in PLAN]})["components"]
+
     print("Some students have already done their reading…")
     api.token = ""
     for label, class_cards in cards.items():
@@ -143,10 +170,35 @@ def main(base: str, logins_file: str) -> None:
             api.call("POST", "/api/student/logout")
             api.student_token = ""
 
+    print("Six students of 8A took the quiz…")
+    quiz_work = next(w for w in work["8A"] if w["kind"] == "quiz")
+    right = {text: options[0] for text, options, _, _ in QUESTIONS}
+    for card, score in zip(cards["8A"], QUIZ_RIGHT):
+        api.student_token = api.call("POST", "/api/student/login", {
+            "class_id": classes["8A"]["id"], "student_id": card["student_id"], "pin": card["pin"]})["token"]
+        quiz = api.call("POST", "/api/quizzes", {"unit_id": unit8["id"]})
+        answers = []
+        for q in quiz["questions"]:
+            key = q["options"].index(right[q["question"]])
+            knows = [text for text, *_ in QUESTIONS].index(q["question"]) < score  # the later lessons are harder
+            answers.append(key if knows else (key + 1) % 4)
+        api.call("POST", f"/api/quizzes/{quiz['quiz_id']}/submit", {"answers": answers, "assignment_id": quiz_work["id"]})
+        api.call("POST", "/api/student/logout")
+        api.student_token = ""
+
     print("Staff choose their own passwords…")
     for _, username, _, _ in STAFF:
         api.login(username, "temporary1")
         api.call("POST", "/api/auth/password", {"current_password": "temporary1", "new_password": PASSWORD})
+
+    print("Marks for 8A so far…")
+    api.login("dawit", PASSWORD)
+    sheet = f"/api/school/classes/{classes['8A']['id']}/marks/{maths['id']}/{term}"
+    part = {c["name"]: c["id"] for c in plan}
+    api.call("PUT", sheet + "/quizzes", {"component_id": part["Quizzes"], "assignment_ids": [quiz_work["id"]]})
+    api.call("PUT", sheet, {"marks": [
+        {"student_id": card["student_id"], "component_id": part[name], "value": str(mark)}
+        for name, marks in MARKS.items() for card, mark in zip(cards["8A"], marks)]})
     api.token = ""
 
     with open(logins_file, "w", encoding="utf-8") as out:

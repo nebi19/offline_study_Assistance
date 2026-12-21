@@ -133,7 +133,19 @@ From there the school:
   consent) and prints **sign-in cards**, 8 per A4 page;
 - per class, chooses which **units** students can open, **sets work** (read a
   section, or a practice quiz, with an optional due date) and sees **who has
-  done it** and how the class uses each unit.
+  done it** and how the class uses each unit;
+- keeps a **question bank**: the AI drafts quiz questions, teachers approve,
+  edit or write their own, and practice quizzes then open at once;
+- sees **insights** per textbook section (weak sections, what students ask,
+  who has not been active), a page per student, and the **live class**;
+- keeps **marks**: the academic lead sets the assessment plan (weights add up
+  to 100%), the subject teacher types marks or uses app quizzes, submits, and
+  the lead locks. Results print or export to Excel;
+- looks after itself under **System**: health checks, a backup every day,
+  copying to a USB stick, and restoring.
+
+The administration pages have an Amharic menu and labels (the wording still
+needs checking by a native speaker; long explanations are in English).
 
 Students choose their class when they open the app (and, in PIN mode, find
 their name and type their PIN). Work from the teacher appears at the top of
@@ -265,6 +277,31 @@ The script prints the addresses to open, for example `http://localhost:8000`
 on the lab PC and `http://192.168.1.20:8000` from other computers and
 tablets on the lab network. Unplug the network cable and it keeps working.
 
+### Start with the computer
+
+```bash
+scripts/install_service.sh            # asks for the computer's password
+scripts/install_service.sh --print    # only show what it would install
+scripts/install_service.sh --remove   # undo (keeps all data)
+```
+
+The app then starts when the lab PC turns on and again after a crash
+(systemd). Put settings such as `TEACHER_PIN=1234` in `data/service.env`.
+
+### Backups
+
+The app saves a copy of its database every day in `data/backups/` and keeps
+two weeks. That does not help if the PC breaks, so **copy one to a USB stick
+every week** (*System → Copy to a USB stick*). On a new computer, install the
+app, open `/admin` and choose to restore a backup instead of setting up a school.
+Backups hold students' names and marks: keep the stick locked away. A deleted
+student stays in older backups until those are replaced.
+
+### Try it with a sample school
+
+`scripts/demo.sh` starts a separate copy on port 8001 with invented staff,
+students, quiz results and marks. It never touches the real school's data.
+
 Options (environment variables):
 
 | Variable | Default | Meaning |
@@ -348,8 +385,8 @@ starts, so the first student does not wait for it.
   but loses the layout of fractions and some symbols, and figures are not
   read at all. Questions about a diagram cannot be answered.
 - **Small model.** A 3B model sometimes writes a weak or awkward quiz
-  question. The checks above remove wrong answer keys, not dull questions. A
-  teacher approval step is the natural next feature.
+  question. The checks above remove wrong answer keys, not dull questions. Units
+  with approved questions in the school's question bank avoid this.
 - **Amharic quality.** Translation is understandable but not polished, and
   mathematical terms are not always the ones Ethiopian textbooks use.
   Students can ask in Amharic only if the question matches English textbook
@@ -367,7 +404,7 @@ starts, so the first student does not wait for it.
 
 ```bash
 uv sync
-uv run pytest          # 216 tests; they use a fake model, so no Ollama needed
+uv run pytest          # 258 tests; they use a fake model, so no Ollama needed
 ```
 
 | Path | What it is |

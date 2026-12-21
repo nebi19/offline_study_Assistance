@@ -12,6 +12,7 @@ from collections.abc import Iterator
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from datetime import date
+from pathlib import Path
 from typing import Protocol
 
 from ..domain.school.entities import (
@@ -22,6 +23,8 @@ from ..domain.school.entities import (
     Subject,
     TeachingAssignment,
 )
+from ..domain.school.gradebook import Cell, Component, MarkSource, SheetStatus
+from ..domain.school.insights import Tally
 from ..domain.school.learning import Assignment, CatalogUnit
 from ..domain.school.question_bank import BankQuestion, QuestionStatus
 from ..domain.school.students import EnrolledStudent, Enrollment, EnrollmentStatus, Student
@@ -277,6 +280,134 @@ class LearningRepository(Protocol):
     def quiz_results(self, class_section_id: str, student_id: str | None = None) -> list[QuizResult]: ...
 
     def class_activity(self, class_section_id: str) -> list[UnitActivity]: ...
+
+
+# --------------------------------------------------------------- gradebook
+
+
+class GradebookRepository(Protocol):
+    def components(self, subject_id: str, grade: str, term_id: str) -> list[Component]: ...
+
+    def save_components(self, subject_id: str, grade: str, term_id: str, components: list[Component]) -> None: ...
+
+    def highest_marks(self, component_ids: list[str]) -> dict[str, float]: ...
+
+    def marks(self, component_ids: list[str]) -> dict[tuple[str, str], Cell]: ...  # (component, student)
+
+    def set_mark(self, component_id: str, student_id: str, score: float | None, source: MarkSource, by: str, at: float) -> None: ...
+
+    def quiz_links(self, component_ids: list[str]) -> dict[str, list[str]]: ...
+
+    def set_quiz_links(self, component_id: str, *, remove: list[str], add: list[str]) -> None: ...
+
+    def sheet_status(self, class_id: str, subject_id: str, term_id: str) -> SheetStatus: ...
+
+    def set_sheet_status(self, class_id: str, subject_id: str, term_id: str, status: SheetStatus, by: str, at: float) -> None: ...
+
+
+# ------------------------------------------------------------------ system
+
+
+@dataclass(frozen=True)
+class BackupFile:
+    name: str
+    kind: str  # daily | manual | before-restore
+    created_at: float
+    size: int
+
+
+@dataclass(frozen=True)
+class UsbDrive:
+    path: str
+    name: str
+    free: int
+
+
+class Backups(Protocol):
+    def create(self, kind: str, keep: str = "") -> BackupFile: ...
+
+    def list(self) -> list[BackupFile]: ...  # newest first
+
+    def path(self, name: str) -> Path: ...
+
+    def check(self, path: Path) -> str: ...  # the school's name; refuses damaged or foreign files
+
+    def restore(self, path: Path) -> None: ...
+
+    def drives(self) -> list[UsbDrive]: ...
+
+    def copy_to(self, name: str, drive: str) -> str: ...
+
+
+class SystemState(Protocol):
+    def get(self, key: str) -> str | None: ...
+
+    def set(self, key: str, value: str, at: float) -> None: ...
+
+
+class PrivacyRepository(Protocol):
+    def delete_student(self, student_id: str) -> None: ...
+
+    def forget_activity_before(self, at: float) -> int: ...
+
+    def end_all_sessions(self) -> None: ...
+
+    def without_class(self, year_id: str) -> list[Student]: ...
+
+
+# --------------------------------------------------------- activity reports
+
+
+@dataclass(frozen=True)
+class AskedQuestion:
+    unit_id: str
+    section_id: str | None
+    question: str
+    answered: bool
+
+
+@dataclass(frozen=True)
+class ClassTotals:
+    questions: int = 0
+    unanswered: int = 0
+    quizzes: int = 0
+    quiz_average: float | None = None
+    exercises: int = 0
+    active_students: int = 0
+    visits: int = 0
+    last_activity: float | None = None
+
+
+class ActivityRepository(Protocol):
+    """Reads learning activity for reports; times are Unix seconds, [low, high)."""
+
+    def section_tallies(self, class_id: str, low: float, high: float,
+                        student_id: str | None = None) -> dict[tuple[str, str | None], Tally]: ...
+
+    def unit_tallies(self, low: float, high: float, class_ids: list[str]) -> dict[str, Tally]: ...
+
+    def section_reads(self, class_id: str, low: float, high: float, student_id: str | None = None) -> dict[str, int]: ...
+
+    def asked(self, class_id: str, low: float, high: float, student_id: str | None = None) -> list[AskedQuestion]: ...
+
+    def last_active(self, class_id: str) -> dict[str, float]: ...
+
+    def class_totals(self, low: float, high: float) -> dict[str, ClassTotals]: ...
+
+    def assignment_counts(self, low: float, high: float) -> dict[str, int]: ...
+
+    def staff_work(self, low: float, high: float) -> dict[str, dict[str, int]]: ...
+
+    def last_login(self, staff_id: str) -> float | None: ...
+
+    # lab visits of signed-in students
+    def start_visit(self, student_id: str, class_id: str, at: float) -> None: ...
+
+    def touch_visit(self, student_id: str, at: float) -> None: ...
+
+    def visits_since(self, class_id: str, since: float) -> dict[str, tuple[float, float]]: ...  # student: (first, last seen)
+
+    def visit_count(self, student_id: str, low: float, high: float) -> int: ...
 
 
 # ------------------------------------------------------------- question bank

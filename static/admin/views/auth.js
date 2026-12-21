@@ -109,5 +109,13 @@ export function renderSetup(done) {
     "Setup from another computer needs the TEACHER_PIN. Or run it on the lab computer itself.") : null,
   error,
   h("button", { class: "btn primary big", type: "submit" }, "Create school"));
-  return h("div", { class: "center" }, form);
+  const backup = h("input", { type: "file", accept: ".db", "aria-label": "Backup file" });
+  const restore = h("details", { class: "card wide" }, h("summary", {}, "New computer? Bring your school back from a backup"),
+    h("p", { class: "muted small" }, "Choose the backup file on your USB stick (study-assistant-backups folder). Everything returns, including staff accounts."),
+    h("div", { class: "row wrap" }, backup, h("button", { class: "btn", type: "button", onclick: (e) => busy(e.target, async () => {
+      if (!backup.files[0]) throw new Error("Choose the backup file first");
+      await api("/system/restore-first", { method: "POST", body: backup.files[0], headers: form.elements.pin?.value ? { "X-Teacher-Pin": form.elements.pin.value } : {} });
+      location.reload();
+    }) }, "Restore")));
+  return h("div", { class: "center" }, form, restore);
 }

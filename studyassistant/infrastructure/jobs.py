@@ -88,3 +88,22 @@ class InlineJobQueue(ThreadJobQueue):
         except DomainError as exc:
             self._set(job.id, state="failed", message=exc.message)
         return self._jobs[job.id]
+
+
+def start_daily_work(work: Callable[[], object], every: float = 15 * 60) -> threading.Thread:
+    """Call ``work`` now and then again regularly; it decides itself whether anything is due.
+
+    Checking often, instead of at a fixed hour, suits computers that are switched off at night.
+    """
+
+    def run() -> None:
+        while True:
+            try:
+                work()
+            except Exception:  # noqa: BLE001 - try again next time; the health page shows an old backup
+                log.exception("daily work failed")
+            time.sleep(every)
+
+    thread = threading.Thread(target=run, name="daily", daemon=True)
+    thread.start()
+    return thread

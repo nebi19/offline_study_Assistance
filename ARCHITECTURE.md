@@ -46,9 +46,13 @@ studyassistant/
 │       ├── entities.py         School, AcademicYear, Term, Subject, ClassSection, Staff, ...
 │       ├── students.py         Student, Enrollment, PIN and phone rules
 │       ├── learning.py         CatalogUnit (a textbook unit as the school sees it), Assignment
+│       ├── question_bank.py    BankQuestion and its review states
+│       ├── insights.py         Period, Tally, weakest sections, grouping similar questions
+│       ├── gradebook.py        Assessment plan, marks, totals, mark-list states
 │       └── roles.py            Roles and the permissions each one grants
 ├── application/                Use cases
 │   ├── ports.py                Interfaces: repositories, clock, password hasher, tokens, audit log
+│   ├── tables.py               Sheet: what a use case hands over for an export
 │   └── school/
 │       ├── context.py          SchoolContext (all ports in one bundle) + require(permission)
 │       ├── setup.py            First-run setup: school + first admin
@@ -58,11 +62,20 @@ studyassistant/
 │       ├── students.py         Roster import (preview / commit), class lists, transfers,
 │       │                       PIN cards; student sign-in (StudentAuthService)
 │       ├── learning.py         Units per class, assignments, progress, class activity
+│       ├── question_bank.py    Drafting (background job), review, instant quizzes
+│       ├── insights.py         Reports per section, student and school; live class
+│       ├── gradebook.py        Plans, mark entry, app-quiz marks, submit / lock, results
+│       ├── system.py           Health, backups, restore, retention, anonymous usage export
 │       └── audit.py            Reading the audit log
 ├── infrastructure/             Adapters to the outside world
 │   ├── db/engine.py            The one SQLite connection: WAL, foreign keys, transactions
-│   ├── db/migrations/          Numbered SQL migrations (0001_... to 0004_...)
+│   ├── db/migrations/          Numbered SQL migrations (0001_... to 0008_...)
 │   ├── school/repositories.py  SQLite implementations of the school ports
+│   ├── school/activity.py, gradebook.py, system.py  The same for reports, marks and system state
+│   ├── backups.py              Consistent database copies, USB sticks, restore
+│   ├── jobs.py                 One background worker; the daily work timer
+│   ├── xlsx.py, qr.py          Excel files and QR codes with the standard library only
+│   ├── network.py              The lab PC's own addresses (for the QR cards)
 │   ├── importers/roster_csv.py Class lists from Excel (CSV UTF-8, ; or , , Amharic headers)
 │   ├── curriculum_catalog.py   CurriculumCatalog over the search index's units
 │   └── security.py             scrypt passwords, tokens, PINs, UUIDs, system clock
@@ -72,7 +85,9 @@ studyassistant/
 │   ├── schemas.py              Request models and response shapes (Ethiopian-calendar dates)
 │   └── routers/                auth.py (/api/setup, /api/auth), school.py (/api/school),
 │                               students.py (roster, PIN cards, /api/student sign-in),
-│                               learning.py (class units, assignments, progress, student home)
+│                               learning.py (class units, assignments, progress, student home),
+│                               question_bank.py, insights.py, gradebook.py,
+│                               system.py (/api/system, exports and erasing under /api/school)
 ├── container.py                Composition root: picks the concrete classes
 └── app.py                      FastAPI app: mounts the routers + the student/teacher routes
 
@@ -81,6 +96,7 @@ static/
 └── admin/                      School administration at /admin: ES modules, no build step
     ├── main.js                 Hash router; menu entries shown by permission
     ├── api.js, ui.js           Fetch wrapper (staff token in sessionStorage); DOM helpers
+    ├── i18n.js                 Amharic labels, keyed by the English text
     └── views/                  One module per screen
 ```
 
@@ -97,6 +113,9 @@ existed). `api/dependencies.current_learner` turns that into a `Learner`.
   `class_section_id` and, when signed in, `student_id`. A quiz on a unit with
   quiz work counts for that assignment. Finished sections are stored per
   student (`section_progress`).
+- **Per textbook section:** questions, checked exercises and each quiz answer
+  (`quiz_answers`) also carry the `section_id`, so insights can name the lesson
+  that is weak. Rows from before migration 0006 count for the unit only.
 - **Privacy:** signed-in mode is off by default and needs the school to confirm
   guardians' consent. The sign-in list shows only roster numbers and names.
 
@@ -124,6 +143,11 @@ existed). `api/dependencies.current_learner` turns that into a `Learner`.
 - Calendar dates are stored as ISO Gregorian dates. The Ethiopian calendar is
   applied when dates are entered or shown (`domain/calendar.py`).
 
+- **Backups** use SQLite's online backup, so they are consistent while the app
+  runs. A restore first saves the current database, then ends every session.
+- **Retention:** activity older than the school's setting loses its student
+  names in the daily work; marks stay.
+
 ## Security
 
 - Staff passwords: scrypt with a per-password salt (`infrastructure/security.py`).
@@ -133,6 +157,10 @@ existed). `api/dependencies.current_learner` turns that into a `Learner`.
   cards, and lock for five minutes after five wrong tries. Printing new cards
   replaces the PINs and ends the students' sessions (6 hours at most).
 - Permissions are checked in the use cases, not only on the routes.
+- Marks: only the subject's assigned teacher enters them; administrators cannot.
+  Mark entries in the audit log use the roster number, not the name.
+- A backup file from outside brings its own accounts, so only an administrator
+  may restore one. The lab coordinator may restore those already on the computer.
 - Every change to school data is written to `audit_log`.
 - First-run setup is only allowed from the lab PC itself, or with `TEACHER_PIN`.
 - **Transitional:** the existing teacher routes (`/api/teacher/*`) accept

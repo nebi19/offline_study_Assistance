@@ -73,6 +73,7 @@ def save_answer_key(
     options: list[str] | None = None,
     answer_index: int | None = None,
     answer: str = "",
+    set_by: str | None = None,
 ) -> dict:
     """Store (or, with no answer given, remove) the teacher's answer to a question."""
     unit = assistant.unit(unit_id, include_hidden=True)
@@ -86,7 +87,7 @@ def save_answer_key(
         raise ValueError("Choose one of the options as the answer.")
     if not options and not answer:
         raise ValueError("Type the answer.")
-    assistant.db.set_answer_key(key, unit.id, question, options, answer_index if options else None, None if options else answer)
+    assistant.db.set_answer_key(key, unit.id, question, options, answer_index if options else None, None if options else answer, set_by)
     return {"saved": True}
 
 

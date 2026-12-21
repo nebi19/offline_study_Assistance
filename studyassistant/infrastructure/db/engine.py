@@ -109,6 +109,32 @@ class SQLiteEngine:
             if outer:
                 self._conn.execute("COMMIT")
 
+    # ---------------------------------------------------- backup and restore
+
+    def backup_to(self, path: Path | str) -> None:
+        """A complete, consistent copy as one ordinary file, made while the app runs."""
+        target = sqlite3.connect(str(path))
+        try:
+            with self._lock:
+                self._conn.backup(target)
+            target.execute("PRAGMA journal_mode = DELETE")  # one file, no -wal beside it
+        finally:
+            target.close()
+
+    def restore_from(self, path: Path | str) -> None:
+        """Replace all data with a (checked) backup, then upgrade its schema if it is older."""
+        source = sqlite3.connect(f"{Path(path).resolve().as_uri()}?mode=ro", uri=True)
+        try:
+            with self._lock:
+                if self._depth:
+                    raise RuntimeError("cannot restore inside a transaction")
+                source.backup(self._conn)
+                if self.path != ":memory:":
+                    self._conn.execute("PRAGMA journal_mode = WAL")
+                apply_migrations(self._conn)
+        finally:
+            source.close()
+
     def close(self) -> None:
         with self._lock:
             self._conn.close()

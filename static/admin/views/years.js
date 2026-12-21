@@ -18,7 +18,7 @@ export async function renderYears() {
     });
   } },
   h("h2", {}, "New academic year"),
-  h("p", { class: "muted" }, "Dates are in the Ethiopian calendar. The year is split into two semesters; you can lock terms later."),
+  h("p", { class: "muted" }, "Dates are in the Ethiopian calendar. The year is split into two semesters."),
   h("div", { class: "grid3" },
     field("Year (E.C.)", input("ec_year", { type: "number", min: 1990, max: 2100, value: next, required: true })),
     field("First day", ecDateInput("starts_on", `${next}-01-01`)),

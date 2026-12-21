@@ -209,6 +209,7 @@ class TransferIn(BaseModel):
 
 
 class IssuePinsIn(BaseModel):
+    address: str = Field(default="", max_length=80, pattern=r"^(https?://[A-Za-z0-9.\-]+(:\d{1,5})?)?$")  # for the QR code
     student_ids: list[str] | None = Field(default=None, max_length=1000)
 
 

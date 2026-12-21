@@ -29,6 +29,11 @@ class SchoolContext:
     student_sessions: ports.StudentSessionRepository
     learning: ports.LearningRepository
     catalog: ports.CurriculumCatalog
+    activity: ports.ActivityRepository
+    gradebook: ports.GradebookRepository
+    backups: ports.Backups
+    state: ports.SystemState
+    privacy: ports.PrivacyRepository
     bank: ports.QuestionBankRepository
     generator: ports.QuestionGenerator
     jobs: ports.JobQueue

@@ -301,3 +301,62 @@ def test_question_bank_over_http_makes_instant_quizzes(client, admin_token, mode
                       json={"question": "Pick one", "options": ["a", "a", "b", "c"], "answer_index": 0})
     assert bad.status_code == 422
     assert client.get("/api/school/question-bank/units").status_code == 401
+
+
+def test_marks_insights_and_system_over_http(client, admin_token):
+    h = auth(admin_token)
+    post = lambda url, body: client.post(f"/api/school{url}", headers=h, json=body).json()  # noqa: E731
+    year = post("/years", {"ec_year": 2019, "starts_on": "2019-01-01", "ends_on": "2019-10-30"})
+    a = post("/classes", {"academic_year_id": year["id"], "grade": "7", "name": "A"})["id"]
+    maths = post("/subjects", {"code": "MATH", "name_en": "Mathematics"})["id"]
+    dawit = post("/staff", {"full_name": "Dawit Bekele", "username": "dawit", "password": "temporary1", "roles": ["teacher"]})["id"]
+    assert client.post("/api/school/teaching", headers=h, json={"staff_id": dawit, "class_section_id": a, "subject_id": maths}).status_code == 201
+    client.post("/api/school/students/import?commit=true", headers=h, content="roster_no,full_name,class\n1,አበበ ከበደ,7A\n2,Sara,7A\n".encode())
+    term = year["terms"][0]["id"]
+    plan = {"subject_id": maths, "grade": "7", "term_id": term, "components": [
+        {"name": "Test", "weight": 40, "max_mark": 20}, {"name": "Final", "weight": 60, "max_mark": 100}]}
+    comps = client.put("/api/school/gradebook/plan", headers=h, json=plan).json()["components"]
+
+    t = auth(client.post("/api/auth/login", json={"username": "dawit", "password": "temporary1"}).json()["token"])
+    url = f"/api/school/classes/{a}/marks/{maths}/{term}"
+    [abebe, sara] = client.get(url, headers=t).json()["rows"]
+    saved = client.put(url, headers=t, json={"marks": [{"student_id": sara["student_id"], "component_id": comps[0]["id"], "value": "15"}]}).json()
+    assert saved["rows"][1]["total"] == 30.0 and saved["missing"] == 3
+    assert client.put(url, headers=h, json={"marks": []}).status_code == 403
+    book = client.get(f"{url}/export.xlsx", headers=t)
+    assert book.headers["content-type"].endswith("sheet") and "attachment" in book.headers["content-disposition"]
+    assert client.post(f"{url}/import", headers=t, content=book.content).json()["ok"]
+    assert client.post(f"{url}/status", headers=t, json={"status": "submitted"}).json()["status"] == "submitted"
+    assert client.get(f"/api/school/classes/{a}/results/{term}/export.xlsx", headers=h).status_code == 200
+
+    assert client.get(f"/api/school/classes/{a}/insights?term_id={term}", headers=t).json()["students"] == 2
+    assert client.get(f"/api/school/classes/{a}/insights?from=2019-13-99", headers=t).status_code == 422
+    assert client.get(f"/api/school/classes/{a}/insights.xlsx", headers=t).status_code == 200
+    assert client.get(f"/api/school/classes/{a}/live", headers=t).json()["signed_in"] is False
+    assert client.get(f"/api/school/students/{sara['student_id']}/report", headers=t).json()["full_name"] == "Sara"
+    assert client.get("/api/school/overview", headers=t).status_code == 403
+    assert client.get("/api/school/overview", headers=h).json()["staff"][-1]["marks_entered"] == 1
+    assert client.get("/api/school/students/counts", headers=h).json()["by_class"] == {a: 2}
+    assert client.get("/api/school/exports/students.xlsx", headers=t).status_code == 200
+    assert client.get("/api/school/exports/usage.csv", headers=h).text.startswith("\ufeffYear (E.C.),Grade")
+    assert client.get("/api/system/health", headers=t).status_code == 403
+    assert client.get("/api/system/health", headers=h).json()["items"][0]["state"] == "ok"
+    assert client.get("/api/system/backups/..%2Fassistant.db/download", headers=h).status_code == 404
+    assert client.post("/api/system/restore-file", headers=h, content=b"junk").status_code == 422
+    assert client.post("/api/system/restore-first", content=b"junk").status_code == 403
+
+    cards = client.post(f"/api/school/classes/{a}/pins", headers=h, json={"address": "http://192.168.1.10:8000", "student_ids": [sara["student_id"]]})
+    assert len(cards.json()["cards"]) == 1 and cards.json()["cards"][0]["qr"][0].startswith("1111111")
+    assert client.post(f"/api/school/classes/{a}/pins", headers=h, json={"address": "javascript:alert(1)"}).status_code == 422
+    assert client.delete(f"/api/school/students/{sara['student_id']}", headers=t).status_code == 403
+    assert client.delete(f"/api/school/students/{sara['student_id']}", headers=h).status_code == 204
+
+
+def test_answer_keys_record_who_set_them(client, admin_token):
+    from tests.test_practice import OPTIONS, QUESTION, UNIT
+
+    h = auth(admin_token)
+    client.put("/api/teacher/answer-keys", headers=h, json={"unit_id": UNIT, "question": QUESTION, "options": OPTIONS, "answer_index": 1})
+    [key] = client.get(f"/api/teacher/answer-keys/{UNIT}", headers=h).json()["keys"]
+    assert key["set_by"] == "Almaz Tesfaye" and key["updated_at"] > 0
+    assert client.get("/api/school/audit", headers=h).json()["entries"][0]["action"] == "answer_key.set"

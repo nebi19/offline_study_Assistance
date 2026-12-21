@@ -36,6 +36,10 @@ class StaffService:
         require(actor, Permission.STAFF_MANAGE)
         return sorted(self.ctx.staff.list(), key=lambda s: (not s.active, s.full_name.lower()))
 
+    def names(self) -> list[Staff]:
+        """Everyone, to show who did something (names only; no account details leave the server)."""
+        return self.ctx.staff.list()
+
     def get(self, actor: Staff, staff_id: str) -> Staff:
         require(actor, Permission.STAFF_MANAGE)
         return self._get(staff_id)

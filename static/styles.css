@@ -125,7 +125,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 24px 72px; }
   display: inline-grid; place-items: center; color: var(--text-2);
 }
 .icon-btn:hover { background: var(--surface-2); border-color: var(--line); }
-.ghost-btn { display: inline-flex; gap: 6px; align-items: center; padding: 7px 10px; border-radius: var(--radius-sm); color: var(--text-2); font-weight: 550; font-size: .88rem; }
+.ghost-btn { border: 0; background: none; display: inline-flex; gap: 6px; align-items: center; padding: 7px 10px; border-radius: var(--radius-sm); color: var(--text-2); font-weight: 550; font-size: .88rem; }
 .ghost-btn:hover { background: var(--surface-2); color: var(--text); }
 .back-link { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); font-weight: 550; font-size: .88rem; padding: 4px 0; background: none; border: 0; }
 .back-link:hover { color: var(--text); }

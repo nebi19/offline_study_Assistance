@@ -1,6 +1,7 @@
 import { api, can } from "../api.js";
-import { busy, confirmDialog, empty, field, formData, h, input, pageHead, select, toast } from "../ui.js";
-import { myClasses, recall, remember } from "./shared.js";
+import { busy, confirmDialog, empty, field, formDialog, h, input, pageHead, select, toast } from "../ui.js";
+import { download, myClasses, recall, remember } from "./shared.js";
+import { eraseStudent } from "./system.js";
 
 export async function renderStudents(classId) {
   const classes = await myClasses();
@@ -20,12 +21,14 @@ export async function renderStudents(classId) {
     h("thead", {}, h("tr", {}, ["No.", "Name", "Sex", "Guardian", "Phone", "PIN card", ""].map((t) => h("th", {}, t)))),
     h("tbody", {}, students.map((s) => h("tr", {},
       h("td", { class: "num" }, s.roster_no),
-      h("td", {}, h("strong", {}, s.full_name)),
+      h("td", {}, can("insights.view") ? h("a", { class: "name-link", href: `#/student/${s.id}` }, s.full_name) : h("strong", {}, s.full_name)),
       h("td", {}, s.sex),
       h("td", {}, s.guardian_name),
       h("td", {}, s.guardian_phone),
       h("td", {}, s.has_pin ? h("span", { class: "chip good" }, "Issued") : h("span", { class: "chip" }, "—")),
-      h("td", { class: "right" }, manage ? h("div", { class: "row-actions" },
+      h("td", { class: "right" }, h("div", { class: "row-actions" },
+        can("students.print_cards") ? h("button", { class: "link", onclick: (e) => busy(e.target, () => newPin(s)) }, "New PIN") : null,
+        manage ? [
         h("button", { class: "link", onclick: () => edit(s) }, "Edit"),
         classes.length > 1 ? h("button", { class: "link", onclick: () => move(s) }, "Move") : null,
         h("button", { class: "link danger", onclick: (e) => busy(e.target, async () => {
@@ -33,19 +36,18 @@ export async function renderStudents(classId) {
           await api(`/school/students/${s.id}/withdraw`, { method: "POST" });
           toast(`${s.full_name} marked as left`);
           await refresh();
-        }) }, "Left")) : null))))) : empty(`No students in ${section.label} yet.${manage ? " Import the class list below." : ""}`);
+        }) }, "Left"),
+        can("school.manage") ? h("button", { class: "link danger", onclick: (e) => busy(e.target, () => eraseStudent(s, refresh)) }, "Delete") : null] : null)))))) : empty(`No students in ${section.label} yet.${manage ? " Import the class list below." : ""}`);
 
-  function dialogForm(title, fields, onSave) {
-    const form = h("form", { class: "dialog-form" }, h("h2", {}, title), fields,
-      h("div", { class: "actions" },
-        h("button", { class: "btn", type: "button", onclick: () => dialog.close() }, "Cancel"),
-        h("button", { class: "btn primary", type: "submit" }, "Save")));
-    const dialog = h("dialog", { class: "dialog" }, form);
-    form.addEventListener("submit", (e) => {
-      e.preventDefault();
-      busy(form.querySelector("button[type=submit]"), async () => { await onSave(formData(form)); dialog.close(); await refresh(); });
-    });
-    dialog.addEventListener("close", () => dialog.remove());
+  const dialogForm = (title, fields, onSave) => formDialog(title, fields, async (d) => { await onSave(d); await refresh(); });
+
+  /** One student forgot their PIN: a new one, for them only. */
+  async function newPin(s) {
+    if (s.has_pin && !(await confirmDialog(`Give ${s.full_name} a new PIN? The old one stops working.`, "New PIN"))) return;
+    const { cards: [card] } = await api(`/school/classes/${classId}/pins`, { method: "POST", body: { student_ids: [s.id] } });
+    const dialog = h("dialog", { class: "dialog" }, h("h2", {}, s.full_name), h("p", { class: "muted" }, "Write it down now: it is not shown again."),
+      h("p", { class: "pin" }, h("span", {}, card.pin)), h("div", { class: "actions" }, h("button", { class: "btn primary", onclick: () => dialog.close() }, "Done")));
+    dialog.addEventListener("close", async () => { dialog.remove(); await refresh(); });
     document.body.append(dialog);
     dialog.showModal();
   }
@@ -64,6 +66,7 @@ export async function renderStudents(classId) {
 
   box.append(
     pageHead("Students", `${section.label} · ${students.length} student${students.length === 1 ? "" : "s"}`,
+      can("data.export") && students.length ? h("button", { class: "btn", onclick: (e) => busy(e.target, () => download(`/school/exports/students.xlsx?class_id=${classId}`)) }, "Excel") : null,
       can("students.print_cards") && students.length ? h("a", { class: "btn", href: `#/cards/${classId}` }, "Print sign-in cards") : null),
     tabs, h("section", { class: "card flush" }, table),
     manage ? importPanel(section, refresh) : null);

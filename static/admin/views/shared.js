@@ -1,6 +1,7 @@
 // Data several screens need.
 
 import { api } from "../api.js";
+import { h, field, select, ecDateInput } from "../ui.js";
 
 export const ROLES = [
   ["admin", "Administrator", "Runs the school setup, staff and settings"],
@@ -31,4 +32,54 @@ export function remember(key, value) {
 }
 export function recall(key) {
   try { return sessionStorage.getItem(key) || ""; } catch { return ""; }
+}
+
+/** Class buttons at the top of a screen. */
+export const classTabs = (classes, current, route) =>
+  h("nav", { class: "class-tabs no-print", "aria-label": "Classes" }, classes.map((c) =>
+    h("a", { href: `#/${route}/${c.id}`, class: c.id === current ? "active" : "", "aria-current": c.id === current ? "page" : null }, c.label)));
+
+/** The class from the address, the one used last, or the first. */
+export function pickClass(classes, wanted) {
+  const id = classes.find((c) => c.id === wanted)?.id || classes.find((c) => c.id === recall("classId"))?.id || classes[0].id;
+  remember("classId", id);
+  return classes.find((c) => c.id === id);
+}
+
+/** Fetch a file with the staff token and hand it to the browser to save. */
+export async function download(path) {
+  const res = await api(path, { raw: true });
+  const name = decodeURIComponent(/filename\*=UTF-8''([^;]+)/.exec(res.headers.get("content-disposition") || "")?.[1]
+    || /filename="?([^";]+)/.exec(res.headers.get("content-disposition") || "")?.[1] || "download");
+  const url = URL.createObjectURL(await res.blob());
+  h("a", { href: url, download: name }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+/** Report period: whole year, a term, or chosen days. Kept while the page is open. */
+const period = { term: "", from: "", to: "" };
+export function periodQuery() {
+  const q = new URLSearchParams();
+  if (period.term && period.term !== "days") q.set("term_id", period.term);
+  if (period.term === "days") { if (period.from) q.set("from", period.from); if (period.to) q.set("to", period.to); }
+  return q.toString();
+}
+export function periodPicker(year, refresh) {
+  const from = ecDateInput("from", period.from, { year: year?.ec_year }), to = ecDateInput("to", period.to, { year: year?.ec_year });
+  const days = h("div", { class: "row wrap", hidden: period.term !== "days" }, field("From", from), field("To", to),
+    h("button", { class: "btn", onclick: () => {
+      period.from = from.querySelector("[name=from]").value;
+      period.to = to.querySelector("[name=to]").value;
+      refresh();
+    } }, "Show"));
+  const pick = select("period", [["", "All time"], ...(year?.terms || []).map((t) => [t.id, t.name]), ["days", "Choose days"]], period.term,
+    { onchange: (e) => { period.term = e.target.value; days.hidden = period.term !== "days"; if (period.term !== "days") refresh(); } });
+  return h("div", { class: "row wrap period no-print" }, field("Period", pick), days);
+}
+
+export const percent = (v) => (v === null || v === undefined ? "–" : `${Math.round(v)}%`);
+export function ago(ts) {
+  if (!ts) return "Never";
+  const days = Math.floor((Date.now() / 1000 - ts) / 86400);
+  return days < 1 ? "Today" : days === 1 ? "Yesterday" : `${days} days ago`;
 }

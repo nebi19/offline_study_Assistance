@@ -236,6 +236,12 @@ def _within_budget(hits: list[Hit], budget: int) -> list[Hit]:
     return kept
 
 
+def _main_section(sources: list[dict]) -> str | None:
+    """The textbook section of the best-matching passage."""
+    chunk_id = str(sources[0].get("chunk_id") or "") if sources else ""
+    return chunk_id.rsplit(":c", 1)[0] or None
+
+
 def _without_inline_options(question: str) -> str:
     """Drop options the model repeated in the question ("... A ∪ B? a. {1} b. {2} c. {3}")."""
     return _INLINE_OPTIONS.sub("", question).strip() or question
@@ -329,7 +335,7 @@ class StudyAssistant:
         if cached:
             yield {"type": "sources", "sources": cached["sources"]}
             yield {"type": "token", "text": cached["answer"]}
-            self.db.log_question(unit.id, question, language, answered=True, **(who or {}))
+            self.db.log_question(unit.id, question, language, answered=True, section_id=_main_section(cached["sources"]), **(who or {}))
             yield {"type": "done", "answered": True}
             return
 
@@ -381,7 +387,8 @@ class StudyAssistant:
             yield {"type": "token", "text": NOT_FOUND_MESSAGE[language]}
         if answered and cache_key and "".join(said).strip():
             self.db.cache_answer(cache_key, "".join(said).strip(), sources)
-        self.db.log_question(unit.id, question, language, answered=answered, **(who or {}))
+        self.db.log_question(unit.id, question, language, answered=answered,
+                             section_id=_main_section(sources), **(who or {}))
         yield {"type": "done", "answered": answered}
 
     def _find(self, unit: Unit, text: str) -> list[Hit]:
@@ -874,7 +881,8 @@ class StudyAssistant:
                 }
             )
         total = len(quiz["questions"])
-        self.db.log_attempt(quiz_id, score, total, **(who or {}))
+        sections = [(q.get("section_id"), r["correct"]) for q, r in zip(quiz["questions"], results, strict=True)]
+        self.db.log_attempt(quiz_id, score, total, answers=sections, **(who or {}))
         return {"score": score, "total": total, "results": results}
 
     def _quiz_passages(self, unit: Unit, size: int, rng: random.Random) -> list[Chunk]:

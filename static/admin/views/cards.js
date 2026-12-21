@@ -1,23 +1,25 @@
 import { api, session } from "../api.js";
-import { busy, confirmDialog, h, pageHead } from "../ui.js";
+import { busy, confirmDialog, field, h, input, pageHead } from "../ui.js";
 
 // Sign-in cards, 8 per A4 page. PINs exist only in this page: the server keeps hashes.
 export async function renderCards(classId) {
-  const { class: section, students } = await api(`/school/classes/${classId}/students`);
+  const [{ class: section, students }, { addresses }] = await Promise.all([api(`/school/classes/${classId}/students`), api("/school/addresses")]);
   const sheet = h("div", { class: "cards-sheet" });
   const school = session.school?.name_en || "";
-  const url = `${location.host}/`;
+  // Phones and tablets cannot open "localhost": prefer the address used now, or this computer's network address.
+  const local = ["localhost", "127.0.0.1"].includes(location.hostname);
+  const address = input("address", { value: local ? addresses[0] || "" : location.origin, placeholder: "http://192.168.1.10:8000", type: "url" });
 
   const issue = (button) => busy(button, async () => {
     const already = students.some((s) => s.has_pin);
     if (already && !(await confirmDialog("New cards replace the old ones: old PINs stop working. Continue?", "Make new cards"))) return;
-    const { cards } = await api(`/school/classes/${classId}/pins`, { method: "POST" });
+    const { cards } = await api(`/school/classes/${classId}/pins`, { method: "POST", body: { address: address.value.trim().replace(/\/+$/, "") } });
     sheet.replaceChildren(...cards.map((c) => h("article", { class: "pin-card" },
       h("header", {}, h("span", {}, school), h("strong", {}, section.label)),
       h("p", { class: "pin-name" }, c.full_name),
       h("p", { class: "pin-no" }, `Roster no. ${c.roster_no}`),
-      h("p", { class: "pin" }, h("small", {}, "PIN"), h("span", {}, c.pin)),
-      h("footer", {}, `Open ${url} → choose ${section.label} → your name → PIN`))));
+      h("div", { class: "pin-row" }, h("p", { class: "pin" }, h("small", {}, "PIN"), h("span", {}, c.pin)), c.qr ? qrImage(c.qr) : null),
+      h("footer", {}, `${c.qr ? "Scan the code, or open " : "Open "}${address.value.replace(/^https?:\/\//, "") || location.host} → ${section.label} → your name → PIN`))));
     printBtn.hidden = false;
     note.textContent = "Print now: these PINs are not shown again. Cut along the lines and give each student their card.";
   });
@@ -30,6 +32,19 @@ export async function renderCards(classId) {
     h("div", { class: "no-print" },
       h("a", { class: "back-link", href: `#/students/${classId}` }, "← Students"),
       pageHead(`Sign-in cards · ${section.label}`, "", h("button", { class: "btn", disabled: !students.length, onclick: (e) => issue(e.target) }, "Make cards"), printBtn),
+      field("Address in the QR code", address, "Tablets scan the code to sign in. Keep it if students open this address; make new cards if the computer's address changes."),
       note),
     sheet);
+}
+
+function qrImage(rows) {
+  const ns = "http://www.w3.org/2000/svg", size = rows.length + 8;  // 4 empty modules on each side
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", `0 0 ${size} ${size}`);
+  svg.setAttribute("class", "qr");
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS(ns, "path");
+  path.setAttribute("d", rows.map((row, y) => [...row].map((c, x) => (c === "1" ? `M${x + 4} ${y + 4}h1v1h-1z` : "")).join("")).join(""));
+  svg.append(path);
+  return svg;
 }

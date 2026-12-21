@@ -959,18 +959,19 @@ function keyRow(q, options, shown, redraw) {
     }
     redraw();
   };
+  const by = saved?.set_by ? el("small", { class: "muted" }, `${saved.set_by}, ${new Date(saved.updated_at * 1000).toLocaleDateString()}`) : null;
   if (options.length) {
     return el("div", { class: "q-key" }, el("span", { class: "q-key-label" }, icon("user"), t("keyLabel")),
       shown.map((opt, j) => el("button", {
         class: `key-opt${saved?.answer_index === j ? " on" : ""}`, type: "button", "aria-pressed": String(saved?.answer_index === j),
         onclick: () => save(saved?.answer_index === j ? null : j, ""),
-      }, q.type === "tf" ? opt : "ABCDE"[j])));
+      }, q.type === "tf" ? opt : "ABCDE"[j])), by);
   }
   const input = el("input", { class: "q-input", type: "text", value: saved?.answer || "", maxlength: 300, "aria-label": t("keyLabel"),
     onkeydown: (e) => { if (e.key === "Enter") save(null, input.value.trim()); } });
   return el("div", { class: "q-key" }, el("span", { class: "q-key-label" }, icon("user"), t("keyLabel")), input,
     el("button", { class: "btn s primary", type: "button", onclick: () => save(null, input.value.trim()) }, t("save")),
-    saved ? el("button", { class: "btn s", type: "button", onclick: () => save(null, "") }, t("clear")) : null);
+    saved ? el("button", { class: "btn s", type: "button", onclick: () => save(null, "") }, t("clear")) : null, by);
 }
 
 // What the student has answered so far in this visit (not saved: the model's check can be repeated).
@@ -988,7 +989,7 @@ function questionBox(q) {
   const check = async () => {
     st.busy = true; st.error = ""; draw();
     try {
-      const body = { unit_id: unit.id, question: q.text, context: q.context, language: state.lang };
+      const body = { unit_id: unit.id, question: q.text, context: q.context, section_id: state.section?.id || null, language: state.lang };
       if (options.length) Object.assign(body, { options, choice: st.choice }); else body.answer = st.text;
       st.result = await (await api("/api/check", { method: "POST", body: JSON.stringify(body) })).json();
     } catch (err) {
@@ -1868,6 +1869,22 @@ function renderStatus() {
   pill.title = `${health.units} units · ${health.passages} passages${health.model ? ` · ${health.model.chat_model}` : ""}`;
 }
 
+/** A scanned sign-in card opens "#card=class.student.pin". */
+async function signInWithCard() {
+  const [classId, studentId, pin] = location.hash.startsWith("#card=") ? location.hash.slice(6).split(".") : [];
+  if (!pin) return;
+  history.replaceState(null, "", location.pathname);           // the PIN does not stay in the address bar
+  const cls = state.classes.find((c) => c.id === classId);
+  try {
+    if (state.studentToken) await signOutStudent();
+    const res = await (await api("/api/student/login", { method: "POST", body: JSON.stringify({ class_id: classId, student_id: studentId, pin }) })).json();
+    setClass(classId);
+    sessionStorageSet("noClass", "");
+    setStudent(res.token, { name: res.student.full_name.split(" ")[0], classLabel: cls?.label || "" });
+  } catch { location.hash = "#class"; }                         // an old card: choose the name and type the PIN
+}
+window.addEventListener("hashchange", () => { if (location.hash.startsWith("#card=")) location.reload(); });
+
 async function boot() {
   document.querySelectorAll("[data-icon]").forEach((n) => n.prepend(icon(n.dataset.icon)));
   applyTheme();
@@ -1876,6 +1893,7 @@ async function boot() {
   if (state.keyMode) setKeyMode(true);
   try {
     await loadClasses();
+    await signInWithCard();
     renderWho();
     const choosing = state.classes.length && !state.classId && !sessionStorageGet("noClass");
     if (choosing && !location.hash.startsWith("#teacher")) location.hash = "#class";

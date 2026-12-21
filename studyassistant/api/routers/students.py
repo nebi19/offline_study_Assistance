@@ -8,6 +8,8 @@ from ...container import SchoolServices
 from ...domain.errors import ValidationFailed
 from ...domain.school.entities import Staff
 from ...infrastructure.importers.roster_csv import MAX_BYTES, TEMPLATE, parse_roster_csv
+from ...infrastructure.network import lan_addresses
+from ...infrastructure.qr import qr_matrix
 from ..dependencies import current_staff, services
 from ..schemas import (
     IssuePinsIn,
@@ -77,6 +79,13 @@ def withdraw_student(student_id: str, staff: Staff = Depends(current_staff),
     return Response(status_code=204)
 
 
+@staff_router.get("/addresses")
+def addresses(request: Request, _: Staff = Depends(current_staff)) -> dict:
+    """Where other devices in the lab find the app (for the QR codes on sign-in cards)."""
+    port = request.url.port
+    return {"addresses": [f"http://{ip}{f':{port}' if port and port != 80 else ''}" for ip in lan_addresses()]}
+
+
 @staff_router.post("/classes/{class_id}/pins")
 def issue_pins(class_id: str, response: Response, body: IssuePinsIn | None = None,
                staff: Staff = Depends(current_staff), s: SchoolServices = Depends(services)) -> dict:
@@ -86,7 +95,10 @@ def issue_pins(class_id: str, response: Response, body: IssuePinsIn | None = Non
     section = s.academic.class_section(class_id)
     return {"class": class_out(section),
             "cards": [{"student_id": c.student.id, "full_name": c.student.full_name, "roster_no": c.roster_no,
-                       "pin": c.pin} for c in issued]}
+                       "pin": c.pin,
+                       # The part after "#" stays in the browser; it is never sent to a server.
+                       "qr": qr_matrix(f"{body.address}/#card={section.id}.{c.student.id}.{c.pin}") if body and body.address else None}
+                      for c in issued]}
 
 
 # -------------------------------------------------------------- student side

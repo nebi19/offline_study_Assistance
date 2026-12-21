@@ -123,7 +123,9 @@ def test_answer_key_endpoints_need_the_teacher_pin(assistant, monkeypatch):
     assert client.put("/api/teacher/answer-keys", json=body, headers=pin).json() == {"saved": True}
     assert client.get(f"/api/teacher/answer-keys/{UNIT}").status_code == 401
     keys = client.get(f"/api/teacher/answer-keys/{UNIT}", headers=pin).json()["keys"]
-    assert keys == [{"question": QUESTION, "options": OPTIONS, "answer_index": 3, "answer": None}]
+    [key] = keys
+    assert key.pop("updated_at") > 0
+    assert key == {"question": QUESTION, "options": OPTIONS, "answer_index": 3, "answer": None, "set_by": None}  # shared PIN: no name
     # Students get the benefit without a PIN.
     assert client.post("/api/check", json={"unit_id": UNIT, "question": QUESTION, "options": OPTIONS, "choice": 3}).json()["correct"] is True
     assert client.put("/api/teacher/answer-keys", json={**body, "answer_index": 7}, headers=pin).status_code == 422
