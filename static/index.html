@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <title>Study Assistant</title>
-  <link rel="stylesheet" href="/static/styles.css?v=1795425259">
+  <link rel="stylesheet" href="/static/styles.css?v=1797000000">
 </head>
 <body>
   <div class="read-progress" id="readProgress" aria-hidden="true"></div>
@@ -26,7 +26,8 @@
       </div>
       <button type="button" class="ghost-btn mode-btn" id="modeBtn" aria-pressed="false"></button>
       <button type="button" class="icon-btn" id="themeBtn" aria-label="Dark mode"></button>
-      <a class="ghost-btn" href="#teacher" data-icon="user"><span data-i18n="tabTeacher">Teacher</span></a>
+      <button type="button" class="ghost-btn" id="classBtn" hidden onclick="location.hash='#class'"></button>
+      <a class="ghost-btn" href="#teacher" id="staffLink" data-icon="user"><span data-i18n="staff">Staff</span></a>
     </div>
   </header>
 
@@ -74,6 +75,11 @@
       <section id="tab-quiz" class="panel"><div id="quiz"></div></section>
     </section>
 
+    <!-- Choose the class (and, in PIN mode, sign in) -->
+    <section id="view-class" class="view">
+      <div id="classPicker" class="picker"></div>
+    </section>
+
     <!-- Teacher -->
     <section id="view-teacher" class="view">
       <a class="back-link" href="#" data-icon="left"><span data-i18n="allUnits">All units</span></a>
@@ -92,6 +98,6 @@
   </main>
 
   <script src="/static/vendor/mermaid.min.js"></script>
-  <script src="/static/app.js?v=1795425259"></script>
+  <script src="/static/app.js?v=1797000000"></script>
 </body>
 </html>

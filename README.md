@@ -117,6 +117,28 @@ to hide the unit, and a button to rewrite its summary. **Answer-key mode**
 lets the teacher open any lesson and tap the right answer under each
 exercise question.
 
+### School administration (`/admin`)
+
+Staff sign in at `http://<lab-pc>:8000/admin`. The first visit, on the lab PC
+itself, runs a one-time setup that creates the school and the administrator.
+From there the school:
+
+- creates the **academic year** (Ethiopian calendar; two semesters by default),
+  subjects and **classes** (e.g. 7A, 8B) with their homeroom teachers;
+- adds **staff accounts** with roles (administrator, academic lead, teacher,
+  homeroom teacher, lab coordinator) and assigns teachers to classes;
+- **imports class lists** from Excel (*Save As → CSV UTF-8*; Amharic names and
+  headers work). Every row is checked and shown before anything is saved;
+- optionally turns on **PIN sign-in** (needs the school to confirm guardians'
+  consent) and prints **sign-in cards**, 8 per A4 page;
+- per class, chooses which **units** students can open, **sets work** (read a
+  section, or a practice quiz, with an optional due date) and sees **who has
+  done it** and how the class uses each unit.
+
+Students choose their class when they open the app (and, in PIN mode, find
+their name and type their PIN). Work from the teacher appears at the top of
+their page. Without a school set up, the app works as before.
+
 ### 11. Dark mode and phones
 
 ![Lesson in dark mode](docs/screenshots/12-dark-mode.png)
@@ -248,7 +270,7 @@ Options (environment variables):
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `PORT` | `8000` | Port of the web app |
-| `TEACHER_PIN` | not set | If set, the teacher view asks for this PIN |
+| `TEACHER_PIN` | not set | If set, the old teacher view (`#teacher`) asks for this PIN, and `/admin` setup can be run from another computer with it |
 | `CHAT_MODEL` | `qwen2.5:3b` | Any Ollama chat model |
 | `NUM_GPU` | `0` | `0` = CPU only. `auto` lets Ollama use a GPU |
 | `MIN_SCORE` | `0.62` | How close a passage must be to count as "in the textbook" |
@@ -345,7 +367,7 @@ starts, so the first student does not wait for it.
 
 ```bash
 uv sync
-uv run pytest          # 135 tests; they use a fake model, so no Ollama needed
+uv run pytest          # 216 tests; they use a fake model, so no Ollama needed
 ```
 
 | Path | What it is |
@@ -360,7 +382,8 @@ uv run pytest          # 135 tests; they use a fake model, so no Ollama needed
 | `studyassistant/translate.py` | Offline English → Amharic |
 | `studyassistant/llm.py` | Ollama client |
 | `studyassistant/db.py` | SQLite: teacher log, answer cache, answer keys |
-| `studyassistant/app.py` | HTTP API |
+| `studyassistant/app.py` | HTTP API (student and teacher routes) |
+| `studyassistant/domain/`, `application/`, `infrastructure/`, `api/` | School module in clean-architecture layers; see `ARCHITECTURE.md` |
 | `studyassistant/prepare.py` | Writes all unit summaries ahead of time |
 | `static/` | The web page: plain HTML, CSS and JavaScript, no build step; Inter font and Mermaid bundled for offline use |
 | `docs/screenshots/` | Screenshots used in this README |

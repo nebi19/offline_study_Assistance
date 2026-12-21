@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>School administration</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="/static/admin/admin.css">
+  <script type="module" src="/static/admin/main.js"></script>
+</head>
+<body>
+  <header class="topbar no-print">
+    <a class="brand" href="#/overview">
+      <span class="logo" aria-hidden="true">∑</span>
+      <span class="brand-text">
+        <strong id="schoolName">School administration</strong>
+        <small>Study Assistant · staff</small>
+      </span>
+    </a>
+    <div class="top-actions" id="who"></div>
+  </header>
+  <div class="admin-layout">
+    <nav id="nav" class="side-nav no-print" aria-label="Administration"></nav>
+    <main id="app"><p class="muted loading">Loading…</p></main>
+  </div>
+  <div id="toasts" class="toasts no-print" aria-live="polite"></div>
+  <noscript>This page needs JavaScript.</noscript>
+</body>
+</html>

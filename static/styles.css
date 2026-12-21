@@ -649,3 +649,36 @@ button.figure:hover { border-color: var(--primary); color: var(--primary); }
 }
 @media (max-width: 380px) { .status-pill { display: none !important; } }
 td .btn { white-space: nowrap; }
+
+/* ------------------------------------------------- class choice and sign-in */
+.picker { max-width: 720px; margin: 0 auto; display: grid; gap: 20px; justify-items: center; text-align: center; }
+.picker .back-link { justify-self: start; }
+.picker-head p { margin-top: 8px; }
+.class-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px; width: 100%; }
+.class-tile { min-height: 84px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface); font-size: 1.6rem; font-weight: 700; letter-spacing: -.02em; box-shadow: var(--shadow-sm); }
+.class-tile:hover { border-color: var(--primary); color: var(--primary); }
+.class-tile.current { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
+.muted-link { color: var(--muted); font-weight: 550; }
+.name-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; width: 100%; text-align: left; }
+.name-btn { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--surface); font-weight: 600; }
+.name-btn:hover { border-color: var(--primary); }
+.name-btn .num { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 2ch; text-align: right; }
+.pin-dots { display: flex; gap: 14px; }
+.pin-dots i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line-strong); }
+.pin-dots i.on { background: var(--primary); border-color: var(--primary); }
+.pin-pad { display: grid; grid-template-columns: repeat(3, 72px); gap: 10px; }
+.pin-pad button { height: 60px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface); font-size: 1.4rem; font-weight: 650; }
+.pin-pad button:hover { background: var(--surface-2); }
+.pin-pad button:active { transform: translateY(1px); }
+
+/* Work set by the teacher, on the home page */
+.work { margin-bottom: 18px; padding: 18px 18px 8px; }
+.work h2 { font-size: 1.05rem; margin-bottom: 6px; }
+.work ul { list-style: none; margin: 0; padding: 0; }
+.work-item { width: 100%; display: flex; gap: 12px; align-items: center; text-align: left; padding: 10px 4px; background: none; border: 0; border-top: 1px solid var(--line); }
+.work li:first-child .work-item { border-top: 0; }
+.work-item:hover:not(:disabled) strong { color: var(--primary); }
+.work-item .grow { flex: 1; min-width: 0; display: grid; }
+.work-item small { font-size: .82rem; }
+.work-item.done strong { color: var(--muted); }
+.work-item:disabled { opacity: .6; cursor: default; }

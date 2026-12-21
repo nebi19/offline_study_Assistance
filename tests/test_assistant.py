@@ -279,3 +279,11 @@ def test_follow_up_uses_the_earlier_question_and_answer(assistant, model):
     list(assistant.ask("g7-math:u1", "Why?", history=history))
     assert model.calls.count("chat") == 2
     assert list(assistant.ask("g7-math:u1", "Why?"))[-1]["answered"] is False
+
+
+def test_options_repeated_in_the_question_are_removed():
+    from studyassistant.assistant import _without_inline_options as clean
+
+    assert clean("If A = {2} and B = {4}, what is A ∪ B? a. {2,4} b. {2} c. {4} d. {}") == "If A = {2} and B = {4}, what is A ∪ B?"
+    assert clean("Which is true? (A) 1 > 2 (B) 2 > 1 (C) 1 = 2") == "Which is true?"
+    assert clean("In triangle ABC, a. is a side. Which angle is opposite?") == "In triangle ABC, a. is a side. Which angle is opposite?"

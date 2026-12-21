@@ -64,6 +64,13 @@ const TEXT = {
     kindRead: "Read", kindTry: "Your turn", questionN: (n) => `Question ${n}`,
     lessonDone: "Lesson complete!", lessonDoneText: (n) => `You went through ${n} cards. Well done!`,
     readAgain: "Go through it again",
+    chooseClass: "Which class are you in?", chooseClassHint: "Your teacher sees what your class works on.",
+    noClass: "Continue without a class", changeClass: "Change class",
+    findName: "Find your name", enterPin: "Type your PIN", signIn: "Sign in", signOut: "Sign out",
+    skipSignIn: "Use without signing in", pinHint: "The 4 numbers on your card.", notYou: "Not you?",
+    signInAgain: "Please sign in again.", classGone: "Your class is not in this year's list. Choose it again.",
+    yourWork: "Work from your teacher", workRead: "Read", workQuiz: "Quiz", due: (d) => `Due ${d}`, done: "Done",
+    staff: "Staff",
   },
   am: {
     appName: "የጥናት ረዳት", tagline: "ሂሳብ · ያለ ኢንተርኔት ይሰራል", unit: "ምዕራፍ", grade: "ክፍል",
@@ -127,6 +134,13 @@ const TEXT = {
     kindRead: "አንብብ", kindTry: "የእርስዎ ተራ", questionN: (n) => `ጥያቄ ${n}`,
     lessonDone: "ትምህርቱ ተጠናቀቀ!", lessonDoneText: (n) => `${n} ካርዶችን አጠናቀዋል። ጎበዝ!`,
     readAgain: "እንደገና ይሂዱበት",
+    chooseClass: "የየትኛው ክፍል ተማሪ ነዎት?", chooseClassHint: "መምህርዎ ክፍልዎ ምን እንደሚሠራ ያያሉ።",
+    noClass: "ያለ ክፍል ይቀጥሉ", changeClass: "ክፍል ይቀይሩ",
+    findName: "ስምዎን ይፈልጉ", enterPin: "ፒን ቁጥርዎን ያስገቡ", signIn: "ይግቡ", signOut: "ይውጡ",
+    skipSignIn: "ሳይገቡ ይጠቀሙ", pinHint: "በካርድዎ ላይ ያሉት 4 ቁጥሮች።", notYou: "እርስዎ አይደሉም?",
+    signInAgain: "እባክዎ እንደገና ይግቡ።", classGone: "ክፍልዎ በዚህ ዓመት ዝርዝር ውስጥ የለም። እንደገና ይምረጡ።",
+    yourWork: "ከመምህርዎ የተሰጠ ሥራ", workRead: "ንባብ", workQuiz: "ፈተና", due: (d) => `እስከ ${d}`, done: "ተሠርቷል",
+    staff: "ሠራተኞች",
   },
 };
 
@@ -152,8 +166,15 @@ const state = {
   summary: null, summaryBusy: false,
   quiz: null, quizAnswers: [], quizIndex: 0, quizResult: null, quizBusy: false,
   health: null,
+  // Who is learning: the class chosen on this computer, and (in PIN mode) the signed-in student.
+  classes: [], studentMode: "anonymous",
+  classId: localStorageGet("classId") || "",
+  studentToken: sessionStorageGet("studentToken") || "",
+  student: loadJSON("student", null),        // { name, classLabel } for the top bar
+  work: [],                                  // assignments for the class, newest due first
 };
-// Reading progress and best quiz scores are kept on this device only (students do not log in).
+// Reading progress and best quiz scores are kept on this device; for a signed-in student
+// the server keeps them too, so the teacher sees who did the work.
 const progress = loadJSON("progress", { read: {}, best: {}, last: null });
 const saveProgress = () => localStorageSet("progress", JSON.stringify(progress));
 
@@ -242,12 +263,19 @@ function sourceBadge(src) {
 async function api(path, options = {}) {
   const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
   if (state.pin) headers["X-Teacher-Pin"] = state.pin;
+  if (state.studentToken) headers["X-Student-Token"] = state.studentToken;
+  else if (state.classId) headers["X-Class-Id"] = state.classId;
   const res = await fetch(path, { ...options, headers });
   if (!res.ok) {
     let detail = res.statusText;
-    try { detail = (await res.json()).detail || detail; } catch { /* not JSON */ }
+    try { const body = await res.json(); detail = body.error?.message || body.detail || detail; } catch { /* not JSON */ }
     const err = new Error(detail);
     err.status = res.status;
+    if (res.status === 401 && headers["X-Student-Token"]) {
+      // The student's session ended (new card printed, or 6 hours passed).
+      setStudent(null, null);
+      setTimeout(() => go("#class"), 0);
+    }
     throw err;
   }
   return res;
@@ -371,6 +399,11 @@ function route() {
     loadTeacher();
     return;
   }
+  if (parts[0] === "class") {
+    showView("class");
+    renderClassPicker(parts[1] || null);
+    return;
+  }
   if (parts[0] === "unit" && unitById(parts[1])) {
     if (state.unitId !== parts[1]) setUnit(parts[1]);
     showView("unit");
@@ -415,6 +448,8 @@ function renderAll() {
     if (!state.quizBusy) renderQuiz();
   }
   if (state.view === "teacher") loadTeacher();
+  if (state.view === "class") route();
+  renderWho();
 }
 
 // ------------------------------------------------------------- textbook PDF
@@ -449,10 +484,21 @@ function openPdf(unit, page) {
 
 // ---------------------------------------------------------------------- home
 async function loadLibrary() {
-  const data = await (await api("/api/library")).json();
+  let data;
+  try {
+    data = await (await api("/api/library")).json();
+  } catch (err) {
+    if (err.status !== 404 || !state.classId) throw err;
+    setClass("");  // the class is from last year, or was removed
+    data = await (await api("/api/library")).json();
+  }
+  await loadWork();
   state.library = data.grades;
   if (!state.library.some((g) => g.grade === state.grade)) {
-    state.grade = unitById(progress.last?.unitId)?.grade ?? state.library[0]?.grade ?? null;
+    // A student's own grade first; then where they stopped last time.
+    const classGrade = Number(state.classes.find((c) => c.id === state.classId)?.grade);
+    const own = state.library.some((g) => g.grade === classGrade) ? classGrade : null;
+    state.grade = own ?? unitById(progress.last?.unitId)?.grade ?? state.library[0]?.grade ?? null;
   }
 }
 
@@ -464,6 +510,7 @@ function renderHome() {
   const grade = state.library.find((g) => g.grade === state.grade) || state.library[0];
 
   fill(box,
+    renderWork(),
     lastSection
       ? el("button", { class: "continue accent", style: `--h:${unitHue(lastUnit)}`, onclick: () => go(unitHash(lastUnit.id, "lessons", lastSection.id)) },
           el("span", { class: "glyph" }, unitGlyph(lastUnit)),
@@ -596,6 +643,10 @@ function markRead(sectionId) {
   progress.read[sectionId] = 1;
   saveProgress();
   renderUnitHero();
+  if (state.studentToken) {
+    api(`/api/student/sections/${encodeURIComponent(sectionId)}/done`, { method: "POST" })
+      .then(loadWork).then(() => { if (state.view === "home") renderHome(); }).catch(() => { /* kept on this device */ });
+  }
 }
 
 // ----------------------------------------------- textbook text → lesson blocks
@@ -1484,11 +1535,15 @@ function drawQuestion(box) {
     if (!last) { state.quizIndex++; renderQuiz(); return; }
     forward.disabled = true;
     try {
-      const res = await api(`/api/quizzes/${quiz.quiz_id}/submit`, { method: "POST", body: JSON.stringify({ answers: state.quizAnswers }) });
+      // A quiz on a unit the teacher set as quiz work counts for that work.
+      const work = state.work.find((w) => w.kind === "quiz" && w.unit?.id === state.unitId);
+      const body = { answers: state.quizAnswers, assignment_id: work?.id || null };
+      const res = await api(`/api/quizzes/${quiz.quiz_id}/submit`, { method: "POST", body: JSON.stringify(body) });
       state.quizResult = await res.json();
       const pct = Math.round((state.quizResult.score / state.quizResult.total) * 100);
       progress.best[state.unitId] = Math.max(progress.best[state.unitId] ?? 0, pct);
       saveProgress();
+      if (work) loadWork().catch(() => {});
       renderQuiz();
       window.scrollTo(0, 0);
     } catch (err) {
@@ -1651,6 +1706,157 @@ async function loadTeacher() {
   }
 }
 
+
+// ------------------------------------------------------------ class and sign-in
+async function loadClasses() {
+  try {
+    const data = await (await api("/api/student/classes", { headers: {} })).json();
+    state.classes = data.classes;
+    state.studentMode = data.student_mode;
+  } catch { state.classes = []; }
+  if (state.classId && !state.classes.some((c) => c.id === state.classId)) setClass("");
+}
+
+function setClass(id) {
+  if (id !== state.classId) state.grade = null;
+  state.classId = id;
+  localStorageSet("classId", id);
+  if (!id) setStudent(null, null);
+}
+
+function setStudent(token, student) {
+  state.studentToken = token || "";
+  state.student = student;
+  sessionStorageSet("studentToken", state.studentToken);
+  localStorageSet("student", JSON.stringify(student));
+  renderWho();
+}
+
+async function loadWork() {
+  state.work = [];
+  if (!state.classId && !state.studentToken) return;
+  try {
+    const home = await (await api("/api/student/home")).json();
+    state.work = home.assignments;
+    // Lessons finished on another computer count here too.
+    home.completed_sections.forEach((id) => { progress.read[id] = 1; });
+    saveProgress();
+  } catch { /* the page still works without class work */ }
+}
+
+/** The top-bar chip: class and student, opens the class picker. */
+function renderWho() {
+  const btn = $("#classBtn");
+  const cls = state.classes.find((c) => c.id === state.classId);
+  btn.hidden = !state.classes.length;
+  fill(btn, icon("user"), el("span", {}, cls ? (state.student ? `${cls.label} · ${state.student.name}` : cls.label) : t("changeClass")));
+}
+
+async function signOutStudent() {
+  await api("/api/student/logout", { method: "POST" }).catch(() => {});
+  setStudent(null, null);
+}
+
+/** Choose a class; in PIN mode then a name and the PIN. */
+async function renderClassPicker(classId) {
+  const box = $("#classPicker");
+  const signIn = state.studentMode === "signed_in";
+  if (!classId || !state.classes.some((c) => c.id === classId)) {
+    fill(box,
+      el("div", { class: "picker-head" }, el("h1", {}, t("chooseClass")), el("p", { class: "muted" }, t("chooseClassHint"))),
+      el("div", { class: "class-grid" }, state.classes.map((c) =>
+        el("button", { class: `class-tile${c.id === state.classId ? " current" : ""}`, onclick: async () => {
+          if (state.studentToken) await signOutStudent();
+          setClass(c.id);
+          sessionStorageSet("noClass", "");
+          if (signIn) { go(`#class/${c.id}`); return; }
+          renderWho();
+          await loadLibrary();
+          go("#");
+        } }, c.label))),
+      state.studentToken ? el("button", { class: "link", onclick: async () => { await signOutStudent(); await loadLibrary(); renderClassPicker(); } }, t("signOut")) : null,
+      el("button", { class: "link muted-link", onclick: async () => {
+        if (state.studentToken) await signOutStudent();
+        setClass("");
+        sessionStorageSet("noClass", "1");
+        renderWho();
+        await loadLibrary();
+        go("#");
+      } }, t("noClass")));
+    return;
+  }
+  const cls = state.classes.find((c) => c.id === classId);
+  let roster = [];
+  try {
+    roster = (await (await api(`/api/student/classes/${classId}/roster`)).json()).students;
+  } catch (err) {
+    fill(box, el("p", { class: "error" }, errorText(err)));
+    return;
+  }
+  const skip = el("button", { class: "link muted-link", onclick: async () => { renderWho(); await loadLibrary(); go("#"); } }, t("skipSignIn"));
+  fill(box,
+    el("a", { class: "back-link", href: "#class" }, icon("left"), el("span", {}, t("changeClass"))),
+    el("div", { class: "picker-head" }, el("h1", {}, `${cls.label} · ${t("findName")}`)),
+    el("div", { class: "name-list" }, roster.map((s) =>
+      el("button", { class: "name-btn", onclick: () => pinPad(box, cls, s) },
+        el("span", { class: "num" }, s.roster_no), el("span", {}, s.full_name)))),
+    skip);
+}
+
+function pinPad(box, cls, student) {
+  let pin = "";
+  const dots = el("div", { class: "pin-dots", "aria-live": "polite" });
+  const error = el("p", { class: "error", role: "alert" });
+  const draw = () => fill(dots, [0, 1, 2, 3].map((i) => el("i", { class: i < pin.length ? "on" : "" })));
+  const submit = async () => {
+    try {
+      const res = await (await api("/api/student/login", { method: "POST", headers: {},
+        body: JSON.stringify({ class_id: cls.id, student_id: student.id, pin }) })).json();
+      setStudent(res.token, { name: res.student.full_name.split(" ")[0], classLabel: cls.label });
+      await loadLibrary();
+      go("#");
+    } catch (err) {
+      pin = ""; draw();
+      error.textContent = err.message;
+    }
+  };
+  const press = (d) => {
+    error.textContent = "";
+    if (d === "⌫") pin = pin.slice(0, -1); else if (pin.length < 4) pin += d;
+    draw();
+    if (pin.length === 4) submit();
+  };
+  const onKey = (e) => {
+    if (!box.contains(dots)) { document.removeEventListener("keydown", onKey); return; }
+    if (/^[0-9]$/.test(e.key)) press(e.key); else if (e.key === "Backspace") press("⌫");
+  };
+  document.addEventListener("keydown", onKey);
+  draw();
+  fill(box,
+    el("button", { class: "back-link", onclick: () => renderClassPicker(cls.id) }, icon("left"), el("span", {}, t("notYou"))),
+    el("div", { class: "picker-head" }, el("h1", {}, student.full_name), el("p", { class: "muted" }, `${t("enterPin")} · ${t("pinHint")}`)),
+    dots, error,
+    el("div", { class: "pin-pad" }, ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫"].map((d) =>
+      d ? el("button", { type: "button", "aria-label": d === "⌫" ? "Delete" : d, onclick: () => press(d) }, d) : el("span"))));
+}
+
+/** "Work from your teacher" on the home page. */
+function renderWork() {
+  if (!state.work.length) return null;
+  return el("section", { class: "work card" },
+    el("h2", {}, t("yourWork")),
+    el("ul", {}, state.work.map((w) => {
+      const done = w.status?.done;
+      const target = w.kind === "quiz" ? unitHash(w.unit.id, "quiz") : unitHash(w.unit.id, "lessons", w.section?.id);
+      const due = w.due_on ? (state.lang === "am" ? w.due_on.label_am : w.due_on.label_en) : "";
+      return el("li", {}, el("button", { class: `work-item${done ? " done" : ""}`, onclick: () => go(target), disabled: !unitById(w.unit?.id) },
+        el("span", { class: `chip ${w.kind === "quiz" ? "accented" : ""}` }, w.kind === "quiz" ? t("workQuiz") : t("workRead")),
+        el("span", { class: "grow" }, el("strong", {}, w.title),
+          el("small", { class: "muted" }, [w.note, due ? t("due")(due) : ""].filter(Boolean).join(" · "))),
+        done ? el("span", { class: "chip good" }, w.status.total ? `${w.status.best_score}/${w.status.total}` : t("done")) : icon("right")));
+    })));
+}
+
 // --------------------------------------------------------------------- boot
 function renderStatus() {
   const pill = $("#status"), health = state.health;
@@ -1669,10 +1875,15 @@ async function boot() {
   applyMode();
   if (state.keyMode) setKeyMode(true);
   try {
+    await loadClasses();
+    renderWho();
+    const choosing = state.classes.length && !state.classId && !sessionStorageGet("noClass");
+    if (choosing && !location.hash.startsWith("#teacher")) location.hash = "#class";
     await loadLibrary();
     route();
     state.health = await (await api("/api/health")).json();
     renderStatus();
+    $("#staffLink").href = state.health.school_configured ? "/admin" : "#teacher";
   } catch (err) {
     $("#home").replaceChildren(el("p", { class: "error" }, errorText(err)));
   }

@@ -1,0 +1,119 @@
+// School administration: one page, hash routes, a view module per screen.
+
+import { api, can, session, whenSignedOut } from "./api.js";
+import { h, mount, toast } from "./ui.js";
+import { renderLogin, renderPasswordChange, renderSetup } from "./views/auth.js";
+import { renderOverview } from "./views/overview.js";
+import { renderSchool } from "./views/school.js";
+import { renderYears } from "./views/years.js";
+import { renderClasses } from "./views/classes.js";
+import { renderStaff } from "./views/staff.js";
+import { renderStudents } from "./views/students.js";
+import { renderCards } from "./views/cards.js";
+import { renderLearning } from "./views/learning.js";
+import { renderBank } from "./views/bank.js";
+import { renderAudit } from "./views/audit.js";
+
+// Menu entries; a staff member sees those their permissions allow.
+const ROUTES = [
+  { path: "overview", label: "Overview", render: renderOverview, show: () => true },
+  { path: "learning", label: "Class work", render: renderLearning, show: () => can("units.manage") || can("insights.view") },
+  { path: "bank", label: "Question bank", render: renderBank, show: () => can("units.manage") || can("question_bank.approve") },
+  { path: "students", label: "Students", render: renderStudents, show: () => can("students.manage") || can("insights.view") || can("students.print_cards") },
+  { path: "classes", label: "Classes & subjects", render: renderClasses, show: () => can("school.manage") },
+  { path: "staff", label: "Staff", render: renderStaff, show: () => can("staff.manage") },
+  { path: "years", label: "Academic years", render: renderYears, show: () => can("school.manage") },
+  { path: "school", label: "School settings", render: renderSchool, show: () => can("school.manage") },
+  { path: "audit", label: "Activity log", render: renderAudit, show: () => can("audit.view") },
+];
+const HIDDEN_ROUTES = [{ path: "cards", render: renderCards, show: () => can("students.print_cards") }];
+
+const app = document.getElementById("app");
+const nav = document.getElementById("nav");
+const who = document.getElementById("who");
+
+function route() {
+  const [path, ...params] = location.hash.replace(/^#\/?/, "").split("/");
+  return { path: path || "overview", params: params.map(decodeURIComponent) };
+}
+
+async function start() {
+  applyTheme();
+  const { configured } = await api("/setup/status");
+  if (!configured) return showBare(renderSetup, onSignedIn);
+  if (!session.token) return showBare(renderLogin, onSignedIn);
+  try {
+    session.me = await api("/auth/me");
+  } catch {
+    return showBare(renderLogin, onSignedIn);
+  }
+  await onSignedIn();
+}
+
+async function onSignedIn() {
+  session.me ||= await api("/auth/me");
+  if (session.me.must_change_password) return showBare(renderPasswordChange, onSignedIn);
+  session.school = await api("/school").catch(() => null);
+  document.body.classList.remove("bare");
+  renderShell();
+  await show();
+}
+
+function showBare(render, done) {
+  document.body.classList.add("bare");
+  nav.replaceChildren();
+  who.replaceChildren();
+  mount(app, render(done));
+}
+
+function renderShell() {
+  const name = session.school?.name_en || "School";
+  document.getElementById("schoolName").textContent = name;
+  document.title = `${name} · Administration`;
+  mount(who,
+    h("span", { class: "who-name" }, session.me.full_name),
+    h("button", { class: "ghost-btn", onclick: signOut }, "Sign out"));
+}
+
+function renderNav(current) {
+  mount(nav, ROUTES.filter((r) => r.show()).map((r) =>
+    h("a", { href: `#/${r.path}`, class: r.path === current ? "active" : "", "aria-current": r.path === current ? "page" : null }, r.label)));
+}
+
+async function show() {
+  if (!session.me) return;
+  const { path, params } = route();
+  const found = [...ROUTES, ...HIDDEN_ROUTES].find((r) => r.path === path && r.show());
+  renderNav(found?.path === "cards" ? "students" : found?.path || "overview");
+  const view = found || ROUTES[0];
+  const box = h("div", { class: "screen" }, h("p", { class: "muted loading" }, "Loading…"));
+  mount(app, box);
+  try {
+    const content = await view.render(...params);
+    if (app.contains(box)) mount(box, content);
+  } catch (err) {
+    mount(box, h("div", { class: "card" }, h("p", { class: "error" }, err.message)));
+  }
+  window.scrollTo(0, 0);
+}
+
+async function signOut() {
+  await api("/auth/logout", { method: "POST" }).catch(() => {});
+  session.token = "";
+  session.me = null;
+  location.hash = "";
+  showBare(renderLogin, onSignedIn);
+}
+
+function applyTheme() {
+  let theme = "light";
+  try { theme = localStorage.getItem("theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); } catch { /* */ }
+  document.documentElement.dataset.theme = theme;
+}
+
+whenSignedOut(() => {
+  toast("Your session ended. Please sign in again.", "bad");
+  showBare(renderLogin, onSignedIn);
+});
+window.addEventListener("hashchange", show);
+start().catch((err) => mount(app, h("div", { class: "card" }, h("p", { class: "error" }, err.message))));

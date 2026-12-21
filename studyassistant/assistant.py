@@ -54,6 +54,8 @@ QUIZ_SIZE = 5
 QUIZ_SPARE = 3  # extra questions written, to replace ones that fail checking
 # "A. ", "b) ", "(C) " option labels; options get shuffled, so labels go.
 _OPTION_PREFIX = re.compile(r"^\s*\(?[A-Da-d][.):]\s+")
+# The whole option list repeated at the end of the question itself: "a. ... b. ... c. ...".
+_INLINE_OPTIONS = re.compile(r"\s+\(?[Aa][.)]\s+\S.*?\s\(?[Bb][.)]\s+\S.*?\s\(?[Cc][.)]\s+\S.*$", re.S)
 _SUMMARY_SECTION_CHARS = 2400  # textbook text read per section
 _SUMMARY_SECTION_TOKENS = 500  # output cap per section: a runaway reply costs seconds, not minutes
 _SUMMARY_MAX_SECTIONS = 8
@@ -234,6 +236,11 @@ def _within_budget(hits: list[Hit], budget: int) -> list[Hit]:
     return kept
 
 
+def _without_inline_options(question: str) -> str:
+    """Drop options the model repeated in the question ("... A ∪ B? a. {1} b. {2} c. {3}")."""
+    return _INLINE_OPTIONS.sub("", question).strip() or question
+
+
 def _sources(hits: list[Hit]) -> list[dict]:
     """Citations for the passages used, one per section/page."""
     seen: set[tuple] = set()
@@ -297,7 +304,8 @@ class StudyAssistant:
     # -------------------------------------------------------------------- ask
 
     def ask(
-        self, unit_id: str, question: str, language: str = "en", history: list[dict] | None = None
+        self, unit_id: str, question: str, language: str = "en", history: list[dict] | None = None,
+        *, who: dict | None = None, include_hidden: bool = False,
     ) -> Iterator[dict]:
         """Stream events: ``sources``, then ``token``s, then ``done``.
 
@@ -307,11 +315,13 @@ class StudyAssistant:
 
         ``history`` is the last few turns of the chat (``question`` and
         ``answer``), so a follow-up such as "give me another example" works.
+        ``who`` (``class_section_id``, ``student_id``) is recorded with the question.
+        ``include_hidden`` is for callers that already checked the class may open the unit.
         A question asked before, with no history, is answered from the saved
         answer at once instead of running the model again.
         """
         language = _language(language)
-        unit = self.unit(unit_id)
+        unit = self.unit(unit_id, include_hidden)
         question = question.strip()
         history = [h for h in (history or []) if str(h.get("question", "")).strip()][-HISTORY_TURNS:]
         cache_key = None if history else self._cache_key(unit.id, question, language)
@@ -319,7 +329,7 @@ class StudyAssistant:
         if cached:
             yield {"type": "sources", "sources": cached["sources"]}
             yield {"type": "token", "text": cached["answer"]}
-            self.db.log_question(unit.id, question, language, answered=True)
+            self.db.log_question(unit.id, question, language, answered=True, **(who or {}))
             yield {"type": "done", "answered": True}
             return
 
@@ -331,7 +341,7 @@ class StudyAssistant:
         if not hits:
             yield {"type": "sources", "sources": []}
             yield {"type": "token", "text": NOT_FOUND_MESSAGE[language]}
-            self.db.log_question(unit.id, question, language, answered=False)
+            self.db.log_question(unit.id, question, language, answered=False, **(who or {}))
             yield {"type": "done", "answered": False}
             return
 
@@ -371,7 +381,7 @@ class StudyAssistant:
             yield {"type": "token", "text": NOT_FOUND_MESSAGE[language]}
         if answered and cache_key and "".join(said).strip():
             self.db.cache_answer(cache_key, "".join(said).strip(), sources)
-        self.db.log_question(unit.id, question, language, answered=answered)
+        self.db.log_question(unit.id, question, language, answered=answered, **(who or {}))
         yield {"type": "done", "answered": answered}
 
     def _find(self, unit: Unit, text: str) -> list[Hit]:
@@ -418,10 +428,10 @@ class StudyAssistant:
 
     # ---------------------------------------------------------------- summary
 
-    def summary(self, unit_id: str, language: str = "en", refresh: bool = False) -> dict:
+    def summary(self, unit_id: str, language: str = "en", refresh: bool = False, *, include_hidden: bool = False) -> dict:
         """Visual summary of a unit, cached on disk (generation is slow on a CPU)."""
         language = _language(language)
-        unit = self.unit(unit_id)
+        unit = self.unit(unit_id, include_hidden)
         cache = self.cache_dir / f"{unit.id.replace(':', '_')}-{language}.json"
         if cache.exists() and not refresh:
             return json.loads(cache.read_text(encoding="utf-8"))
@@ -664,11 +674,55 @@ class StudyAssistant:
         language: str = "en",
         size: int = QUIZ_SIZE,
         rng: random.Random | None = None,
+        *,
+        include_hidden: bool = False,
     ) -> dict:
         """A new multiple-choice quiz. Answers are kept on the server."""
         language = _language(language)
         rng = rng or random.Random()
-        unit = self.unit(unit_id)
+        unit = self.unit(unit_id, include_hidden)
+        questions = self._write_questions(unit, size, rng, language)
+        # Translated quizzes read badly so far, so they are opt-in; without
+        # the option an Amharic student gets the quiz in English.
+        if self._model_language(language) != language and self.translate_quizzes:
+            questions = self._translate_questions(questions, language)
+        else:
+            language = self._model_language(language)
+        return self._save_quiz(unit, language, questions)
+
+    def generate_questions(self, unit_id: str, size: int = QUIZ_SIZE, rng: random.Random | None = None) -> list[dict]:
+        """Checked questions for the question bank (in the model's language).
+
+        Each has ``question``, ``options``, ``answer_index``, ``explanation``,
+        ``source``, ``section_id`` and ``checked_by`` ("calculator" or "model").
+        """
+        return self._write_questions(self.unit(unit_id, include_hidden=True), size, rng or random.Random(), "en")
+
+    def quiz_from_questions(self, unit_id: str, questions: list[dict], language: str = "en") -> dict:
+        """Save a quiz made of ready questions (from the school's question bank)."""
+        language = _language(language)
+        unit = self.unit(unit_id, include_hidden=True)
+        if language != "en" and self.translate_quizzes:
+            questions = self._translate_questions(questions, language)
+        else:
+            language = "en"
+        return self._save_quiz(unit, language, questions)
+
+    def _save_quiz(self, unit: Unit, language: str, questions: list[dict]) -> dict:
+        quiz_id = uuid.uuid4().hex[:12]
+        self.db.save_quiz(quiz_id, unit.id, language, questions)
+        return {
+            "quiz_id": quiz_id,
+            "language": language,
+            "unit": f"Unit {unit.number}: {unit.title}",
+            "questions": [
+                {"question": q["question"], "options": q["options"], "source": q["source"]}
+                for q in questions
+            ],
+        }
+
+    def _write_questions(self, unit: Unit, size: int, rng: random.Random, language: str) -> list[dict]:
+        """Write multiple-choice questions on a unit and keep only those whose key is checked."""
         passages = self._quiz_passages(unit, size, rng)
         if not passages:
             raise GenerationFailed("This unit has no text to make a quiz from.")
@@ -702,25 +756,7 @@ class StudyAssistant:
                 break
         if not questions:
             raise GenerationFailed("The model did not produce usable questions. Please try again.")
-        questions = questions[:size]
-        # Translated quizzes read badly so far, so they are opt-in; without
-        # the option an Amharic student gets the quiz in English.
-        if self._model_language(language) != language and self.translate_quizzes:
-            questions = self._translate_questions(questions, language)
-        else:
-            language = self._model_language(language)
-
-        quiz_id = uuid.uuid4().hex[:12]
-        self.db.save_quiz(quiz_id, unit.id, language, questions)
-        return {
-            "quiz_id": quiz_id,
-            "language": language,
-            "unit": f"Unit {unit.number}: {unit.title}",
-            "questions": [
-                {"question": q["question"], "options": q["options"], "source": q["source"]}
-                for q in questions
-            ],
-        }
+        return questions[:size]
 
     def _verified(self, unit: Unit, passages: list[Chunk], questions: list[dict]) -> list[dict]:
         """Questions whose answer key is checked.
@@ -818,7 +854,7 @@ class StudyAssistant:
             return []
         return [q for q, a in zip(questions, answers) if a == q["answer_index"]]
 
-    def submit_quiz(self, quiz_id: str, answers: list[int | None]) -> dict:
+    def submit_quiz(self, quiz_id: str, answers: list[int | None], *, who: dict | None = None) -> dict:
         quiz = self.db.get_quiz(quiz_id)
         if quiz is None:
             raise UnitNotFound(quiz_id)
@@ -838,7 +874,7 @@ class StudyAssistant:
                 }
             )
         total = len(quiz["questions"])
-        self.db.log_attempt(quiz_id, score, total)
+        self.db.log_attempt(quiz_id, score, total, **(who or {}))
         return {"score": score, "total": total, "results": results}
 
     def _quiz_passages(self, unit: Unit, size: int, rng: random.Random) -> list[Chunk]:
@@ -892,7 +928,7 @@ class StudyAssistant:
         for q in raw.get("questions", []):
             options = [_OPTION_PREFIX.sub("", str(o)).strip() for o in q.get("options", [])]
             answer = q.get("answer_index")
-            question = str(q.get("question", "")).strip()
+            question = _without_inline_options(str(q.get("question", "")).strip())
             if (
                 not question
                 or _POINTS_AT_TEXT.search(question)
@@ -915,6 +951,7 @@ class StudyAssistant:
                     "explanation": str(q.get("explanation", "")).strip(),
                     "check": str(q.get("check", "")).strip(),
                     "source": chunk.citation(),
+                    "section_id": chunk.section_id,
                 }
             )
         return valid

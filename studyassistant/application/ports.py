@@ -1,0 +1,322 @@
+"""Ports: what the use cases need from the outside world, as interfaces.
+
+The application layer depends only on these protocols. The infrastructure
+layer implements them (SQLite, scrypt, the system clock); tests can swap in
+fakes. This is what lets storage change later (for example a sync hub on
+PostgreSQL) without touching the use cases.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from contextlib import AbstractContextManager
+from dataclasses import dataclass
+from datetime import date
+from typing import Protocol
+
+from ..domain.school.entities import (
+    AcademicYear,
+    ClassSection,
+    School,
+    Staff,
+    Subject,
+    TeachingAssignment,
+)
+from ..domain.school.learning import Assignment, CatalogUnit
+from ..domain.school.question_bank import BankQuestion, QuestionStatus
+from ..domain.school.students import EnrolledStudent, Enrollment, EnrollmentStatus, Student
+
+# --------------------------------------------------------------- services
+
+
+class Clock(Protocol):
+    def now(self) -> float: ...  # Unix seconds
+
+    def today(self) -> date: ...
+
+
+class IdGenerator(Protocol):
+    def new_id(self) -> str: ...
+
+
+class PasswordHasher(Protocol):
+    def hash(self, password: str) -> str: ...
+
+    def verify(self, password: str, hashed: str) -> bool: ...
+
+
+class TokenService(Protocol):
+    def new_token(self) -> str: ...
+
+    def digest(self, token: str) -> str: ...  # what is stored; the token itself never is
+
+    def new_pin(self, digits: int) -> str: ...
+
+
+class Transactions(Protocol):
+    def transaction(self) -> AbstractContextManager[None]: ...
+
+
+# ----------------------------------------------------------- repositories
+
+
+class SchoolRepository(Protocol):
+    def get(self) -> School | None: ...
+
+    def save(self, school: School) -> None: ...
+
+
+class AcademicYearRepository(Protocol):
+    def add(self, year: AcademicYear) -> None: ...
+
+    def get(self, year_id: str) -> AcademicYear | None: ...
+
+    def by_ec_year(self, ec_year: int) -> AcademicYear | None: ...
+
+    def list(self) -> list[AcademicYear]: ...
+
+    def set_current(self, year_id: str) -> None: ...
+
+
+class SubjectRepository(Protocol):
+    def add(self, subject: Subject) -> None: ...
+
+    def get(self, subject_id: str) -> Subject | None: ...
+
+    def by_code(self, code: str) -> Subject | None: ...
+
+    def list(self) -> list[Subject]: ...
+
+
+class ClassSectionRepository(Protocol):
+    def add(self, section: ClassSection) -> None: ...
+
+    def get(self, section_id: str) -> ClassSection | None: ...
+
+    def find(self, year_id: str, grade: str, name: str) -> ClassSection | None: ...
+
+    def list(self, year_id: str) -> list[ClassSection]: ...
+
+    def save(self, section: ClassSection) -> None: ...
+
+
+@dataclass(frozen=True)
+class Credentials:
+    staff: Staff
+    password_hash: str
+    failed_logins: int
+    locked_until: float | None
+
+
+class StaffRepository(Protocol):
+    def add(self, staff: Staff, password_hash: str) -> None: ...
+
+    def get(self, staff_id: str) -> Staff | None: ...
+
+    def by_username(self, username: str) -> Staff | None: ...
+
+    def credentials(self, username: str) -> Credentials | None: ...
+
+    def list(self) -> list[Staff]: ...
+
+    def count(self) -> int: ...
+
+    def save(self, staff: Staff) -> None: ...  # name, roles, active, must_change_password
+
+    def set_password(self, staff_id: str, password_hash: str, must_change: bool) -> None: ...
+
+    def record_login(self, staff_id: str, *, success: bool, at: float, locked_until: float | None) -> None: ...
+
+    def count_active_with_role(self, role: str) -> int: ...
+
+
+class TeachingAssignmentRepository(Protocol):
+    def add(self, assignment: TeachingAssignment) -> None: ...
+
+    def exists(self, staff_id: str, class_section_id: str, subject_id: str) -> bool: ...
+
+    def remove(self, assignment_id: str) -> bool: ...
+
+    def list(self, *, staff_id: str | None = None, class_section_id: str | None = None) -> list[TeachingAssignment]: ...
+
+
+@dataclass(frozen=True)
+class StudentCredentials:
+    student: Student
+    pin_hash: str | None
+    failed_pins: int
+    locked_until: float | None
+
+
+class StudentRepository(Protocol):
+    def add(self, student: Student) -> None: ...
+
+    def get(self, student_id: str) -> Student | None: ...
+
+    def save(self, student: Student) -> None: ...  # name, sex, guardian
+
+    def enroll(self, enrollment: Enrollment) -> None: ...
+
+    def end_enrollment(self, enrollment_id: str, status: EnrollmentStatus, at: float) -> None: ...
+
+    def active_enrollment(self, student_id: str, academic_year_id: str) -> Enrollment | None: ...
+
+    def in_class(self, class_section_id: str) -> list[EnrolledStudent]: ...  # active only, by roster number
+
+    def by_roster_no(self, class_section_id: str, roster_no: int) -> EnrolledStudent | None: ...
+
+    def credentials(self, student_id: str) -> StudentCredentials | None: ...
+
+    def set_pin(self, student_id: str, pin_hash: str | None) -> None: ...
+
+    def record_pin_attempt(self, student_id: str, *, success: bool, locked_until: float | None) -> None: ...
+
+    def count_in_class(self, class_section_id: str) -> int: ...
+
+
+class StudentSessionRepository(Protocol):
+    def add(self, token_hash: str, student_id: str, class_section_id: str, created_at: float, expires_at: float) -> None: ...
+
+    def find(self, token_hash: str, now: float) -> tuple[str, str] | None: ...  # (student_id, class_section_id)
+
+    def remove(self, token_hash: str) -> None: ...
+
+    def remove_for_student(self, student_id: str) -> None: ...
+
+
+class SessionRepository(Protocol):
+    def add(self, token_hash: str, staff_id: str, created_at: float, expires_at: float) -> None: ...
+
+    def staff_id_for(self, token_hash: str, now: float) -> str | None: ...
+
+    def remove(self, token_hash: str) -> None: ...
+
+    def remove_for_staff(self, staff_id: str) -> None: ...
+
+
+@dataclass(frozen=True)
+class AuditEntry:
+    id: int
+    at: float
+    actor_staff_id: str | None
+    action: str
+    target_type: str
+    target_id: str
+    details: dict
+
+
+class AuditLog(Protocol):
+    def record(
+        self,
+        actor_staff_id: str | None,
+        action: str,
+        target_type: str = "",
+        target_id: str = "",
+        details: dict | None = None,
+        *,
+        at: float,
+    ) -> None: ...
+
+    def recent(self, limit: int = 100, before_id: int | None = None) -> Iterator[AuditEntry]: ...
+
+
+# ------------------------------------------------------------------ learning
+
+
+class CurriculumCatalog(Protocol):
+    """The textbook units the app can teach (read from the search index)."""
+
+    def units(self) -> list[CatalogUnit]: ...
+
+    def unit(self, unit_id: str) -> CatalogUnit | None: ...
+
+
+@dataclass(frozen=True)
+class QuizResult:
+    student_id: str | None
+    assignment_id: str | None
+    unit_id: str
+    score: int
+    total: int
+    submitted_at: float
+
+
+@dataclass(frozen=True)
+class UnitActivity:
+    unit_id: str
+    questions: int = 0
+    unanswered: int = 0
+    quiz_attempts: int = 0
+    quiz_average: float | None = None
+    exercises_checked: int = 0
+    exercises_correct: int = 0
+
+
+class LearningRepository(Protocol):
+    # visibility
+    def school_hidden_units(self) -> set[str]: ...
+
+    def class_visibility(self, class_section_id: str) -> dict[str, bool]: ...
+
+    def set_class_visibility(self, class_section_id: str, unit_id: str, hidden: bool | None, at: float) -> None: ...
+
+    # assignments
+    def add_assignment(self, assignment: Assignment, created_at: float) -> None: ...
+
+    def get_assignment(self, assignment_id: str) -> Assignment | None: ...
+
+    def assignments(self, class_section_id: str, include_archived: bool = False) -> list[Assignment]: ...
+
+    def archive_assignment(self, assignment_id: str) -> None: ...
+
+    # progress
+    def complete_section(self, student_id: str, section_id: str, unit_id: str, class_section_id: str, at: float) -> None: ...
+
+    def completed_sections(self, class_section_id: str, student_id: str | None = None) -> dict[tuple[str, str], float]: ...
+
+    def quiz_results(self, class_section_id: str, student_id: str | None = None) -> list[QuizResult]: ...
+
+    def class_activity(self, class_section_id: str) -> list[UnitActivity]: ...
+
+
+# ------------------------------------------------------------- question bank
+
+
+class QuestionBankRepository(Protocol):
+    def add(self, question: BankQuestion, at: float) -> bool:
+        """False (and nothing saved) if the unit already has this question."""
+        ...
+
+    def get(self, question_id: str) -> BankQuestion | None: ...
+
+    def save(self, question: BankQuestion, at: float) -> None: ...
+
+    def list(self, unit_id: str, status: QuestionStatus | None = None) -> list[BankQuestion]: ...
+
+    def counts(self) -> dict[str, dict[str, int]]:
+        """Per unit: number of questions by status."""
+        ...
+
+
+class QuestionGenerator(Protocol):
+    """Writes checked multiple-choice questions for a unit (the AI model)."""
+
+    def generate(self, unit_id: str, count: int) -> list[dict]: ...
+
+
+@dataclass(frozen=True)
+class Job:
+    id: str
+    kind: str
+    target: str
+    state: str          # queued | running | done | failed
+    message: str = ""
+    created_at: float = 0.0
+
+
+class JobQueue(Protocol):
+    """Slow work (the AI model) done one job at a time, in the background."""
+
+    def submit(self, kind: str, target: str, work) -> Job: ...
+
+    def jobs(self) -> list[Job]: ...

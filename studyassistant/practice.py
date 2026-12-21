@@ -129,6 +129,8 @@ def check_answer(
     choice: int | None = None,
     context: str = "",
     language: str = "en",
+    *,
+    include_hidden: bool = False,
 ) -> dict:
     """Is the student's answer right?
 
@@ -140,7 +142,7 @@ def check_answer(
     typed answer the calculator cannot compare (see the module docstring).
     """
     language = _language(language)
-    unit = assistant.unit(unit_id)
+    unit = assistant.unit(unit_id, include_hidden)
     question, answer, context = question.strip(), answer.strip(), context.strip()
     options = [o.strip() for o in options or []]
     if options and (choice is None or not 0 <= choice < len(options)):

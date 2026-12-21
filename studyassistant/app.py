@@ -17,11 +17,24 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from .api.dependencies import current_learner, legacy_pin_ok
+from .api.errors import register_error_handlers
+from .api.routers import auth as auth_routes
+from .api.routers import learning as learning_routes
+from .api.routers import question_bank as question_bank_routes
+from .api.routers import school as school_routes
+from .api.routers import students as student_routes
+from .application.school.students import Learner
 from .assistant import GenerationFailed, StudyAssistant, UnitNotFound
 from .config import ROOT, Settings, get_settings
+from .container import build_school_services
 from .curriculum import load_books
 from .db import Database
+from .domain.errors import AuthenticationFailed, PermissionDenied
+from .domain.school.roles import Permission
 from .index import SearchIndex
+from .infrastructure.curriculum_catalog import IndexCatalog
+from .infrastructure.question_generator import ModelQuestionGenerator
 from .llm import ModelUnavailable, OllamaModel
 from .practice import check_answer, save_answer_key
 from .translate import Translator
@@ -72,6 +85,7 @@ class CheckRequest(BaseModel):
 
 class QuizSubmission(BaseModel):
     answers: list[int | None]
+    assignment_id: str | None = None  # when the quiz was set as class work
 
 
 class VisibilityRequest(BaseModel):
@@ -108,6 +122,20 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
         status = status or model.status
         threading.Thread(target=model.warm_up, daemon=True).start()
     app.state.assistant = assistant
+    # The school module shares the assistant's database (one SQLite file per school).
+    app.state.school = build_school_services(
+        assistant.db.engine,
+        catalog=IndexCatalog(lambda: app.state.assistant.index.units),
+        generator=ModelQuestionGenerator(lambda unit_id, count: app.state.assistant.generate_questions(unit_id, count)),
+    )
+    register_error_handlers(app)
+    app.include_router(auth_routes.router)
+    app.include_router(school_routes.router)
+    app.include_router(student_routes.staff_router)
+    app.include_router(student_routes.student_router)
+    app.include_router(learning_routes.staff_router)
+    app.include_router(learning_routes.student_router)
+    app.include_router(question_bank_routes.router)
 
     def get_assistant() -> StudyAssistant:
         return app.state.assistant
@@ -126,9 +154,37 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
             return None
         return {"url": f"/api/books/{book_id}/pdf", "page_offset": pdfs[book_id][1]}
 
-    def require_teacher(x_teacher_pin: str = Header(default="")) -> None:
-        if teacher_pin and x_teacher_pin != teacher_pin:
-            raise HTTPException(status_code=401, detail="Teacher PIN required")
+    def check_teacher(permission: Permission, authorization: str, pin: str) -> None:
+        """A signed-in staff member with ``permission``, or (until the teacher page
+        signs staff in) the shared TEACHER_PIN as before."""
+        scheme, _, token = authorization.partition(" ")
+        if scheme.lower() == "bearer" and token.strip():
+            staff = app.state.school.auth.authenticate(token.strip())
+            if not staff.can(permission):
+                raise PermissionDenied("You do not have permission to do this", permission=str(permission))
+            return
+        if not legacy_pin_ok(pin):
+            raise AuthenticationFailed("Teacher PIN required")
+
+    def require_teacher(permission: Permission):
+        def guard(x_teacher_pin: str = Header(default=""), authorization: str = Header(default="")) -> None:
+            check_teacher(permission, authorization, x_teacher_pin)
+
+        return guard
+
+    def class_opens(learner: Learner | None, unit_id: str) -> bool:
+        """With a class chosen, the class's own unit choices decide (True: the class may
+        open it even if hidden school-wide). Without one, the school-wide setting applies."""
+        if learner is None:
+            return False
+        if unit_id not in app.state.school.learning.visible_unit_ids(learner.class_section_id):
+            raise HTTPException(404, "Unit not found")
+        return True
+
+    def who(learner: Learner | None) -> dict:
+        if learner is None:
+            return {}
+        return {"class_section_id": learner.class_section_id, "student_id": learner.student_id}
 
     # -------------------------------------------------------------- library
 
@@ -139,12 +195,21 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
             "passages": len(a.index.chunks),
             "model": status() if status else None,
             "teacher_pin": bool(teacher_pin),
+            "school_configured": app.state.school.setup.is_configured(),
             "amharic_translation": a.translator is not None,
         }
 
     @app.get("/api/library")
-    def library(include_hidden: bool = False, a: StudyAssistant = Depends(get_assistant)) -> dict:
+    def library(
+        include_hidden: bool = False,
+        learner: Learner | None = Depends(current_learner),
+        a: StudyAssistant = Depends(get_assistant),
+    ) -> dict:
         hidden = a.db.hidden_units()
+        if learner is not None:
+            # What this class sees: its own choices for its grade, the school's for other grades.
+            visible = app.state.school.learning.visible_unit_ids(learner.class_section_id)
+            hidden = set(a.index.units) - visible
         grades: dict[int, list[dict]] = {}
         for unit in sorted(a.index.units.values(), key=lambda u: (u.grade, u.book_id, u.number)):
             if unit.id in hidden and not include_hidden:
@@ -166,10 +231,12 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
         return {"grades": [{"grade": g, "units": units} for g, units in sorted(grades.items())]}
 
     @app.get("/api/sections/{section_id}")
-    def section(section_id: str, a: StudyAssistant = Depends(get_assistant)) -> dict:
+    def section(
+        section_id: str, learner: Learner | None = Depends(current_learner), a: StudyAssistant = Depends(get_assistant)
+    ) -> dict:
         unit_id = section_id.rsplit(":s", 1)[0]
         try:
-            unit = a.unit(unit_id)
+            unit = a.unit(unit_id, class_opens(learner, unit_id))
         except UnitNotFound:
             raise HTTPException(404, "Unit not found") from None
         sec = next((s for s in unit.sections if s.id == section_id), None)
@@ -193,16 +260,19 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
     # ------------------------------------------------------------ AI features
 
     @app.post("/api/ask")
-    def ask(req: AskRequest, a: StudyAssistant = Depends(get_assistant)) -> StreamingResponse:
+    def ask(
+        req: AskRequest, learner: Learner | None = Depends(current_learner), a: StudyAssistant = Depends(get_assistant)
+    ) -> StreamingResponse:
+        opens = class_opens(learner, req.unit_id)
         try:
-            a.unit(req.unit_id)
+            a.unit(req.unit_id, opens)
         except UnitNotFound:
             raise HTTPException(404, "Unit not found") from None
 
         def events() -> Iterator[bytes]:
             try:
                 history = [turn.model_dump() for turn in req.history]
-                for event in a.ask(req.unit_id, req.question, req.language, history):
+                for event in a.ask(req.unit_id, req.question, req.language, history, who=who(learner), include_hidden=opens):
                     yield (json.dumps(event, ensure_ascii=False) + "\n").encode()
             except ModelUnavailable as exc:
                 yield (json.dumps({"type": "error", "message": str(exc)}) + "\n").encode()
@@ -210,15 +280,21 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
         return StreamingResponse(events(), media_type="application/x-ndjson")
 
     @app.post("/api/check")
-    def check(req: CheckRequest, a: StudyAssistant = Depends(get_assistant)) -> dict:
+    def check(
+        req: CheckRequest, learner: Learner | None = Depends(current_learner), a: StudyAssistant = Depends(get_assistant)
+    ) -> dict:
+        opens = class_opens(learner, req.unit_id)
         try:
-            return _call(
+            result = _call(
                 lambda: check_answer(
-                    a, req.unit_id, req.question, req.answer, req.options, req.choice, req.context, req.language
+                    a, req.unit_id, req.question, req.answer, req.options, req.choice, req.context, req.language,
+                    include_hidden=opens,
                 )
             )
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from None
+        a.db.log_exercise(req.unit_id, result.get("correct"), **who(learner))
+        return result
 
     @app.get("/api/units/{unit_id}/summary")
     def summary(
@@ -226,25 +302,48 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
         language: str = "en",
         refresh: bool = False,
         x_teacher_pin: str = Header(default=""),
+        authorization: str = Header(default=""),
+        learner: Learner | None = Depends(current_learner),
         a: StudyAssistant = Depends(get_assistant),
     ) -> dict:
+        opens = class_opens(learner, unit_id)
         if refresh:
             # Writing a new summary keeps the model busy for minutes and replaces
             # the saved one for everybody: a teacher's decision, not a student's.
-            require_teacher(x_teacher_pin)
-        return _call(lambda: a.summary(unit_id, language, refresh=refresh))
+            check_teacher(Permission.UNITS_MANAGE, authorization, x_teacher_pin)
+        return _call(lambda: a.summary(unit_id, language, refresh=refresh, include_hidden=opens))
 
     @app.post("/api/quizzes")
-    def new_quiz(req: QuizRequest, a: StudyAssistant = Depends(get_assistant)) -> dict:
-        return _call(lambda: a.create_quiz(req.unit_id, req.language))
+    def new_quiz(
+        req: QuizRequest, learner: Learner | None = Depends(current_learner), a: StudyAssistant = Depends(get_assistant)
+    ) -> dict:
+        opens = class_opens(learner, req.unit_id)
+        _call(lambda: a.unit(req.unit_id, include_hidden=opens))  # 404 for a unit this class cannot open
+        # Approved questions from the school's bank make a quiz at once; otherwise the model writes one.
+        ready = app.state.school.question_bank.quiz_questions(req.unit_id)
+        if ready is not None:
+            return _call(lambda: {**a.quiz_from_questions(req.unit_id, ready, req.language), "from_bank": True})
+        return _call(lambda: a.create_quiz(req.unit_id, req.language, include_hidden=opens))
 
     @app.post("/api/quizzes/{quiz_id}/submit")
-    def submit_quiz(quiz_id: str, req: QuizSubmission, a: StudyAssistant = Depends(get_assistant)) -> dict:
-        return _call(lambda: a.submit_quiz(quiz_id, req.answers))
+    def submit_quiz(
+        quiz_id: str,
+        req: QuizSubmission,
+        learner: Learner | None = Depends(current_learner),
+        a: StudyAssistant = Depends(get_assistant),
+    ) -> dict:
+        record = who(learner)
+        if req.assignment_id and learner is not None:
+            assignment = app.state.school.learning.assignment_for(learner, req.assignment_id)
+            quiz = a.db.get_quiz(quiz_id)
+            if quiz is None or str(assignment.kind) != "quiz" or quiz["unit_id"] != assignment.unit_id:
+                raise HTTPException(422, "This quiz does not belong to that assignment")
+            record["assignment_id"] = assignment.id
+        return _call(lambda: a.submit_quiz(quiz_id, req.answers, who=record))
 
     # ---------------------------------------------------------------- teacher
 
-    @app.get("/api/teacher/overview", dependencies=[Depends(require_teacher)])
+    @app.get("/api/teacher/overview", dependencies=[Depends(require_teacher(Permission.INSIGHTS_VIEW))])
     def teacher_overview(a: StudyAssistant = Depends(get_assistant)) -> dict:
         stats = a.db.unit_stats()
         hidden = a.db.hidden_units()
@@ -266,11 +365,11 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
             )
         return {"units": units}
 
-    @app.get("/api/teacher/answer-keys/{unit_id}", dependencies=[Depends(require_teacher)])
+    @app.get("/api/teacher/answer-keys/{unit_id}", dependencies=[Depends(require_teacher(Permission.ANSWER_KEYS_MANAGE))])
     def answer_keys(unit_id: str, a: StudyAssistant = Depends(get_assistant)) -> dict:
         return {"keys": a.db.answer_keys(unit_id)}
 
-    @app.put("/api/teacher/answer-keys", dependencies=[Depends(require_teacher)])
+    @app.put("/api/teacher/answer-keys", dependencies=[Depends(require_teacher(Permission.ANSWER_KEYS_MANAGE))])
     def put_answer_key(req: AnswerKeyRequest, a: StudyAssistant = Depends(get_assistant)) -> dict:
         try:
             return _call(
@@ -279,7 +378,7 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from None
 
-    @app.post("/api/teacher/visibility", dependencies=[Depends(require_teacher)])
+    @app.post("/api/teacher/visibility", dependencies=[Depends(require_teacher(Permission.UNITS_MANAGE))])
     def set_visibility(req: VisibilityRequest, a: StudyAssistant = Depends(get_assistant)) -> dict:
         if req.unit_id not in a.index.units:
             raise HTTPException(404, "Unit not found")
@@ -295,6 +394,11 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
         def index() -> FileResponse:
             # Always revalidate the page so browsers pick up new ?v= stylesheet/script links.
             return FileResponse(STATIC_DIR / "index.html", headers={"Cache-Control": "no-cache"})
+
+        @app.get("/admin", include_in_schema=False)
+        def admin() -> FileResponse:
+            # School administration (staff sign in there).
+            return FileResponse(STATIC_DIR / "admin" / "index.html", headers={"Cache-Control": "no-cache"})
 
     return app
 
