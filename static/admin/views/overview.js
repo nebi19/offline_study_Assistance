@@ -1,8 +1,32 @@
 import { api, can, session } from "../api.js";
-import { language } from "../i18n.js";
-import { h, pageHead } from "../ui.js";
+import { language, tr } from "../i18n.js";
+import { ecLabel, h, pageHead } from "../ui.js";
+import { icon } from "../nav.js";
 import { stat } from "./insights.js";
 import { ago, currentYear, myClasses, percent, periodPicker, periodQuery, printPages } from "./shared.js";
+
+// The jobs people come here to do, most frequent first. Six at most, so the choice stays quick.
+const ACTIONS = [
+  ["learning", "Set work", "Reading, exercises or a quiz for a class", "#/learning", () => can("units.manage")],
+  ["attendance", "Take attendance", "Today's register, one tap per student", "#/attendance", () => can("attendance.take")],
+  ["play", "Start a live quiz", "A quiz game on the board for the whole class", "#/play", () => can("units.manage")],
+  ["marks", "Enter marks", "Tests and assessments for your subject", "#/marks", () => can("marks.enter")],
+  ["contests", "Set a contest", "Timed problems with a leaderboard", "#/contests/new", () => can("units.manage")],
+  ["worksheets", "Print a worksheet", "Practice on paper, with an answer key", "#/worksheets", () => can("units.manage")],
+  ["students", "Students", "Class lists and sign-in cards", "#/students", () => can("students.manage") || can("students.print_cards")],
+  ["atrisk", "Students at risk", "Who needs someone to step in", "#/atrisk", () => can("overview.view")],
+  ["staff", "Staff", "Teachers, their classes and passwords", "#/staff", () => can("staff.manage")],
+  ["data", "Exports and data", "Download lists and back up the data", "#/data", () => can("data.export")],
+];
+const MAX_CLASS_CARDS = 8; // beyond this, plain tiles: each card asks the server several things
+
+// Sentences with numbers in them: Amharic puts the words in another order.
+const say = (en, am) => (language() === "am" ? am : en);
+
+function greeting() {
+  const hour = new Date().getHours();
+  return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+}
 
 export async function renderOverview() {
   const [year, classes] = await Promise.all([currentYear(), myClasses()]);
@@ -22,30 +46,103 @@ export async function renderOverview() {
       ["Import each class list", "#/students", classes.length > 0 && classes.every((c) => counts[c.id] > 0)],
     );
   }
-  const [week, school_] = can("overview.view") && classes.length
-    ? await Promise.all([weekCard(), schoolPanel(year)]) : [null, null];
+  const rich = classes.length && classes.length <= MAX_CLASS_CARDS;
+  const [cards, week, school_] = await Promise.all([
+    rich ? Promise.all(classes.map(classToday)) : null,
+    can("overview.view") && classes.length ? weekCard() : null,
+    can("overview.view") && classes.length ? schoolPanel(year) : null,
+  ]);
   const todo = steps.some(([, , done]) => !done);
-  return h("div", {},
-    pageHead(`Welcome, ${session.me.full_name.split(" ")[0]}`,
-      year ? `${school?.name_en || ""} · ${year.label}` : "No academic year yet"),
-    todo ? h("section", { class: "card" },
+  const day = cards?.find((c) => c.day)?.day;
+  const first = session.me.full_name.split(" ")[0];
+  const actions = ACTIONS.filter(([, , , , show]) => show()).slice(0, 6);
+  return h("div", { class: "today" },
+    h("div", { class: "today-head" },
+      h("h1", {}, h("span", {}, greeting()), `, ${first}`),
+      h("p", { class: "muted" }, [day ? `${tr(day.weekday)}, ${ecLabel(day)}` : year?.label || "No academic year yet", school?.name_en].filter(Boolean).join(" · "))),
+    todo ? h("section", { class: "card setup-card" },
       h("h2", {}, "Getting started"),
+      h("p", { class: "muted small" }, "Do these in order. Each step opens the page where it is done."),
       h("ol", { class: "checklist" }, steps.map(([label, href, done]) =>
         h("li", { class: done ? "done" : "" }, h("a", { href }, label), done ? h("span", { class: "chip good" }, "Done") : null)))) : null,
+    actions.length ? h("section", { "aria-labelledby": "quick-title" },
+      h("h2", { class: "section-title", id: "quick-title" }, "What would you like to do?"),
+      h("div", { class: "quick-actions" }, actions.map(([ico, label, hint, href]) =>
+        h("a", { class: "quick-action", href }, h("span", { class: "qa-ico" }, icon(ico)),
+          h("span", { class: "qa-text" }, h("strong", {}, label), h("small", {}, hint)))))) : null,
+    h("section", { "aria-labelledby": "classes-title" },
+      h("h2", { class: "section-title", id: "classes-title" }, can("school.manage") ? "Classes this year" : "Your classes"),
+      classes.length
+        ? (cards ? h("div", { class: "class-cards" }, cards.map((c) => c.node)) : h("div", { class: "tiles" }, classes.map(classTile)))
+        : h("div", { class: "empty card" }, h("p", { class: "muted" }, can("school.manage")
+            ? "Create the academic year and its classes to begin."
+            : "You have no classes yet. Ask the administrator to assign your classes."),
+          can("school.manage") ? h("a", { class: "btn primary", href: year ? "#/classes" : "#/years" }, year ? "Create classes" : "Create the academic year") : null)),
     week,
     school_,
-    h("section", {},
-      h("h2", { class: "spaced" }, can("school.manage") ? "Classes this year" : "Your classes"),
-      classes.length
-        ? h("div", { class: "tiles" }, classes.map((c) => h("article", { class: "tile card" },
-            h("strong", { class: "big-label" }, c.label),
-            h("div", { class: "tile-links" },
-              (can("units.manage") || can("insights.view")) ? h("a", { class: "link", href: `#/learning/${c.id}` }, "Class work") : null,
-              (can("students.manage") || can("insights.view")) ? h("a", { class: "link", href: `#/students/${c.id}` }, "Students") : null))))
-        : h("p", { class: "muted" }, can("school.manage")
-            ? "Create the academic year and its classes to begin."
-            : "You have no classes yet. Ask the administrator to assign your classes.")),
     h("p", { class: "muted small foot" }, "Students use the study app at ", h("a", { class: "link", href: "/" }, location.host + "/"), "."));
+}
+
+const classTile = (c) => h("article", { class: "tile card" },
+  h("strong", { class: "big-label" }, c.label),
+  h("div", { class: "tile-links" },
+    (can("units.manage") || can("insights.view")) ? h("a", { class: "link", href: `#/learning/${c.id}` }, "Class work") : null,
+    (can("students.manage") || can("insights.view")) ? h("a", { class: "link", href: `#/students/${c.id}` }, "Students") : null));
+
+// One class at a glance: the register, the latest work and who needs help, each with the next step.
+async function classToday(c) {
+  const signedIn = session.school?.settings?.student_mode === "signed_in";
+  const quiet = (p) => p.catch(() => null);
+  const [att, work, progress, risk] = await Promise.all([
+    can("attendance.take") ? quiet(api(`/school/classes/${c.id}/attendance/today`)) : null,
+    can("units.manage") || can("insights.view") ? quiet(api(`/school/classes/${c.id}/assignments`)) : null,
+    can("insights.view") && signedIn ? quiet(api(`/school/classes/${c.id}/progress`)) : null,
+    can("insights.view") || can("overview.view") ? quiet(api(`/school/at-risk?class_id=${c.id}`)) : null,
+  ]);
+  const students = progress?.students.length ?? att?.rows.length ?? risk?.students ?? null;
+  const lines = [];
+  if (att) {
+    lines.push(att.taken
+      ? h("li", { class: "ok" }, h("span", { class: "dot", "aria-hidden": "true" }), h("span", { class: "grow" }, "Register taken today"),
+          h("a", { class: "link", href: `#/attendance/${c.id}/today` }, "Open"))
+      : h("li", { class: "todo" }, h("span", { class: "dot", "aria-hidden": "true" }), h("span", { class: "grow" }, "Register not taken yet"),
+          h("a", { class: "btn small-btn", href: `#/attendance/${c.id}/today` }, "Take register")));
+  }
+  const latest = work?.assignments[0] || progress?.assignments[0];
+  if (latest) {
+    // How many have done it, where students sign in and the numbers came back.
+    const meant = (progress?.students || []).filter((s) => s.work[latest.id] != null);   // practice may be for a few
+    const total = meant.length;
+    const done = total ? meant.filter((s) => s.work[latest.id]?.done).length : 0;
+    const pct = total ? Math.round((done / total) * 100) : 0;
+    lines.push(h("li", { class: "work" },
+      h("div", { class: "grow" },
+        h("small", { class: "muted" }, "Latest work"),
+        h("strong", { class: "clip", title: latest.title }, latest.title),
+        total ? h("div", { class: "meter", role: "img", "aria-label": say(`${done} of ${total} done`, `ከ${total} ${done} ጨርሰዋል`) }, h("span", { style: `width: ${pct}%` })) : null,
+        total ? h("small", {}, say(`${done} of ${total} done`, `ከ${total} ${done} ጨርሰዋል`)) : null),
+      h("a", { class: "link", href: `#/learning/${c.id}` }, total ? "See who" : "Open")));
+  } else if (work && can("units.manage")) {
+    lines.push(h("li", { class: "todo" }, h("span", { class: "dot", "aria-hidden": "true" }), h("span", { class: "grow" }, "No work set yet"),
+      h("a", { class: "btn small-btn", href: `#/learning/${c.id}` }, "Set work")));
+  }
+  if (risk?.at_risk.length) {
+    const n = risk.at_risk.length;
+    lines.push(h("li", { class: "warn" }, h("span", { class: "dot", "aria-hidden": "true" }),
+      h("span", { class: "grow" }, say(n === 1 ? "1 student needs help" : `${n} students need help`, `${n} ተማሪ${n === 1 ? "" : "ዎች"} ድጋፍ ያስፈልጋቸዋል`)),
+      h("a", { class: "link", href: `#/atrisk/${c.id}` }, "See who")));
+  }
+  const links = [
+    (can("units.manage") || can("insights.view")) ? ["Class work", `#/learning/${c.id}`] : null,
+    (can("students.manage") || can("insights.view")) ? ["Students", `#/students/${c.id}`] : null,
+    can("insights.view") ? ["Mastery grid", `#/mastery/${c.id}`] : null,
+  ].filter(Boolean);
+  const node = h("article", { class: "card class-card" },
+    h("header", {}, h("strong", { class: "big-label" }, c.label),
+      students !== null ? h("span", { class: "muted small" }, say(students === 1 ? "1 student" : `${students} students`, `${students} ተማሪ${students === 1 ? "" : "ዎች"}`)) : null),
+    lines.length ? h("ul", { class: "class-lines" }, lines) : null,
+    links.length ? h("footer", {}, links.map(([label, href]) => h("a", { class: "link", href }, label))) : null);
+  return { node, day: att?.day ? { ...att.day, weekday: att.weekday } : null };
 }
 
 // ------------------------------------------- this week, against last week
@@ -135,6 +232,7 @@ async function schoolPanel(year) {
     h("thead", {}, h("tr", {}, heads.map((x, i) => h("th", { class: i ? "num" : "" }, x)))),
     h("tbody", {}, rows.map((r) => h("tr", {}, r.map((x, i) => h("td", { class: i ? "num" : "" }, x))))))));
   box.append(...[
+    h("h2", { class: "section-title" }, "Whole school"),
     h("div", { class: "row wrap" }, periodPicker(year, refresh), h("button", { class: "btn no-print", onclick: () => window.print() }, "Print")),
     h("div", { class: "stats" }, stat("Students", sum("students")), stat("Questions", sum("questions")), stat("Quizzes", sum("quizzes")), stat("Quiz average", percent(average)), stat("Work set", sum("assignments"))),
     quiet.length || low.length ? h("section", { class: "card notice bad" }, h("h2", {}, "Needs attention"), h("ul", {},

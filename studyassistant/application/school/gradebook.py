@@ -184,7 +184,8 @@ class GradebookService:
         gb, subject = self.ctx.gradebook, access.subject
         components = gb.components(subject.id, section.grade, term.id)
         status = gb.sheet_status(section.id, subject.id, term.id)
-        class_quizzes = [a for a in self.ctx.learning.assignments(section.id, include_archived=True) if a.kind == AssignmentKind.QUIZ]
+        class_quizzes = [a for a in self.ctx.learning.assignments(section.id, include_archived=True)
+                         if a.kind == AssignmentKind.QUIZ and not a.student_ids]   # practice for a few never counts for marks
         in_class = {a.id for a in class_quizzes}
         counted = {cid: [a for a in ids if a in in_class] for cid, ids in gb.quiz_links([c.id for c in components]).items()}
         counted = {cid: ids for cid, ids in counted.items() if ids}

@@ -649,6 +649,24 @@ button.figure:hover { border-color: var(--primary); color: var(--primary); }
   .chat { height: calc(100dvh - 330px); }
   .card { padding: 18px; }
 }
+/* Phones: the teacher's work comes into view sooner, units are compact rows, and the
+   header buttons keep their names for screen readers (only hidden from sight). */
+@media (max-width: 720px) {
+  .hero { padding: 18px 20px; margin-bottom: 18px; border-radius: 14px; }
+  .hero h1 { font-size: 1.4rem; }
+  .hero p { font-size: .94rem; margin-top: 6px; }
+  .unit-grid { grid-template-columns: 1fr; gap: 10px; }
+  .unit-card { display: grid; grid-template-columns: 44px minmax(0, 1fr); column-gap: 14px; row-gap: 4px; align-items: center; min-height: 0; padding: 14px 16px; }
+  .unit-card .glyph { grid-row: 1 / span 4; align-self: start; margin: 0; }
+  .unit-card > :not(.glyph) { grid-column: 2; }
+  .unit-card:hover { transform: none; }
+  .ghost-btn span:not(.ico) { display: inline; position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  #classBtn span:not(.ico) { position: static; width: auto; height: auto; clip: auto; font-size: .82rem; }
+  .icon-btn, .ghost-btn { min-width: 40px; min-height: 40px; justify-content: center; }
+}
+@media (max-width: 440px) {
+  .brand-text { display: none; }
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
@@ -793,3 +811,48 @@ button.lq-option:disabled { cursor: default; filter: none; transform: none; }
 .picker-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
 .class-tile { display: grid; place-items: center; gap: 2px; padding: 8px; }
 .class-tile small { font-size: .75rem; font-weight: 550; color: var(--muted); letter-spacing: 0; }
+
+/* Show/hide button inside password fields (password-toggle.js) */
+.pw-wrap { position: relative; display: block; width: 100%; }
+.pw-wrap > input { width: 100%; padding-right: 46px !important; box-sizing: border-box; }
+.pw-toggle { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 38px; height: 34px; display: grid; place-items: center;
+  border: 0; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; padding: 0; }
+.pw-toggle:hover { color: var(--text); background: var(--surface-2, rgba(0,0,0,.05)); }
+.pw-toggle:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.pw-toggle svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Contests (student page) */
+.contest-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+.contest-clock { font-size: 1.5rem; font-weight: 750; font-variant-numeric: tabular-nums; padding: 6px 14px; border-radius: var(--radius-sm); background: var(--primary-soft); color: var(--primary); }
+.contest-status { display: grid; gap: 8px; margin-bottom: 16px; }
+.contest-problem { display: grid; gap: 12px; margin-bottom: 14px; }
+.contest-q { display: flex; gap: 12px; align-items: flex-start; font-size: 1.05rem; }
+.contest-no { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; background: var(--primary-soft); color: var(--primary); font-weight: 750; }
+.contest-opts { display: grid; gap: 8px; }
+@media (min-width: 640px) { .contest-opts { grid-template-columns: 1fr 1fr; } }
+.contest-opt { display: flex; gap: 10px; align-items: center; text-align: left; padding: 12px 14px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
+.contest-opt:hover:not(:disabled) { border-color: var(--primary); }
+.contest-opt:disabled { cursor: default; }
+.contest-letter { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 6px; background: var(--surface-2); font-weight: 700; font-size: .85rem; }
+.contest-opt.picked { border-color: var(--primary); background: var(--primary-soft); }
+.contest-opt.picked .contest-letter { background: var(--primary); color: #fff; }
+.contest-opt.dim { opacity: .55; }
+.contest-opt.right { border-color: var(--good-line); background: var(--good-soft); }
+.contest-opt.right .contest-letter { background: var(--good); color: #fff; }
+.contest-opt.wrong { border-color: var(--bad-line); background: var(--bad-soft); }
+.contest-opt.tried { outline: 2px dashed var(--primary); outline-offset: 2px; }
+.contest-result { text-align: center; display: grid; gap: 6px; margin-bottom: 14px; }
+.contest-big { font-size: 1.6rem; font-weight: 750; }
+.contest-standings ol { list-style: none; padding: 0; margin: 0; }
+.contest-standings li { display: flex; gap: 12px; align-items: baseline; padding: 8px 4px; border-top: 1px solid var(--line); }
+.contest-standings li.me { background: var(--primary-soft); border-radius: 6px; }
+.contest-standings .rank { width: 28px; font-weight: 750; text-align: right; }
+.contest-standings .grow { flex: 1; }
+.contest-standings { margin-bottom: 14px; }
+.contest-lock { display: flex; gap: 8px; align-items: center; padding: 10px 14px; border-radius: var(--radius-sm); background: var(--warn-soft); color: var(--warn); font-weight: 650; }
+
+/* 1-to-5 group card (student page) */
+.peer-group ul { list-style: none; padding: 0; margin: 0; }
+.peer-group li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 4px; border-top: 1px solid var(--line); }
+.peer-group .grow { flex: 1; font-weight: 600; }
+.peer-units { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }

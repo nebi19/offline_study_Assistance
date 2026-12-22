@@ -55,7 +55,7 @@ def create_assignment(class_id: str, body: AssignmentIn, staff: Staff = Depends(
                       s: SchoolServices = Depends(services)) -> dict:
     data = AssignmentInput(body.kind, body.unit_id, body.title, body.section_id, body.note,
                            parse_ec_date(body.due_on) if body.due_on else None,
-                           tuple(Exercise(**e.model_dump()) for e in body.exercises))
+                           tuple(Exercise(**e.model_dump()) for e in body.exercises), tuple(body.student_ids))
     a = s.learning.create_assignment(staff, class_id, data)
     return work_assignment_out(a, s.learning.unit(a.unit_id))
 
@@ -72,10 +72,11 @@ def class_progress(class_id: str, staff: Staff = Depends(current_staff), s: Scho
     p = s.learning.class_progress(staff, class_id)
     return {
         "class": class_out(p.section),
-        "assignments": [{"id": a.id, "title": a.title, "kind": str(a.kind), "exercise_count": len(a.exercises)}
-                        for a in p.assignments],
+        "assignments": [{"id": a.id, "title": a.title, "kind": str(a.kind), "exercise_count": len(a.exercises),
+                         "student_ids": list(a.student_ids)} for a in p.assignments],
         "students": [
-            {**enrolled_out(e), "work": {a.id: status_out(p.status[(e.student.id, a.id)]) for a in p.assignments}}
+            # None: the work is for some other students only
+            {**enrolled_out(e), "work": {a.id: status_out(p.status.get((e.student.id, a.id))) for a in p.assignments}}
             for e in p.students
         ],
     }

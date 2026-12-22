@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import time
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import asdict
 from datetime import date
 
@@ -564,17 +564,29 @@ class SqlLearningRepository:
              a.due_on.isoformat() if a.due_on else None, a.created_by, created_at, int(a.archived),
              json.dumps([asdict(e) for e in a.exercises], ensure_ascii=False)),
         )
+        for student_id in a.student_ids:
+            self.db.execute("INSERT INTO assignment_students (assignment_id, student_id) VALUES (?, ?)", (a.id, student_id))
 
     def get_assignment(self, assignment_id: str) -> Assignment | None:
         row = self.db.fetch_one("SELECT * FROM assignments WHERE id = ?", (assignment_id,))
-        return _assignment(row) if row else None
+        if row is None:
+            return None
+        targets = [r[0] for r in self.db.fetch_all(
+            "SELECT student_id FROM assignment_students WHERE assignment_id = ?", (assignment_id,))]
+        return _assignment(row, targets)
 
     def assignments(self, class_section_id: str, include_archived: bool = False) -> list[Assignment]:
         rows = self.db.fetch_all(
             "SELECT * FROM assignments WHERE class_section_id = ? AND (? OR archived = 0) ORDER BY created_at DESC",
             (class_section_id, int(include_archived)),
         )
-        return [_assignment(r) for r in rows]
+        targets: dict[str, list[str]] = {}
+        for r in self.db.fetch_all(
+            """SELECT t.assignment_id, t.student_id FROM assignment_students t
+               JOIN assignments a ON a.id = t.assignment_id WHERE a.class_section_id = ?""", (class_section_id,)
+        ):
+            targets.setdefault(r[0], []).append(r[1])
+        return [_assignment(r, targets.get(r["id"], ())) for r in rows]
 
     def archive_assignment(self, assignment_id: str) -> None:
         self.db.execute("UPDATE assignments SET archived = 1 WHERE id = ?", (assignment_id,))
@@ -614,6 +626,17 @@ class SqlLearningRepository:
         )
         return {(r["student_id"], r["exercise_key"]): ExerciseResult(bool(r["ok"]), r["at"]) for r in rows}
 
+    def exercise_tallies(self, class_section_id: str) -> dict[tuple[str, str], tuple[int, int]]:
+        rows = self.db.fetch_all(
+            """SELECT student_id, unit_id, SUM(ok) AS right_count, COUNT(*) AS tried FROM (
+                   SELECT student_id, unit_id, exercise_key, MAX(COALESCE(correct, 0)) AS ok FROM exercise_attempts
+                   WHERE class_section_id = ? AND student_id IS NOT NULL AND exercise_key IS NOT NULL
+                   GROUP BY student_id, unit_id, exercise_key)
+               GROUP BY student_id, unit_id""",
+            (class_section_id,),
+        )
+        return {(r["student_id"], r["unit_id"]): (int(r["right_count"] or 0), int(r["tried"])) for r in rows}
+
     def class_activity(self, class_section_id: str) -> list[UnitActivity]:
         stats: dict[str, dict] = {}
         for r in self.db.fetch_all(
@@ -635,12 +658,13 @@ class SqlLearningRepository:
         return [UnitActivity(unit_id, **values) for unit_id, values in stats.items()]
 
 
-def _assignment(row: sqlite3.Row) -> Assignment:
+def _assignment(row: sqlite3.Row, student_ids: Iterable[str] = ()) -> Assignment:
     exercises = tuple(Exercise(**e) for e in json.loads(row["exercises_json"]))
     return Assignment(
         row["id"], row["class_section_id"], AssignmentKind.EXERCISES if exercises else row["kind"], row["unit_id"], row["title"], row["created_by"],
         row["section_id"], row["note"],
         date.fromisoformat(row["due_on"]) if row["due_on"] else None, bool(row["archived"]), exercises,
+        tuple(student_ids),
     )
 
 

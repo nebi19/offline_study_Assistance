@@ -38,6 +38,7 @@ class AssignmentInput:
     note: str = ""
     due_on: date | None = None
     exercises: tuple[Exercise, ...] = ()
+    student_ids: tuple[str, ...] = ()   # only these students of the class; empty: everyone
 
 
 @dataclass(frozen=True)
@@ -113,15 +114,20 @@ class LearningService:
             if data.kind != AssignmentKind.QUIZ and data.section_id and unit.section(data.section_id) is None:
                 raise ValidationFailed("That section is not in this unit")
             title = data.title.strip() or _default_title(unit, data)
+            if data.student_ids:
+                in_class = {e.student.id for e in self.ctx.students.in_class(section.id)}
+                if not set(data.student_ids) <= in_class:
+                    raise ValidationFailed("Work can only be set for students of this class")
             assignment = Assignment(
                 self.ctx.ids.new_id(), section.id, data.kind, unit.id, title, actor.id,
-                data.section_id, data.note, data.due_on, exercises=data.exercises,
+                data.section_id, data.note, data.due_on, exercises=data.exercises, student_ids=tuple(data.student_ids),
             )
             if unit.id not in self.visible_unit_ids(section.id):
                 self.ctx.learning.set_class_visibility(section.id, unit.id, False, self.ctx.clock.now())
             self.ctx.learning.add_assignment(assignment, self.ctx.clock.now())
             self.ctx.log(actor, "assignment.created", "assignment", assignment.id,
-                         class_section_id=section.id, kind=str(assignment.kind), unit_id=unit.id)
+                         class_section_id=section.id, kind=str(assignment.kind), unit_id=unit.id,
+                         students=len(assignment.student_ids) or "class")
         return assignment
 
     def assignments(self, actor: Staff, class_id: str, include_archived: bool = False) -> list[AssignedWork]:
@@ -150,7 +156,8 @@ class LearningService:
         tried = self.ctx.learning.exercise_results(section.id)
         for e in progress.students:
             for a in progress.assignments:
-                progress.status[(e.student.id, a.id)] = _status(a, e.student.id, done, quizzes, tried)
+                if a.is_for(e.student.id):   # work for some students only has no status for the others
+                    progress.status[(e.student.id, a.id)] = _status(a, e.student.id, done, quizzes, tried)
         return progress
 
     def class_activity(self, actor: Staff, class_id: str) -> tuple[ClassSection, list[tuple[CatalogUnit, UnitActivity]]]:
@@ -164,7 +171,7 @@ class LearningService:
 
     def student_home(self, learner: Learner) -> list[AssignedWork]:
         """Open work for the learner's class, newest due date first; with status when signed in."""
-        assignments = self.ctx.learning.assignments(learner.class_section_id)
+        assignments = [a for a in self.ctx.learning.assignments(learner.class_section_id) if a.is_for(learner.student_id)]
         done, quizzes, tried = {}, [], {}
         if learner.student_id:
             done = self.ctx.learning.completed_sections(learner.class_section_id, learner.student_id)
@@ -199,7 +206,7 @@ class LearningService:
     def assignment_for(self, learner: Learner, assignment_id: str) -> Assignment:
         """An open assignment of the learner's class (to link a quiz attempt to it)."""
         a = self.ctx.learning.get_assignment(assignment_id)
-        if a is None or a.archived or a.class_section_id != learner.class_section_id:
+        if a is None or a.archived or a.class_section_id != learner.class_section_id or not a.is_for(learner.student_id):
             raise NotFound("Assignment not found")
         return a
 
@@ -209,7 +216,7 @@ class LearningService:
         The AI must not fill in then: its unread questions would count for the work.
         """
         return not self._quiz_ready(unit_id) and any(
-            a.kind == AssignmentKind.QUIZ and a.unit_id == unit_id
+            a.kind == AssignmentKind.QUIZ and a.unit_id == unit_id and a.is_for(learner.student_id)
             for a in self.ctx.learning.assignments(learner.class_section_id))
 
     def unit(self, unit_id: str) -> CatalogUnit | None:

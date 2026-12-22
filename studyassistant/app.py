@@ -20,12 +20,15 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from .api.dependencies import current_learner, legacy_pin_ok
+from .api.dependencies import current_learner, learner_outside_exam, legacy_pin_ok
 from .api.errors import register_error_handlers
 from .api.headers import SecurityHeaders
 from .api.routers import auth as auth_routes
 from .api.routers import attendance as attendance_routes
 from .api.routers import tutoring as tutoring_routes
+from .api.routers import contests as contest_routes
+from .api.routers import mastery as mastery_routes
+from .api.routers import lesson_plans as lesson_plan_routes
 from .api.routers import awards as awards_routes
 from .api.routers import highlights as highlights_routes
 from .api.routers import gradebook as gradebook_routes
@@ -51,7 +54,7 @@ from .index import SearchIndex
 from .infrastructure.curriculum_catalog import IndexCatalog
 from .infrastructure.jobs import start_daily_work
 from .infrastructure.setup_code import SetupCode
-from .infrastructure.question_generator import ModelQuestionGenerator
+from .infrastructure.question_generator import ModelLessonPlanWriter, ModelQuestionGenerator
 from .llm import ModelUnavailable, OllamaModel
 from .practice import check_answer, save_answer_key
 from .translate import Translator
@@ -178,6 +181,7 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
         assistant.db.engine,
         catalog=IndexCatalog(lambda: app.state.assistant.index.units),
         generator=ModelQuestionGenerator(lambda unit_id, count: app.state.assistant.generate_questions(unit_id, count)),
+        lesson_writer=ModelLessonPlanWriter(lambda section_id, minutes: app.state.assistant.write_lesson_plan(section_id, minutes)),
     )
     # The first admin can only be made with a one-time code that the server prints (setup_code.py).
     db_path = assistant.db.engine.path
@@ -201,6 +205,11 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
     app.include_router(attendance_routes.router)
     app.include_router(tutoring_routes.router)
     app.include_router(tutoring_routes.student_router)
+    app.include_router(contest_routes.router)
+    app.include_router(contest_routes.student_router)
+    app.include_router(mastery_routes.router)
+    app.include_router(mastery_routes.student_router)
+    app.include_router(lesson_plan_routes.router)
     app.include_router(gradebook_routes.router)
     app.include_router(system_routes.router)
     app.include_router(system_routes.data_router)
@@ -316,7 +325,7 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
     def section(
         section_id: str,
         authorization: str = Header(default=""),
-        learner: Learner | None = Depends(current_learner),
+        learner: Learner | None = Depends(learner_outside_exam),
         a: StudyAssistant = Depends(get_assistant),
     ) -> dict:
         unit_id = section_id.rsplit(":s", 1)[0]
@@ -348,7 +357,7 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
 
     @app.post("/api/ask")
     def ask(
-        req: AskRequest, learner: Learner | None = Depends(current_learner), a: StudyAssistant = Depends(get_assistant)
+        req: AskRequest, learner: Learner | None = Depends(learner_outside_exam), a: StudyAssistant = Depends(get_assistant)
     ) -> StreamingResponse:
         opens = class_opens(learner, req.unit_id)
         try:
@@ -368,7 +377,7 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
 
     @app.post("/api/check")
     def check(
-        req: CheckRequest, learner: Learner | None = Depends(current_learner), a: StudyAssistant = Depends(get_assistant)
+        req: CheckRequest, learner: Learner | None = Depends(learner_outside_exam), a: StudyAssistant = Depends(get_assistant)
     ) -> dict:
         opens = class_opens(learner, req.unit_id)
         try:
@@ -399,7 +408,7 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
         refresh: bool = False,
         x_teacher_pin: str = Header(default=""),
         authorization: str = Header(default=""),
-        learner: Learner | None = Depends(current_learner),
+        learner: Learner | None = Depends(learner_outside_exam),
         a: StudyAssistant = Depends(get_assistant),
     ) -> dict:
         opens = class_opens(learner, unit_id)
@@ -411,7 +420,7 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
 
     @app.post("/api/quizzes")
     def new_quiz(
-        req: QuizRequest, learner: Learner | None = Depends(current_learner), a: StudyAssistant = Depends(get_assistant)
+        req: QuizRequest, learner: Learner | None = Depends(learner_outside_exam), a: StudyAssistant = Depends(get_assistant)
     ) -> dict:
         opens = class_opens(learner, req.unit_id)
         _call(lambda: a.unit(req.unit_id, include_hidden=opens))  # 404 for a unit this class cannot open
@@ -427,7 +436,7 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
     def submit_quiz(
         quiz_id: str,
         req: QuizSubmission,
-        learner: Learner | None = Depends(current_learner),
+        learner: Learner | None = Depends(learner_outside_exam),
         a: StudyAssistant = Depends(get_assistant),
     ) -> dict:
         record = who(learner)

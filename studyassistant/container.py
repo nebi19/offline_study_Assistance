@@ -29,6 +29,10 @@ from .application.school.setup import SetupService
 from .application.school.staff import StaffService
 from .application.school.system import SystemService
 from .application.school.students import StudentAuthService, StudentService
+from .application.school.contests import ContestService
+from .application.school.mastery import MasteryService
+from .application.school.peer_groups import PeerGroupService
+from .application.school.lesson_plans import LessonPlanService
 from .application.school.tutoring import TutoringService
 from .infrastructure.backups import BackupStore
 from .infrastructure.curriculum_catalog import StaticCatalog
@@ -36,7 +40,10 @@ from .infrastructure.db.engine import SQLiteEngine
 from .infrastructure.jobs import ThreadJobQueue
 from .infrastructure.live_games import InMemoryLiveGames
 from .infrastructure.school.attendance import SqlAttendanceRepository
-from .infrastructure.question_generator import NoGenerator
+from .infrastructure.school.contests import SqlContestRepository
+from .infrastructure.school.peer_groups import SqlPeerGroupRepository
+from .infrastructure.school.lesson_plans import SqlLessonPlanRepository
+from .infrastructure.question_generator import NoGenerator, NoLessonPlanWriter
 from .infrastructure.school import repositories as repo
 from .infrastructure.school.activity import SqlActivityRepository
 from .infrastructure.school.gradebook import SqlGradebookRepository
@@ -62,6 +69,10 @@ class SchoolServices:
     report_cards: ReportCardService
     attendance: AttendanceService
     tutoring: TutoringService
+    contests: ContestService
+    mastery: MasteryService
+    peer_groups: PeerGroupService
+    lesson_plans: LessonPlanService
     early_warning: EarlyWarningService
     mistakes: MistakesService
     gradebook: GradebookService
@@ -97,6 +108,10 @@ def build_school_context(db: SQLiteEngine, catalog: CurriculumCatalog | None = N
         jobs=ThreadJobQueue(),
         live_games=InMemoryLiveGames(),
         attendance=SqlAttendanceRepository(db),
+        contests=SqlContestRepository(db),
+        peer_groups=SqlPeerGroupRepository(db),
+        lesson_plans=SqlLessonPlanRepository(db),
+        lesson_writer=NoLessonPlanWriter(),
     )
     parts.update(overrides)
     return SchoolContext(**parts)  # type: ignore[arg-type]
@@ -110,6 +125,7 @@ def build_school_services(
     awards = AwardsService(ctx)
     gradebook = GradebookService(ctx)
     student_auth = StudentAuthService(ctx)
+    mastery = MasteryService(ctx)
     return SchoolServices(
         setup=SetupService(ctx),
         auth=AuthService(ctx),
@@ -128,6 +144,10 @@ def build_school_services(
         report_cards=ReportCardService(ctx, gradebook),
         attendance=AttendanceService(ctx),
         tutoring=TutoringService(ctx, student_auth),
+        contests=ContestService(ctx, student_auth),
+        mastery=mastery,
+        peer_groups=PeerGroupService(ctx, mastery),
+        lesson_plans=LessonPlanService(ctx),
         early_warning=EarlyWarningService(ctx, gradebook),
         mistakes=MistakesService(ctx),
         system=SystemService(ctx),

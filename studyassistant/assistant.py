@@ -697,6 +697,68 @@ class StudyAssistant:
             language = self._model_language(language)
         return self._save_quiz(unit, language, questions)
 
+    # ----------------------------------------------------------- lesson plans
+
+    LESSON_TEXT_LIMIT = 6000      # characters of the section given to the model
+
+    def write_lesson_plan(self, section_id: str, period_minutes: int = 40) -> dict:
+        """A first draft of a four-stage lesson plan for one textbook section (in English).
+
+        Returns ``objectives``, ``materials``, ``steps`` (stage, minutes,
+        teacher, students), ``assessment`` and ``homework``. The school module
+        checks and fits it; the teacher edits it.
+        """
+        unit = self.unit(section_id.rsplit(":s", 1)[0], include_hidden=True)
+        section = next((s for s in unit.sections if s.id == section_id), None)
+        if section is None:
+            raise KeyError(section_id)
+        text = section.text.strip()
+        if len(text) < 80:
+            raise GenerationFailed("This section has too little textbook text to plan a lesson from.")
+        system = (
+            f"You are an experienced Ethiopian Grade {unit.grade} mathematics teacher writing a daily lesson plan "
+            f"for one {period_minutes}-minute period, using ONLY the textbook section given. "
+            "Use the four stages, in order: introduction (link to what students know, a short starter), "
+            "presentation (teach the new idea with one or two worked examples from the section), "
+            "stabilization (students practise in pairs or groups; name the textbook exercises if the section has them), "
+            "evaluation (check understanding with short questions and give homework). "
+            "For each stage write what the teacher does and what the students do, in short plain sentences, "
+            "and minutes that add up to the period. "
+            "Objectives start with an action verb (e.g. 'define', 'calculate', 'compare') and are measurable; write 2 to 4. "
+            "Materials are things a Grade 7-8 classroom in Ethiopia has (textbook, chalkboard, ruler, exercise book). "
+            "Assessment is 2 to 4 short questions the teacher can ask, with numbers included. "
+            "Write math with plain symbols, never LaTeX. Write in English."
+        )
+        user = f"Unit {unit.number}: {unit.title}\nSection {section.number}: {section.title}\n\n{text[: self.LESSON_TEXT_LIMIT]}"
+        stage = {
+            "type": "object",
+            "properties": {
+                "stage": {"type": "string", "enum": ["introduction", "presentation", "stabilization", "evaluation"]},
+                "minutes": {"type": "integer"},
+                "teacher": {"type": "string"},
+                "students": {"type": "string"},
+            },
+            "required": ["stage", "minutes", "teacher", "students"],
+        }
+        schema = {
+            "type": "object",
+            "properties": {
+                "objectives": {"type": "array", "minItems": 2, "maxItems": 4, "items": {"type": "string"}},
+                "materials": {"type": "array", "maxItems": 5, "items": {"type": "string"}},
+                "steps": {"type": "array", "minItems": 4, "maxItems": 4, "items": stage},
+                "assessment": {"type": "array", "minItems": 2, "maxItems": 4, "items": {"type": "string"}},
+                "homework": {"type": "string"},
+            },
+            "required": ["objectives", "materials", "steps", "assessment", "homework"],
+        }
+        messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+        for _attempt in range(2):
+            try:
+                return _plain(self.model.chat_json(messages, schema, max_tokens=1800))
+            except ValueError:  # cut off or not valid JSON: try again
+                continue
+        raise GenerationFailed("The model did not write a usable lesson plan. Please try again.")
+
     def generate_questions(self, unit_id: str, size: int = QUIZ_SIZE, rng: random.Random | None = None) -> list[dict]:
         """Checked questions for the question bank (in the model's language).
 

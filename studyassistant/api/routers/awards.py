@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends
 from ...application.school.students import Learner
 from ...container import SchoolServices
 from ...domain.school.entities import Staff
-from ..dependencies import current_learner, current_staff, services
+from ..dependencies import current_learner, current_staff, learner_outside_exam, services
 from ..schemas import badge_out, class_out, streak_out
 
 staff_router = APIRouter(prefix="/api/school", tags=["awards"])
@@ -33,7 +33,7 @@ def my_awards(learner: Learner | None = Depends(current_learner), s: SchoolServi
 
 
 @student_router.get("/mistakes")
-def my_mistakes(learner: Learner | None = Depends(current_learner), s: SchoolServices = Depends(services)) -> dict:
+def my_mistakes(learner: Learner | None = Depends(learner_outside_exam), s: SchoolServices = Depends(services)) -> dict:
     return {"mistakes": [{"key": m.key, "unit_id": m.unit_id, "section_id": m.section_id, "at": m.at,
                           "label": m.exercise.label, "question": m.exercise.question, "context": m.exercise.context,
                           "type": m.exercise.type, "options": list(m.exercise.options), "page": m.exercise.page}

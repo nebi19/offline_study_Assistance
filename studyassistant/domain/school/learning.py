@@ -99,8 +99,13 @@ class Assignment:
     due_on: date | None = None
     archived: bool = False
     exercises: tuple[Exercise, ...] = ()
+    student_ids: tuple[str, ...] = ()   # only these students; empty: the whole class
+
+    def is_for(self, student_id: str | None) -> bool:
+        return not self.student_ids or (student_id is not None and student_id in self.student_ids)
 
     def __post_init__(self) -> None:
+        object.__setattr__(self, "student_ids", tuple(dict.fromkeys(self.student_ids)))
         try:
             object.__setattr__(self, "kind", AssignmentKind(self.kind))
         except ValueError:

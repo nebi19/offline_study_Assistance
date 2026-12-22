@@ -25,6 +25,9 @@ from ..domain.school.entities import (
 )
 from ..domain.school.gradebook import Cell, Component, MarkSource, SheetStatus
 from ..domain.school.attendance import Entry, Summary
+from ..domain.school.contests import Contest, Submission
+from ..domain.school.peer_groups import PeerGroup
+from ..domain.school.lesson_plans import Draft, LessonPlan
 from ..domain.school.report_cards import Remark
 from ..domain.school.insights import Tally
 from ..domain.school.learning import Assignment, CatalogUnit, Mistake
@@ -319,6 +322,10 @@ class LearningRepository(Protocol):
 
     def class_activity(self, class_section_id: str) -> list[UnitActivity]: ...
 
+    def exercise_tallies(self, class_section_id: str) -> dict[tuple[str, str], tuple[int, int]]:
+        """Textbook exercises by (student_id, unit_id): (right at least once, tried)."""
+        ...
+
 
 # --------------------------------------------------------------- gradebook
 
@@ -529,3 +536,53 @@ class AttendanceRepository(Protocol):
     def summaries(self, class_id: str, low: date, high: date) -> dict[str, Summary]: ...  # by student, both days included
 
     def days_taken(self, class_id: str, low: date, high: date) -> list[date]: ...
+
+
+class ContestRepository(Protocol):
+    def add(self, contest: Contest) -> None: ...
+
+    def get(self, contest_id: str) -> Contest | None: ...
+
+    def list(self, class_ids: set[str] | None = None) -> list[Contest]: ...  # newest first; None: all
+
+    def end_early(self, contest_id: str, at: float) -> None: ...
+
+    def delete(self, contest_id: str) -> None: ...
+
+    def enter(self, contest_id: str, student_id: str, class_section_id: str, at: float) -> None: ...  # once
+
+    def entries(self, contest_id: str) -> list[tuple[str, str]]: ...  # (student_id, class_section_id)
+
+    def answer(self, contest_id: str, submission: Submission) -> bool: ...  # False: already answered
+
+    def submissions(self, contest_id: str, student_id: str | None = None) -> list[Submission]: ...
+
+
+class PeerGroupRepository(Protocol):
+    """1-to-5 groups of a class. The leader is one of the members."""
+
+    def replace(self, class_section_id: str, groups: list[PeerGroup], created_by: str, at: float) -> None: ...
+
+    def list(self, class_section_id: str) -> list[PeerGroup]: ...  # by number
+
+    def get(self, group_id: str) -> PeerGroup | None: ...
+
+    def move(self, class_section_id: str, student_id: str, group_id: str) -> None: ...
+
+    def set_leader(self, group_id: str, student_id: str | None) -> None: ...
+
+
+class LessonPlanRepository(Protocol):
+    def save(self, plan: LessonPlan) -> None: ...  # insert or update
+
+    def get(self, plan_id: str) -> LessonPlan | None: ...
+
+    def list(self, *, class_ids: set[str] | None = None, created_by: str | None = None) -> list[LessonPlan]: ...
+
+    def delete(self, plan_id: str) -> None: ...
+
+
+class LessonPlanWriter(Protocol):
+    """Writes a first draft of a lesson plan from a textbook section (the AI model)."""
+
+    def write(self, section_id: str, period_minutes: int) -> Draft: ...

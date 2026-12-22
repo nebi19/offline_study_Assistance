@@ -10,7 +10,7 @@ from fastapi import Depends, Header, Request
 
 from ..application.school.students import Learner
 from ..container import SchoolServices
-from ..domain.errors import AuthenticationFailed, PermissionDenied
+from ..domain.errors import AuthenticationFailed, Conflict, PermissionDenied
 from ..domain.school.entities import Staff
 from ..domain.school.roles import Permission
 
@@ -89,3 +89,20 @@ def current_learner(
     if not s.setup.is_configured():
         return None
     return s.student_auth.learner(x_student_token.strip(), x_class_id.strip())
+
+
+def learner_outside_exam(
+    learner: Learner | None = Depends(current_learner), s: SchoolServices = Depends(services)
+) -> Learner | None:
+    """For study routes (reading, asking, checking, quizzes): closed while an exam-mode contest runs.
+
+    Refused with 409 and the contest's id and end, so the page can send the
+    student to the contest instead.
+    """
+    if not s.setup.is_configured():
+        return learner
+    exam = s.contests.exam_for(learner)
+    if exam is not None:
+        raise Conflict("An exam is running. Only the contest is open until it ends.",
+                       exam=exam.id, ends_at=exam.ends_at)
+    return learner

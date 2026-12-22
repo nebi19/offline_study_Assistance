@@ -23,8 +23,15 @@ export async function renderLearning(classId) {
   const box = h("div", {});
   const refresh = async () => box.replaceWith(await renderLearning(classId));
 
-  const tabs = h("nav", { class: "class-tabs", "aria-label": "Classes" }, classes.map((c) =>
-    h("a", { href: `#/learning/${c.id}`, class: c.id === classId ? "active" : "" }, c.label)));
+  const tabs = h("nav", { class: "class-tabs", "aria-label": "Classes" }, h("span", { class: "tabs-label" }, "Class"), classes.map((c) =>
+    h("a", { href: `#/learning/${c.id}`, class: c.id === classId ? "active" : "", "aria-current": c.id === classId ? "page" : null }, c.label)));
+
+  // Setting work is the main job here: its own card, opened from the button at the top.
+  const setWork = manage && units.length ? h("details", { class: "card set-work", id: "set-work", open: !assignments.length },
+    h("summary", {}, h("span", { class: "plus", "aria-hidden": "true" }, "+"), h("span", {}, "Set new work"),
+      h("small", { class: "muted" }, "Reading, exercises or a practice quiz")),
+    assignmentForm(classId, units, year, refresh, bank)) : null;
+
 
   // ------------------------------------------------------------- assignments
   const work = h("section", { class: "card" }, h("h2", {}, "Work set for the class"),
@@ -39,8 +46,7 @@ export async function renderLearning(classId) {
         toast("Removed from the students' list");
         await refresh();
       }) }, "Done with it") : null)))
-      : h("p", { class: "muted" }, "Nothing set yet. Students see new work at the top of their page."),
-    manage && units.length ? assignmentForm(classId, units, year, refresh, bank) : null);
+      : h("p", { class: "muted" }, "Nothing set yet. Students see new work at the top of their page."));
 
   // ------------------------------------------------------------------- units
   const unitList = h("section", { class: "card" }, h("h2", {}, `Units students of ${section.label} can open`),
@@ -61,11 +67,13 @@ export async function renderLearning(classId) {
   const progressBox = progress && progress.assignments.length && progress.students.length
     ? h("section", { class: "card" }, h("h2", {}, "Who has done the work"),
         h("div", { class: "scroll" }, h("table", { class: "table compact matrix" },
-          h("thead", {}, h("tr", {}, h("th", {}, "Student"), progress.assignments.map((a) => h("th", { title: a.title }, short(a.title))))),
+          h("thead", {}, h("tr", {}, h("th", {}, "Student"), progress.assignments.map((a) => h("th", { title: a.student_ids?.length ? `${a.title} (for ${a.student_ids.length} students)` : a.title },
+            short(a.title), a.student_ids?.length ? h("small", { class: "muted" }, ` · ${a.student_ids.length}`) : null)))),
           h("tbody", {}, progress.students.map((s) => h("tr", {},
             h("td", {}, `${s.roster_no}. ${s.full_name}`),
             progress.assignments.map((a) => {
               const st = s.work[a.id];
+              if (!st) return h("td", { class: "cell-none", title: "Not set for this student" }, "");   // practice for others
               return h("td", { class: st.done ? "cell-done" : "cell-open" },
                 workMark(st, a));
             })))))))
@@ -79,9 +87,9 @@ export async function renderLearning(classId) {
         h("td", { class: "num" }, u.quiz_attempts), h("td", { class: "num" }, u.quiz_average == null ? "–" : `${Math.round(u.quiz_average)}%`),
         h("td", { class: "num" }, u.exercises_checked ? `${u.exercises_correct}/${u.exercises_checked} right` : "–")))))) : null;
 
-  box.append(pageHead("Class work", signedIn ? "Set work, choose units, and see each student's progress."
+  box.append(pageHead(["Class work", " · ", section.label], signedIn ? "Set work, choose units, and see each student's progress."
     : "Set work and choose units. Turn on PIN sign-in in School settings to see each student's progress."),
-  tabs, work, progressBox, activityBox, unitList);
+  tabs, setWork, work, progressBox, activityBox, unitList);
   return box;
 }
 
@@ -130,7 +138,6 @@ function assignmentForm(classId, units, year, refresh, bank = []) {
       await refresh();
     });
   } },
-  h("h3", {}, "Set new work"),
   kind,
   quizHint,
   h("div", { class: "grid2" }, field("Unit", unitSel), sectionField,

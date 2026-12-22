@@ -1,0 +1,84 @@
+"""Class contests (SQLite)."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+
+from ...domain.school.contests import Contest, Problem, Submission
+from ..db.engine import SQLiteEngine
+
+
+class SqlContestRepository:
+    def __init__(self, db: SQLiteEngine) -> None:
+        self.db = db
+
+    def add(self, c: Contest) -> None:
+        problems = [{"question_id": p.question_id, "unit_id": p.unit_id, "question": p.question, "options": list(p.options),
+                     "answer_index": p.answer_index, "explanation": p.explanation} for p in c.problems]
+        with self.db.transaction():
+            self.db.execute(
+                """INSERT INTO contests (id, title, created_by, starts_at, duration_minutes, exam_mode, problems_json, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                (c.id, c.title, c.created_by, c.starts_at, c.duration_minutes, int(c.exam_mode),
+                 json.dumps(problems, ensure_ascii=False), c.created_at))
+            for class_id in c.class_ids:
+                self.db.execute("INSERT INTO contest_classes (contest_id, class_section_id) VALUES (?, ?)", (c.id, class_id))
+
+    def get(self, contest_id: str) -> Contest | None:
+        row = self.db.fetch_one("SELECT * FROM contests WHERE id = ?", (contest_id,))
+        return self._contest(row) if row else None
+
+    def list(self, class_ids: set[str] | None = None) -> list[Contest]:
+        if class_ids is None:
+            rows = self.db.fetch_all("SELECT * FROM contests ORDER BY starts_at DESC")
+        elif not class_ids:
+            return []
+        else:
+            marks = ",".join("?" * len(class_ids))
+            rows = self.db.fetch_all(
+                f"""SELECT * FROM contests WHERE id IN (
+                        SELECT contest_id FROM contest_classes WHERE class_section_id IN ({marks}))
+                    ORDER BY starts_at DESC""", tuple(class_ids))
+        return [self._contest(r) for r in rows]
+
+    def end_early(self, contest_id: str, at: float) -> None:
+        self.db.execute("UPDATE contests SET ended_early_at = ? WHERE id = ?", (at, contest_id))
+
+    def delete(self, contest_id: str) -> None:
+        self.db.execute("DELETE FROM contests WHERE id = ?", (contest_id,))
+
+    def enter(self, contest_id: str, student_id: str, class_section_id: str, at: float) -> None:
+        self.db.execute(
+            "INSERT OR IGNORE INTO contest_entries (contest_id, student_id, class_section_id, entered_at) VALUES (?, ?, ?, ?)",
+            (contest_id, student_id, class_section_id, at))
+
+    def entries(self, contest_id: str) -> list[tuple[str, str]]:
+        rows = self.db.fetch_all(
+            "SELECT student_id, class_section_id FROM contest_entries WHERE contest_id = ? ORDER BY entered_at", (contest_id,))
+        return [(r[0], r[1]) for r in rows]
+
+    def answer(self, contest_id: str, s: Submission) -> bool:
+        """An official answer is kept once (False if there already is one); practice keeps the newest."""
+        cur = self.db.execute(
+            f"""INSERT OR {'REPLACE' if s.practice else 'IGNORE'} INTO contest_answers (contest_id, student_id, problem_no, practice, choice, correct, answered_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (contest_id, s.student_id, s.problem_no, int(s.practice), s.choice, int(s.correct), s.at))
+        return cur.rowcount == 1
+
+    def submissions(self, contest_id: str, student_id: str | None = None) -> list[Submission]:
+        sql = "SELECT * FROM contest_answers WHERE contest_id = ?"
+        args: tuple = (contest_id,)
+        if student_id is not None:
+            sql, args = sql + " AND student_id = ?", (contest_id, student_id)
+        rows = self.db.fetch_all(sql + " ORDER BY answered_at", args)
+        return [Submission(r["student_id"], r["problem_no"], r["choice"], bool(r["correct"]), r["answered_at"],
+                           bool(r["practice"])) for r in rows]
+
+    def _contest(self, row: sqlite3.Row) -> Contest:
+        classes = [r[0] for r in self.db.fetch_all(
+            "SELECT class_section_id FROM contest_classes WHERE contest_id = ?", (row["id"],))]
+        problems = tuple(Problem(p["question_id"], p["unit_id"], p["question"], tuple(p["options"]), p["answer_index"],
+                                 p.get("explanation", "")) for p in json.loads(row["problems_json"]))
+        return Contest(row["id"], row["title"], row["created_by"] or "", row["starts_at"], row["duration_minutes"],
+                       bool(row["exam_mode"]), problems, tuple(classes), row["created_at"], row["ended_early_at"])

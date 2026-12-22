@@ -22,20 +22,28 @@ import { renderReports } from "./views/reports.js";
 import { renderAttendance } from "./views/attendance.js";
 import { renderAtRisk } from "./views/atrisk.js";
 import { renderTutoring } from "./views/tutoring.js";
+import { renderContests } from "./views/contests.js";
+import { renderMastery } from "./views/mastery.js";
+import { renderGroups } from "./views/groups.js";
+import { renderPlans } from "./views/plans.js";
 import { renderData, renderSystem } from "./views/system.js";
 import { language, setLanguage } from "./i18n.js";
+import { crumbs, icon, navGroups } from "./nav.js";
 
 // Menu entries; a staff member sees those their permissions allow.
 const ROUTES = [
-  { path: "overview", label: "Overview", render: renderOverview, show: () => true },
+  { path: "overview", label: "Home", render: renderOverview, show: () => true },
   { path: "learning", label: "Class work", render: renderLearning, show: () => can("units.manage") || can("insights.view") },
+  { path: "plans", label: "Lesson plans", render: renderPlans, show: () => can("units.manage") || hasRole("admin", "academic_lead") },
   { path: "insights", label: "Insights", render: renderInsights, show: () => can("insights.view") },
+  { path: "mastery", label: "Mastery grid", render: renderMastery, show: () => can("insights.view") },
   { path: "awards", label: "Badges & certificates", render: renderAwards, show: () => can("insights.view") },
   { path: "attendance", label: "Attendance", render: renderAttendance, show: () => can("attendance.take") || can("insights.view") },
   { path: "atrisk", label: "Students at risk", render: renderAtRisk, show: () => can("insights.view") || can("overview.view") },
   { path: "marks", label: "Marks", render: renderMarks, show: () => can("marks.enter") || can("marks.lock") },
   { path: "worksheets", label: "Worksheets", render: renderWorksheets, show: () => can("units.manage") },
   { path: "play", label: "Live quiz", render: renderLiveQuiz, show: () => can("units.manage") },
+  { path: "contests", label: "Contests", render: renderContests, show: () => can("units.manage") },
   { path: "tutoring", label: "Tutoring groups", render: renderTutoring, show: () => can("units.manage") && !!session.school?.settings?.tutoring_allowed },
   { path: "bank", label: "Question bank", render: renderBank, show: () => can("units.manage") || can("question_bank.approve") },
   { path: "students", label: "Students", render: renderStudents, show: () => can("students.manage") || can("insights.view") || can("students.print_cards") },
@@ -52,6 +60,7 @@ const HIDDEN_ROUTES = [
   { path: "cards", menu: "students", render: renderCards, show: () => can("students.print_cards") },
   { path: "student", menu: "students", render: renderStudent, show: () => can("insights.view") },
   { path: "live", menu: "insights", render: renderLive, show: () => can("insights.view") },
+  { path: "groups", menu: "mastery", render: renderGroups, show: () => can("insights.view") },
   { path: "reports", menu: "marks", render: renderReports, show: () => can("marks.enter") || can("marks.lock") },
 ];
 
@@ -98,6 +107,8 @@ function renderShell() {
   document.getElementById("schoolName").textContent = name;
   document.title = `${name} · Administration`;
   mount(who,
+    h("button", { class: "ghost-btn menu-btn", "aria-controls": "nav", "aria-expanded": "false", onclick: (e) => openMenu(!document.body.classList.contains("nav-open"), e.currentTarget) },
+      icon("menu"), h("span", {}, "Menu")),
     h("span", { class: "who-name" }, session.me.full_name),
     h("button", { class: "ghost-btn", lang: language() === "am" ? "en" : "am", onclick: () => {
       setLanguage(language() === "am" ? "en" : "am");
@@ -108,23 +119,44 @@ function renderShell() {
 }
 
 function renderNav(current) {
-  mount(nav, ROUTES.filter((r) => r.show()).map((r) =>
-    h("a", { href: `#/${r.path}`, class: r.path === current ? "active" : "", "aria-current": r.path === current ? "page" : null }, r.label)));
+  mount(nav, navGroups(ROUTES.filter((r) => r.show()), current));
 }
+
+// On a phone the menu is a panel that slides over the page.
+function openMenu(open, button = document.querySelector(".menu-btn")) {
+  document.body.classList.toggle("nav-open", open);
+  button?.setAttribute("aria-expanded", String(open));
+  if (open) nav.querySelector("a.active, a")?.focus();
+}
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && document.body.classList.contains("nav-open")) openMenu(false); });
+document.addEventListener("click", (e) => {
+  if (document.body.classList.contains("nav-open") && !nav.contains(e.target) && !e.target.closest(".menu-btn")) openMenu(false);
+});
 
 async function show() {
   if (!session.me) return;
   const { path, params } = route();
   const found = [...ROUTES, ...HIDDEN_ROUTES].find((r) => r.path === path && r.show());
   renderNav(found?.menu || found?.path || "overview");
+  openMenu(false);
   const view = found || ROUTES[0];
+  const menuRoute = ROUTES.find((r) => r.path === (found?.menu || view.path));
   const box = h("div", { class: "screen" }, h("p", { class: "muted loading" }, "Loading…"));
   mount(app, box);
   try {
     const content = await view.render(...params);
-    if (app.contains(box)) mount(box, content);
+    if (app.contains(box)) mount(box, crumbs(menuRoute, !!found?.menu || params.length > 0), content);
   } catch (err) {
-    mount(box, h("div", { class: "card" }, h("p", { class: "error" }, err.message)));
+    // Say what happened in plain words and offer a way on, never a dead end.
+    mount(box, crumbs(menuRoute, true), h("div", { class: "card problem" },
+      h("h2", {}, "This page could not be opened"),
+      h("p", { class: "muted" }, err.status >= 500 || !err.status
+        ? "Something went wrong on the school computer. Try again; if it keeps happening, tell the person who looks after the system."
+        : err.message),
+      err.status >= 500 ? h("p", { class: "muted small" }, err.message) : null,
+      h("div", { class: "actions start" },
+        h("button", { class: "btn primary", onclick: show }, "Try again"),
+        h("a", { class: "btn", href: "#/overview" }, "Go to Home"))));
   }
   window.scrollTo(0, 0);
 }

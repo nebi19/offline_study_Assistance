@@ -277,6 +277,7 @@ class AssignmentIn(BaseModel):
     note: str = Field(default="", max_length=1000)
     due_on: str | None = Field(default=None, description="Ethiopian date, YYYY-MM-DD")
     exercises: list[ExerciseIn] = Field(default_factory=list, max_length=100)
+    student_ids: list[str] = Field(default_factory=list, max_length=200)   # empty: the whole class
 
 
 def unit_brief(u: CatalogUnit | None) -> dict | None:
@@ -294,7 +295,7 @@ def work_assignment_out(a: Assignment, unit: CatalogUnit | None = None) -> dict:
     return {"id": a.id, "class_section_id": a.class_section_id, "kind": str(a.kind), "unit": unit_brief(unit),
             "section": {"id": section.id, "number": section.number, "title": section.title} if section else None,
             "title": a.title, "note": a.note, "due_on": ec_date(a.due_on) if a.due_on else None, "archived": a.archived,
-            "exercise_count": len(a.exercises)}
+            "exercise_count": len(a.exercises), "student_ids": list(a.student_ids)}
 
 
 def status_out(st: WorkStatus | None) -> dict | None:

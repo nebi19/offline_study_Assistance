@@ -87,6 +87,18 @@ const TEXT = {
     classStart: "Practise together this week to start a class streak.", you: "You", youStart: "Do a quiz or an exercise this week to start your streak.",
     yourBadges: "Your badges", badgeMaster: (u) => `Master: ${u}`, badgeReader: (u) => `Read all: ${u}`, badgeSolver: (n) => `${n} exercises right`,
     staff: "Staff",
+    contests: "Contests", contestOpen: "Open", contestResults: "See results", contestRunning: "On now", contestEnded: "Ended",
+    contestStartsIn: (x) => `Starts in ${x}`, contestEndsIn: (x) => `Ends in ${x}`, contestStartsAt: (d) => `Starts ${d}`,
+    contestExam: "Exam", contestExamNote: "Exam mode: the book, the assistant and quizzes are closed until it ends.",
+    contestWait: "The problems appear here when it starts. Stay on this page.", contestProblems: (n, m) => `${n} problems · ${m} minutes`,
+    contestAnswered: (a, n) => `${a} of ${n} answered`, contestOneAnswer: "One answer for each problem. You see what was right when the contest ends.",
+    contestSaved: "Answer saved", contestOver: "The contest is over", contestYourPlace: (r, n) => `Your place: ${r} of ${n}`,
+    contestRightOf: (c, n) => `${c} of ${n} right`, contestNotTaken: "You did not take part in this contest.", contestBoard: "Leaderboard",
+    contestRightAns: "Right answer", contestYourAns: "Your answer", contestNoAns: "Not answered", contestPractise: "Practise it again:",
+    contestExamOn: "An exam is running. Only the contest is open until it ends.", contestSignIn: "Sign in with your student ID to take part.",
+    contestMinutes: (m) => `${m} min`, contestRight: "Right!", contestWrong: "Not right",
+    peerTitle: (n) => `Your 1-to-5 group (group ${n})`, peerYouLead: "You lead this group. Help your classmates with the units below.",
+    peerLeader: (name) => `Your leader: ${name}`, peerHelpWith: "Help with:",
   },
   am: {
     appName: "የጥናት ረዳት", tagline: "ሂሳብ · ያለ ኢንተርኔት ይሰራል", unit: "ምዕራፍ", grade: "ክፍል",
@@ -173,6 +185,18 @@ const TEXT = {
     classStart: "የክፍል ተከታታይነት ለመጀመር በዚህ ሳምንት አብረው ይለማመዱ።", you: "እርስዎ", youStart: "ተከታታይነትዎን ለመጀመር በዚህ ሳምንት ፈተና ወይም መልመጃ ይሥሩ።",
     yourBadges: "ባጆችዎ", badgeMaster: (u) => `ባለሙያ፦ ${u}`, badgeReader: (u) => `ሙሉ ንባብ፦ ${u}`, badgeSolver: (n) => `${n} መልመጃዎች በትክክል`,
     staff: "ሠራተኞች",
+    contests: "ውድድሮች", contestOpen: "ክፈት", contestResults: "ውጤቱን እይ", contestRunning: "አሁን በሂደት ላይ", contestEnded: "ተጠናቋል",
+    contestStartsIn: (x) => `በ${x} ይጀምራል`, contestEndsIn: (x) => `በ${x} ያልቃል`, contestStartsAt: (d) => `${d} ይጀምራል`,
+    contestExam: "ፈተና", contestExamNote: "የፈተና ሁኔታ፦ እስኪያልቅ መጽሐፉ፣ ረዳቱና ፈተናዎች ዝግ ናቸው።",
+    contestWait: "ሲጀምር ጥያቄዎቹ እዚህ ይታያሉ። በዚህ ገጽ ላይ ይቆዩ።", contestProblems: (n, m) => `${n} ጥያቄዎች · ${m} ደቂቃ`,
+    contestAnswered: (a, n) => `ከ${n} ${a} ተመልሷል`, contestOneAnswer: "ለእያንዳንዱ ጥያቄ አንድ መልስ። ትክክለኛውን መልስ ውድድሩ ሲያልቅ ያያሉ።",
+    contestSaved: "መልስዎ ተቀምጧል", contestOver: "ውድድሩ አልቋል", contestYourPlace: (r, n) => `ደረጃዎ፦ ከ${n} ${r}ኛ`,
+    contestRightOf: (c, n) => `ከ${n} ${c} ትክክል`, contestNotTaken: "በዚህ ውድድር አልተሳተፉም።", contestBoard: "የደረጃ ሰንጠረዥ",
+    contestRightAns: "ትክክለኛ መልስ", contestYourAns: "የእርስዎ መልስ", contestNoAns: "አልተመለሰም", contestPractise: "እንደገና ይለማመዱ፦",
+    contestExamOn: "ፈተና በሂደት ላይ ነው። እስኪያልቅ ውድድሩ ብቻ ክፍት ነው።", contestSignIn: "ለመሳተፍ በተማሪ መታወቂያዎ ይግቡ።",
+    contestMinutes: (m) => `${m} ደቂቃ`, contestRight: "ትክክል!", contestWrong: "ትክክል አይደለም",
+    peerTitle: (n) => `የእርስዎ 1 ለ 5 ቡድን (ቡድን ${n})`, peerYouLead: "እርስዎ የዚህ ቡድን መሪ ነዎት። የክፍል ጓደኞችዎን ከታች ባሉት ምዕራፎች ይርዷቸው።",
+    peerLeader: (name) => `መሪዎ፦ ${name}`, peerHelpWith: "እርዳታ በ፦",
   },
 };
 
@@ -205,6 +229,7 @@ const state = {
   studentToken: sessionStorageGet("studentToken") || "",
   student: loadJSON("student", null),        // { name, classLabel } for the top bar
   work: [],                                  // assignments for the class, newest due first
+  contests: [], exam: null, clockOffset: 0,  // the class's contests; a running exam closes the rest of the page
 };
 // Reading progress and best quiz scores are kept on this device; for a signed-in student
 // the server keeps them too, so the teacher sees who did the work.
@@ -306,9 +331,14 @@ async function api(path, options = {}) {
   const res = await fetch(path, { ...options, headers });
   if (!res.ok) {
     let detail = res.statusText;
-    try { const body = await res.json(); detail = body.error?.message || body.detail || detail; } catch { /* not JSON */ }
+    let details = {};
+    try { const body = await res.json(); detail = body.error?.message || body.detail || detail; details = body.error?.details || {}; } catch { /* not JSON */ }
     const err = new Error(detail);
     err.status = res.status;
+    if (res.status === 409 && details.exam) {          // an exam has started: only the contest is open
+      state.exam = details.exam;
+      setTimeout(() => go(`#contest/${details.exam}`), 0);
+    }
     if (res.status === 401 && asStaff) setStaffToken("");
     if (res.status === 401 && headers["X-Student-Token"]) {
       // The student's session ended (new card printed, or 6 hours passed).
@@ -448,6 +478,14 @@ function route() {
     loadTeacher();
     return;
   }
+  if (state.exam && !["contest", "signin", "password", "teacher"].includes(parts[0])) {
+    go(`#contest/${state.exam}`);                 // while an exam runs, the contest is the whole page
+    return;
+  }
+  if (parts[0] === "contest" && parts[1]) {
+    openContest(parts[1]);
+    return;
+  }
   if (parts[0] === "live") {
     openLive(parts[1] || "");
     return;
@@ -530,6 +568,7 @@ function renderAll() {
   }
   if (state.view === "teacher") loadTeacher();
   if (state.view === "class") route();
+  if (state.view === "contest" && contest.data) renderContest();
   renderWho();
 }
 
@@ -592,7 +631,9 @@ function renderHome() {
 
   fill(box,
     renderLiveEntry(),
+    renderContestsCard(),
     renderWork(),
+    renderPeerGroup(),
     renderAwards(),
     renderAgainCard(),
     lastSection
@@ -2118,6 +2159,208 @@ function renderWork() {
     })));
 }
 
+// ----------------------------------------------------------------- contests
+// Times come with the server's "now": countdowns follow the server's clock, not the device's.
+const contest = { id: "", data: null, timer: null, busy: false, error: "" };
+const serverNow = () => Date.now() / 1000 + state.clockOffset;
+const LETTERS = "ABCDEFGHIJ";
+
+function clockText(seconds) {
+  const s = Math.max(0, Math.round(seconds)), hh = Math.floor(s / 3600), mm = Math.floor((s % 3600) / 60), ss = s % 60;
+  const two = (n) => String(n).padStart(2, "0");
+  if (s >= 86400) return `${Math.round(s / 86400)} d`;
+  return hh ? `${hh}:${two(mm)}:${two(ss)}` : `${mm}:${two(ss)}`;
+}
+
+/** The class's contests, and whether an exam closes the rest of the page. */
+async function loadContests(again = false) {
+  try {
+    const r = await (await api("/api/student/contests")).json();
+    state.clockOffset = r.now - Date.now() / 1000;
+    const before = state.exam;
+    state.contests = r.contests;
+    state.exam = r.exam;
+    if (again && r.exam && r.exam !== before) go(`#contest/${r.exam}`);
+    else if (again && state.view === "home") renderHome();
+  } catch { /* not set up, or signed out: no contests */ }
+}
+
+/** The student's 1-to-5 group. A leader also sees the units each member is struggling with. */
+function renderPeerGroup() {
+  if (!state.studentToken) return null;
+  const box = el("div", {});
+  api("/api/student/peer-group").then((r) => r.json()).then(({ group: g }) => {
+    if (!g) return;
+    fill(box, el("section", { class: "work card peer-group" },
+      el("h2", {}, t("peerTitle")(g.number)),
+      el("p", { class: "muted" }, g.is_leader ? t("peerYouLead") : g.leader ? t("peerLeader")(g.leader) : ""),
+      el("ul", {}, g.members.map((m) => el("li", {},
+        el("span", { class: "grow" }, m.leader ? `★ ${m.full_name}` : m.full_name),
+        g.is_leader && m.struggling?.length
+          ? el("span", { class: "peer-units" }, el("small", { class: "muted" }, t("peerHelpWith")),
+              m.struggling.map((u) => el("span", { class: "chip", title: u.title }, `${t("unit")} ${u.number}`)))
+          : null)))));
+  }).catch(() => {});
+  return box;
+}
+
+function renderContestsCard() {
+  if (!state.contests.length) return null;
+  return el("section", { class: "work card contests-card" },
+    el("h2", {}, t("contests")),
+    el("ul", {}, state.contests.map((c) => {
+      const note = c.phase === "running" ? t("contestEndsIn")(clockText(c.ends_at - serverNow()))
+        : c.phase === "upcoming" ? t("contestStartsAt")(new Date((c.starts_at - state.clockOffset) * 1000).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" }))
+        : t("contestEnded");
+      return el("li", {}, el("button", { class: `work-item${c.phase === "ended" ? " done" : ""}`, onclick: () => go(`#contest/${c.id}`) },
+        el("span", { class: `chip ${c.phase === "running" ? "good" : c.exam_mode ? "star" : "accented"}` },
+          c.phase === "running" ? t("contestRunning") : c.exam_mode ? t("contestExam") : t("contests")),
+        el("span", { class: "grow" }, el("strong", {}, c.title),
+          el("small", { class: "muted" }, `${t("contestProblems")(c.problems, c.duration_minutes)} · ${note}`)),
+        el("span", { class: "chip" }, c.phase === "ended" ? t("contestResults") : t("contestOpen"))));
+    })));
+}
+
+function openContest(id) {
+  showView("contest");
+  clearInterval(contest.timer);
+  if (contest.id !== id) { contest.id = id; contest.data = null; contest.error = ""; }
+  loadContest();
+  contest.timer = setInterval(() => {
+    if (state.view !== "contest") { clearInterval(contest.timer); return; }
+    contestTick();
+  }, 1000);
+}
+
+async function loadContest() {
+  const box = $("#contest");
+  try {
+    contest.data = await (await api(`/api/student/contests/${encodeURIComponent(contest.id)}`)).json();
+    state.clockOffset = contest.data.now - Date.now() / 1000;
+    if (contest.data.phase === "ended" && state.exam === contest.id) state.exam = null;
+    renderContest();
+  } catch (err) {
+    clearInterval(contest.timer);
+    const signIn = err.status === 403 && !state.studentToken;
+    fill(box,
+      state.exam ? null : el("a", { class: "back-link", href: "#" }, icon("left"), el("span", {}, t("allUnits"))),
+      el("div", { class: "card intro" },
+        state.exam ? el("p", {}, el("strong", {}, t("contestExamOn"))) : null,
+        el("p", {}, signIn ? t("contestSignIn") : errorText(err)),
+        signIn ? el("button", { class: "btn primary", onclick: () => go("#signin") }, t("signIn")) : null));
+    if (state.exam && !state.studentToken) {
+      // Not signed in during an exam: wait here until it ends.
+      contest.timer = setInterval(async () => {
+        await loadContests();
+        if (!state.exam) { clearInterval(contest.timer); go("#"); }
+      }, 15000);
+    }
+  }
+}
+
+/** Once a second: the countdown; when it reaches zero, ask the server what changed. */
+function contestTick() {
+  const d = contest.data, clock = $("#contest .contest-clock");
+  if (!d || d.phase === "ended") return;
+  const left = (d.phase === "upcoming" ? d.starts_at : d.ends_at) - serverNow();
+  if (clock) clock.textContent = (d.phase === "upcoming" ? t("contestStartsIn") : t("contestEndsIn"))(clockText(left));
+  if (left <= 0 && !contest.busy) { contest.busy = true; loadContest().finally(() => { contest.busy = false; }); }
+  else if (Math.round(serverNow()) % 20 === 0 && !contest.busy) {     // ended early by the teacher?
+    contest.busy = true;
+    api(`/api/student/contests/${encodeURIComponent(contest.id)}`).then((r) => r.json()).then((x) => {
+      if (x.phase !== d.phase) { contest.data = x; if (x.phase === "ended" && state.exam === x.id) state.exam = null; renderContest(); }
+    }).catch(() => {}).finally(() => { contest.busy = false; });
+  }
+}
+
+async function contestAnswer(no, choice) {
+  const d = contest.data;
+  if (contest.busy) return;
+  contest.busy = true; contest.error = "";
+  try {
+    const r = await (await api(`/api/student/contests/${encodeURIComponent(d.id)}/answers`,
+      { method: "POST", body: JSON.stringify({ problem: no, choice }) })).json();
+    const p = d.problem_list[no];
+    if (d.phase === "ended") p.practice = { choice, correct: r.correct };
+    else { p.answered = choice; d.answered += 1; }
+  } catch (err) {
+    contest.error = errorText(err);
+    if (err.status === 409) { contest.busy = false; await loadContest(); return; }   // ended meanwhile, or already answered
+  }
+  contest.busy = false;
+  renderContest();
+}
+
+function renderContest() {
+  const d = contest.data, box = $("#contest");
+  const n = d.problem_list.length || d.problems;
+  const exam = state.exam === d.id;
+  const head = el("div", { class: "page-head contest-head" },
+    el("div", {},
+      el("h1", {}, d.title),
+      el("p", { class: "muted" }, t("contestProblems")(d.problems, d.duration_minutes),
+        d.exam_mode ? el("span", { class: "chip star", style: "margin-left:8px" }, t("contestExam")) : null)),
+    d.phase === "ended" ? null : el("div", { class: "contest-clock", role: "timer" }));
+  const parts = [];
+  if (d.phase === "upcoming") {
+    parts.push(el("div", { class: "card intro" }, el("p", {}, t("contestWait")),
+      d.exam_mode ? el("p", { class: "muted" }, t("contestExamNote")) : null));
+  } else if (d.phase === "running") {
+    parts.push(el("div", { class: "contest-status" },
+      el("strong", {}, t("contestAnswered")(d.answered, n)),
+      el("div", { class: "bar" }, el("i", { style: `width:${(d.answered / n) * 100}%` })),
+      el("p", { class: "muted small" }, t("contestOneAnswer"))));
+    parts.push(...d.problem_list.map((p, no) => problemCard(p, no, d)));
+  } else {
+    const me = d.me;
+    parts.push(el("div", { class: "card contest-result", role: "status" },
+      el("h2", {}, t("contestOver")),
+      me ? el("p", { class: "contest-big" }, t("contestYourPlace")(me.rank, d.standings.length)) : el("p", {}, t("contestNotTaken")),
+      me ? el("p", {}, `${t("contestRightOf")(me.solved, n)} · ${t("contestMinutes")(me.penalty_minutes)}`) : null));
+    if (d.standings.length) {
+      parts.push(el("section", { class: "card contest-standings" }, el("h2", {}, t("contestBoard")),
+        el("ol", {}, d.standings.slice(0, 10).concat(me && me.rank > 10 ? [me] : []).map((s) =>
+          el("li", { class: me && s.student_id === me.student_id ? "me" : "" },
+            el("span", { class: "rank" }, String(s.rank)), el("span", { class: "grow" }, s.name, el("small", { class: "muted" }, ` ${s.class}`)),
+            el("strong", {}, `${s.solved}/${n}`), el("small", { class: "muted" }, t("contestMinutes")(s.penalty_minutes)))))));
+    }
+    parts.push(...d.problem_list.map((p, no) => problemCard(p, no, d)));
+  }
+  fill(box,
+    exam ? el("p", { class: "contest-lock" }, icon("check"), t("contestExamOn"))
+      : el("a", { class: "back-link", href: "#" }, icon("left"), el("span", {}, t("allUnits"))),
+    head, ...parts,
+    contest.error ? el("p", { class: "error", role: "alert" }, contest.error) : null);
+  contestTick();
+}
+
+function problemCard(p, no, d) {
+  const ended = d.phase === "ended";
+  const tried = ended ? p.practice : null;
+  const option = (text, i) => {
+    let cls = "contest-opt";
+    if (!ended && p.answered !== null) cls += i === p.answered ? " picked" : " dim";
+    if (ended) {
+      if (i === p.right) cls += " right";
+      else if (i === p.answered) cls += " wrong";
+      if (tried && i === tried.choice) cls += " tried";
+    }
+    const locked = !ended && p.answered !== null;
+    return el("button", { class: cls, type: "button", disabled: locked, onclick: () => contestAnswer(no, i) },
+      el("span", { class: "contest-letter" }, LETTERS[i]), el("span", {}, inline(text)));
+  };
+  return el("article", { class: "card contest-problem" },
+    el("div", { class: "contest-q" }, el("span", { class: "contest-no" }, p.letter), el("div", {}, inline(p.question))),
+    ended ? el("p", { class: "muted small" }, t("contestPractise")) : null,
+    el("div", { class: "contest-opts" }, p.options.map(option)),
+    !ended && p.answered !== null ? el("p", { class: "q-feedback ok" }, icon("check"), t("contestSaved")) : null,
+    ended ? el("p", { class: `q-feedback ${p.correct ? "ok" : "no"}` },
+      p.answered === null ? t("contestNoAns") : `${t("contestYourAns")}: ${LETTERS[p.answered]} · ${p.correct ? t("contestRight") : t("contestWrong")}`,
+      ` · ${t("contestRightAns")}: ${LETTERS[p.right]}`) : null,
+    tried ? el("p", { class: `q-feedback ${tried.correct ? "ok" : "no"}` }, tried.correct ? t("contestRight") : t("contestWrong")) : null,
+    ended && p.explanation ? el("p", { class: "lq-explain" }, inline(p.explanation)) : null);
+}
+
 // --------------------------------------------------------------------- boot
 function renderStatus() {
   const pill = $("#status"), health = state.health;
@@ -2160,8 +2403,9 @@ async function boot() {
       if (state.studentMode === "signed_in") location.hash = "#signin";
       else if (state.classes.length && !state.classId) location.hash = "#class";
     }
-    if (!state.mustChange) await loadLibrary();
+    if (!state.mustChange) await Promise.all([loadLibrary(), loadContests()]);
     route();
+    setInterval(() => { if (!state.mustChange && state.view !== "contest") loadContests(true); }, 30000);
     state.health = await (await api("/api/health")).json();
     renderStatus();
     $("#staffLink").href = state.health.school_configured ? "/admin" : "#teacher";

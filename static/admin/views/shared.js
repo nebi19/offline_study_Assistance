@@ -37,7 +37,7 @@ export function recall(key) {
 
 /** Class buttons at the top of a screen. */
 export const classTabs = (classes, current, route) =>
-  h("nav", { class: "class-tabs no-print", "aria-label": "Classes" }, classes.map((c) =>
+  h("nav", { class: "class-tabs no-print", "aria-label": "Classes" }, h("span", { class: "tabs-label" }, "Class"), classes.map((c) =>
     h("a", { href: `#/${route}/${c.id}`, class: c.id === current ? "active" : "", "aria-current": c.id === current ? "page" : null }, c.label)));
 
 /** The class from the address, the one used last, or the first. */

@@ -39,6 +39,10 @@ class SchoolContext:
     jobs: ports.JobQueue
     live_games: ports.LiveGameStore
     attendance: ports.AttendanceRepository
+    contests: ports.ContestRepository
+    peer_groups: ports.PeerGroupRepository
+    lesson_plans: ports.LessonPlanRepository
+    lesson_writer: ports.LessonPlanWriter
 
     def log(self, actor: Staff | None, action: str, target_type: str = "", target_id: str = "", **details: object) -> None:
         self.audit.record(actor.id if actor else None, action, target_type, target_id, details, at=self.clock.now())
