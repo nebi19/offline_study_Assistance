@@ -80,33 +80,6 @@ def question_key(text: str) -> str:
     return " ".join(re.sub(r"([^\w\s])", r" \1 ", text).split())
 
 
-# Question packs: approved questions in a file, carried to another school on a USB stick.
-PACK_FORMAT = "studyassistant-question-pack"
-PACK_VERSION = 1
-MAX_PACK = 5000
-
-
-def pack_entry(q: BankQuestion) -> dict:
-    """One question as it travels: no staff ids, nothing about this school's people."""
-    return {"unit_id": q.unit_id, "section_id": q.section_id, "question": q.question, "options": list(q.options),
-            "answer_index": q.answer_index, "explanation": q.explanation, "checked_by": str(q.checked_by),
-            "source": {k: q.source[k] for k in ("unit", "section", "page", "grade") if k in q.source}}
-
-
-def pack_questions(data: object) -> list[dict]:
-    """The question entries of a pack file, after checking it is one."""
-    if not isinstance(data, dict) or data.get("format") != PACK_FORMAT:
-        raise ValidationFailed("This is not a question pack file")
-    if data.get("version") != PACK_VERSION:
-        raise ValidationFailed("This question pack was made by a newer version of the app")
-    questions = data.get("questions")
-    if not isinstance(questions, list):
-        raise ValidationFailed("This question pack has no questions")
-    if len(questions) > MAX_PACK:
-        raise ValidationFailed(f"A question pack can hold at most {MAX_PACK} questions")
-    return [q for q in questions if isinstance(q, dict)]
-
-
 # A quiz built from the bank needs at least this many approved questions.
 MIN_BANK_QUIZ = 3
 BANK_QUIZ_SIZE = 5

@@ -1,10 +1,9 @@
-"""File responses: Excel and CSV tables, question packs and sharing packs."""
+"""File responses: Excel and CSV tables, and sharing packs."""
 
 from __future__ import annotations
 
 import csv
 import io
-import json
 from urllib.parse import quote
 
 from fastapi import Response
@@ -21,11 +20,6 @@ def _headers(filename: str) -> dict[str, str]:
 
 def excel(filename: str, sheets: list[Sheet]) -> Response:
     return Response(write_xlsx(sheets), media_type=XLSX_TYPE, headers=_headers(f"{filename}.xlsx"))
-
-
-def json_file(filename: str, data: object) -> Response:
-    return Response(json.dumps(data, ensure_ascii=False, indent=1).encode("utf-8"), media_type="application/json",
-                    headers=_headers(f"{filename}.json"))
 
 
 def pack_file(filename: str, data: bytes) -> Response:

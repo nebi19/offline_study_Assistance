@@ -117,7 +117,7 @@ const saved = (file) => h("div", { class: "card notice good" },
 
 function openPack() {
   const result = h("div", { class: "pack-result" });
-  const file = h("input", { type: "file", accept: ".studypack", "aria-label": "Pack file", onchange: () => {
+  const file = h("input", { type: "file", accept: ".studypack,.json", "aria-label": "Pack file", onchange: () => {
     const picked = file.files[0];
     result.replaceChildren();
     if (!picked) return;

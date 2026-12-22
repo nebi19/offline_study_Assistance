@@ -171,33 +171,3 @@ def test_questions_are_written_ahead_while_nobody_is_there(svc, people, generato
     bank.set_write_ahead(people["lead"], True)
     generator.replies = [written(1)]
     assert bank.write_ahead(quiet).target == "g7:u2"
-
-
-def test_question_packs_carry_approved_questions_to_another_school(svc, people, clock):
-    from studyassistant.domain.school.question_bank import QuestionStatus
-    from studyassistant.infrastructure.db.engine import SQLiteEngine
-
-    lead, teacher = people["lead"], people["teacher"]
-    for n in range(3):
-        q = svc.question_bank.add(teacher, "g7:u1", QuestionInput(f"What is {n} + {n}?", [str(2 * n + k) for k in range(4)], 0,
-                                                                  section_id="g7:u1:s1.1"))
-        if n < 2:
-            svc.question_bank.review(lead, q.id, True)
-    pack = svc.question_bank.export_pack(teacher)
-    assert [q["question"] for q in pack["questions"]] == ["What is 0 + 0?", "What is 1 + 1?"]   # approved only
-    assert "created_by" not in pack["questions"][0] and pack["questions"][0]["section_id"] == "g7:u1:s1.1"
-    pack["questions"].append({**pack["questions"][0], "unit_id": "g12:u9"})                     # a unit not on this computer
-    pack["questions"].append({**pack["questions"][0], "question": "Broken?", "options": ["1", "1", "2", "3"]})
-
-    other = build_school_services(SQLiteEngine(":memory:"), StaticCatalog([SETS, INTEGERS]), clock=clock, hasher=PlainHasher())
-    _, admin = other.setup.run(SchoolProfile("Kality School", SchoolType.GOVERNMENT), FirstAdmin("Admin", "admin", "admin-pass1"))
-    their_teacher = other.staff.create(admin, "Teacher", "teacher", "temporary1", ["teacher"])
-    with pytest.raises(PermissionDenied):
-        other.question_bank.import_pack(their_teacher, pack, approve=True)       # only reviewers approve
-    report = other.question_bank.import_pack(their_teacher, pack)
-    assert (report.added, report.duplicates, report.unknown_units, report.unusable) == (2, 0, 1, 1)
-    assert {q.status for q in other.question_bank.questions(admin, "g7:u1")[1]} == {QuestionStatus.DRAFT}
-    again = other.question_bank.import_pack(admin, pack, approve=True)
-    assert (again.added, again.duplicates) == (0, 2)
-    with pytest.raises(ValidationFailed, match="not a question pack"):
-        other.question_bank.import_pack(admin, {"questions": []})

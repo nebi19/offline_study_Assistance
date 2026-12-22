@@ -446,17 +446,3 @@ def test_answer_keys_record_who_set_them(client, admin_token):
     [key] = client.get(f"/api/teacher/answer-keys/{UNIT}", headers=h).json()["keys"]
     assert key["set_by"] == "Almaz Tesfaye" and key["updated_at"] > 0
     assert client.get("/api/school/audit", headers=h).json()["entries"][0]["action"] == "answer_key.set"
-
-
-def test_question_pack_download_and_upload(client, admin_token):
-    h = auth(admin_token)
-    unit = "g7-math:u1"
-    q = client.post(f"/api/school/question-bank/units/{unit}/questions", headers=h, json={
-        "question": "What is 2 + 2?", "options": ["4", "5", "6", "7"], "answer_index": 0}).json()
-    client.post(f"/api/school/question-bank/questions/{q['id']}/review", headers=h, json={"approve": True})
-    res = client.get(f"/api/school/question-bank/export?unit_id={unit}", headers=h)
-    assert res.status_code == 200 and "attachment" in res.headers["content-disposition"]
-    assert res.json()["questions"][0]["question"] == "What is 2 + 2?"
-    up = client.post("/api/school/question-bank/import", headers=h, content=res.content)
-    assert up.json() == {"added": 0, "duplicates": 1, "unknown_units": 0, "unusable": 0, "approved": False}
-    assert client.post("/api/school/question-bank/import", headers=h, content=b"not json").status_code == 422

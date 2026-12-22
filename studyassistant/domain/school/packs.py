@@ -19,12 +19,12 @@ from dataclasses import asdict, dataclass
 
 from ..errors import ValidationFailed
 from .lesson_plans import LessonPlan, Step
-from .question_bank import PACK_FORMAT as OLD_QUESTION_PACK
 from .question_bank import BankQuestion
 
 FORMAT = "studyassistant-sharing-pack"
 VERSION = 1
 EXTENSION = "studypack"
+OLD_FORMAT = "studyassistant-question-pack"      # .json files saved before sharing packs existed
 MAX_BYTES = 5 * 1024 * 1024
 MAX_QUESTIONS = 2000
 MAX_PLANS = 100
@@ -131,8 +131,8 @@ def read_content(raw: bytes) -> dict:
     except (ValueError, RecursionError):      # a pack cut short still starts with our format name
         raise ValidationFailed(_DAMAGED if FORMAT.encode() in raw[:200] else _FOREIGN) from None
     found = data.get("format") if isinstance(data, dict) else None
-    if found == OLD_QUESTION_PACK:
-        raise ValidationFailed("This is a question pack. Import it on the Question bank page.")
+    if found == OLD_FORMAT:
+        return _old_content(data)
     if found != FORMAT:
         raise ValidationFailed(_FOREIGN)
     version, content = data.get("version"), data.get("content")
@@ -141,6 +141,21 @@ def read_content(raw: bytes) -> dict:
     if version != VERSION or not isinstance(content, dict) or data.get("checksum") != _checksum(content):
         raise ValidationFailed(_DAMAGED)
     return content
+
+
+def _old_content(data: dict) -> dict:
+    """An older question pack (questions only, no checksum) in today's shape. Its fields are not checked yet."""
+    questions = data.get("questions")
+    if data.get("version") != 1 or not isinstance(questions, list) or not all(isinstance(q, dict) for q in questions):
+        raise ValidationFailed(_DAMAGED)
+
+    def convert(q: dict) -> dict:
+        source = q.get("source") if isinstance(q.get("source"), dict) else {}
+        return {**{k: q.get(k) for k in ("unit_id", "section_id", "question", "options", "answer_index")},
+                "explanation": q.get("explanation") or "", "page": source.get("page")}
+
+    return {"name": "Question pack", "note": "", "author": "", "school": "", "units": [], "plans": [],
+            "questions": [convert(q) for q in questions]}
 
 
 def file_name(name: str) -> str:

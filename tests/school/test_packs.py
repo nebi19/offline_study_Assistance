@@ -224,13 +224,24 @@ def test_damaged_foreign_and_newer_files_are_explained(svc, school, stock):
         (edited(raw, lambda c: None, version="1"), "damaged"), (edited(raw, lambda c: None, version=True, checksum="x"), "damaged"),
         (edited(raw, lambda c: None, content=[]), "damaged"),
         (edited(raw, lambda c: None, version=2, content="?"), "newer version"),
-        (json.dumps(svc.question_bank.export_pack(school["teacher"])).encode(), "Question bank page"),
+        (json.dumps({"format": rules.OLD_FORMAT, "version": 1, "questions": ["?"]}).encode(), "damaged"),
         (b"", "not a sharing pack"), (b"\x89PNG\r\n\xff", "not a sharing pack"), (b"[]", "not a sharing pack"),
         (b"[" * 200_000, "not a sharing pack"), (b"1" * 5000, "not a sharing pack"), (b'{"format": []}', "not a sharing pack"),
         (b" " * (rules.MAX_BYTES + 1), "too large"),
     ]:
         with pytest.raises(ValidationFailed, match=message):
             uploaded_pack(bad)
+
+
+def test_an_older_question_pack_still_opens_and_waits_for_approval(svc, school):
+    old = {"format": rules.OLD_FORMAT, "version": 1, "exported_at": 1.0, "questions": [
+        {"unit_id": "g7:u1", "section_id": "g7:u1:s1.1", "question": "What is 9 + 9?", "options": ["18", "19", "20", "21"],
+         "answer_index": 0, "explanation": "", "checked_by": "calculator", "source": {"unit": "Sets", "page": 4}}]}
+    pack = uploaded_pack(json.dumps(old).encode())
+    report = svc.packs.import_(school["teacher"], pack, PackChoice(["g7:u1"], [], []))
+    assert report.questions == 1
+    (q,) = [q for q in svc.question_bank.questions(school["admin"], "g7:u1")[1] if q.question == "What is 9 + 9?"]
+    assert q.status == "draft" and q.source["page"] == 4
 
 
 @pytest.mark.parametrize("change", [

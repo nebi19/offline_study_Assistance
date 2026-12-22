@@ -148,9 +148,10 @@ can become the administrator. From there the school:
   edit or write their own, and quizzes then open at once. A quiz set as work
   uses only approved questions (at least 3 per unit). While nobody uses the
   app, the AI writes more drafts by itself, up to 10 per unit; reviewers can
-  turn that off. Approved questions can be saved to a **question pack** (a
-  file) and loaded at another school, e.g. by USB stick; they arrive as
-  drafts unless a reviewer loads them;
+  turn that off;
+- shares approved questions and lesson plans with another school as a
+  **sharing pack**, one file to carry on a USB stick. Its questions arrive as
+  drafts, for that school to approve;
 - prints **worksheets** (A4, with a separate answer-key page) from chosen
   textbook exercises, from bank questions of a unit, or as a **mock exam**
   across a whole grade. Weak sections under Insights have a *Print practice*
@@ -202,8 +203,8 @@ needs checking by a native speaker; long explanations are in English).
 laptop whose Wi-Fi hotspot the students join. At setup, choose *A private tutor
 or study group*: no ministry details are asked, and the one account is both
 director and teacher (it can take attendance and enter marks). Such a copy is
-completely separate from any school's; question packs can still move
-questions between them.
+completely separate from any school's; sharing packs can still move
+questions and lesson plans between them.
 
 **Tutoring groups** let a school's teachers also run their own groups (extra
 lessons, revision, students from outside the school). The director turns them
