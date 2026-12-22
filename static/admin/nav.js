@@ -6,7 +6,7 @@ import { h } from "./ui.js";
 // Groups in menu order; each lists its screens in the order a teacher reaches for them.
 export const GROUPS = [
   { id: "home", label: "", paths: ["overview"] },
-  { id: "teach", label: "Teaching", paths: ["learning", "plans", "play", "contests", "worksheets", "groups", "tutoring", "bank"] },
+  { id: "teach", label: "Teaching", paths: ["learning", "questions", "plans", "coverage", "play", "contests", "league", "worksheets", "groups", "tutoring", "bank", "packs"] },
   { id: "students", label: "Students", paths: ["students", "attendance", "atrisk", "awards"] },
   { id: "results", label: "Results", paths: ["marks", "insights", "mastery", "readiness"] },
   { id: "admin", label: "School setup", paths: ["classes", "staff", "years", "school", "system", "data", "audit"] },
@@ -34,6 +34,10 @@ const ICONS = {
   insights: "M4 20V11M10 20V4M16 20v-6M2 20h20",
   mastery: "M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM13.5 13.5H20V20h-6.5z",
   readiness: "M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z",
+  coverage: "M4 5h10M4 12h10M4 19h6M17 5l1.5 1.5L21.5 3.5M17 12l1.5 1.5 3-3",
+  questions: "M4 4h16v12H9l-5 4zM9.5 8.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.7-.9 1.2M12 13.6v.01",
+  league: "M12 3v3M12 18v3M3 12h3M18 12h3M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z",
+  packs: "M4 8l8-4 8 4v9l-8 4-8-4zM4 8l8 4 8-4M12 12v9",
   classes: "M3 21h18M5 21V8l7-5 7 5v13M9.5 21v-5h5v5M10 10h4",
   staff: "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M19 8v6M16 11h6",
   years: "M4 5h16v16H4zM4 10h16M8 3v4M16 3v4M8 14h3M8 17.5h6",

@@ -25,7 +25,11 @@ from ..domain.school.entities import (
 )
 from ..domain.school.gradebook import Cell, Component, MarkSource, SheetStatus
 from ..domain.school.attendance import Entry, Summary
+from ..domain.school.class_questions import Answer, ClassQuestion
 from ..domain.school.contests import Contest, Submission
+from ..domain.school.coverage import Taught
+from ..domain.school.daily_problem import DailyAnswer, DailyProblem
+from ..domain.school.daily_problem import Tally as DailyTally
 from ..domain.school.peer_groups import PeerGroup
 from ..domain.school.lesson_plans import Draft, LessonPlan
 from ..domain.school.report_cards import Remark
@@ -597,3 +601,61 @@ class LessonPlanWriter(Protocol):
     """Writes a first draft of a lesson plan from a textbook section (the AI model)."""
 
     def write(self, section_id: str, period_minutes: int) -> Draft: ...
+
+
+class CoverageRepository(Protocol):
+    """Syllabus coverage: sections taught, and units given their own finish date."""
+
+    def taught(self, class_id: str) -> dict[str, Taught]: ...  # by textbook section
+
+    def mark(self, class_id: str, section_ids: list[str], taught: Taught) -> None: ...  # insert or update
+
+    def unmark(self, class_id: str, section_id: str) -> None: ...
+
+    def finish_dates(self, class_id: str) -> dict[str, date]: ...  # by unit
+
+    def set_finish_date(self, class_id: str, unit_id: str, day: date | None) -> None: ...  # None removes it
+
+
+class ClassQuestionRepository(Protocol):
+    """Questions students ask their teacher, per class or tutoring group."""
+
+    def add(self, question: ClassQuestion) -> None: ...
+
+    def get(self, question_id: str) -> ClassQuestion | None: ...
+
+    def list(self, class_section_id: str) -> list[ClassQuestion]: ...  # oldest first
+
+    def waiting_counts(self, class_ids: list[str]) -> dict[str, int]: ...  # only classes with some waiting
+
+    def give_answer(self, question_id: str, answer: Answer) -> None: ...
+
+    def edit_answer(self, answer: Answer) -> None: ...  # for every question that has it
+
+    def delete(self, question_id: str) -> None: ...
+
+
+class DailyProblemRepository(Protocol):
+    """Daily problem and class league. Days include both ends; replaced problems are left out unless said."""
+
+    def add(self, problem: DailyProblem) -> None: ...
+
+    def on_day(self, grade: str, day: date) -> DailyProblem | None: ...
+
+    def between(self, grade: str, low: date, high: date) -> list[DailyProblem]: ...  # newest first
+
+    def last_used(self, grade: str) -> dict[str, float]: ...  # by bank question; replaced ones too
+
+    def withdraw(self, problem_id: str, at: float) -> bool: ...  # False: somebody has answered it
+
+    def answer(self, problem_id: str, answer: DailyAnswer) -> bool: ...  # False: already answered
+
+    def answer_of(self, problem_id: str, student_id: str) -> DailyAnswer | None: ...
+
+    def has_answers(self, problem_id: str) -> bool: ...
+
+    def days_answered(self, student_id: str | None = None) -> set[date]: ...  # None: by anyone at the school
+
+    def tallies(self, grade: str, class_ids: list[str], low: date, high: date) -> dict[str, DailyTally]:
+        """Per class: the answers of the students who are in it now. Classes without answers are left out."""
+        ...

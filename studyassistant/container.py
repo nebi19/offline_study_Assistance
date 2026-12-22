@@ -34,6 +34,10 @@ from .application.school.mastery import MasteryService
 from .application.school.peer_groups import PeerGroupService
 from .application.school.lesson_plans import LessonPlanService
 from .application.school.readiness import ReadinessService
+from .application.school.coverage import CoverageService
+from .application.school.class_questions import ClassQuestionService
+from .application.school.daily_problem import DailyProblemService
+from .application.school.packs import PackService
 from .application.school.tutoring import TutoringService
 from .infrastructure.backups import BackupStore
 from .infrastructure.curriculum_catalog import StaticCatalog
@@ -44,6 +48,9 @@ from .infrastructure.school.attendance import SqlAttendanceRepository
 from .infrastructure.school.contests import SqlContestRepository
 from .infrastructure.school.peer_groups import SqlPeerGroupRepository
 from .infrastructure.school.lesson_plans import SqlLessonPlanRepository
+from .infrastructure.school.coverage import SqlCoverageRepository
+from .infrastructure.school.class_questions import SqlClassQuestionRepository
+from .infrastructure.school.daily_problem import SqlDailyProblemRepository
 from .infrastructure.question_generator import NoGenerator, NoLessonPlanWriter
 from .infrastructure.school import repositories as repo
 from .infrastructure.school.activity import SqlActivityRepository
@@ -75,6 +82,10 @@ class SchoolServices:
     peer_groups: PeerGroupService
     lesson_plans: LessonPlanService
     readiness: ReadinessService
+    coverage: CoverageService
+    class_questions: ClassQuestionService
+    daily_problem: DailyProblemService
+    packs: PackService
     early_warning: EarlyWarningService
     mistakes: MistakesService
     gradebook: GradebookService
@@ -114,6 +125,9 @@ def build_school_context(db: SQLiteEngine, catalog: CurriculumCatalog | None = N
         peer_groups=SqlPeerGroupRepository(db),
         lesson_plans=SqlLessonPlanRepository(db),
         lesson_writer=NoLessonPlanWriter(),
+        coverage=SqlCoverageRepository(db),
+        class_questions=SqlClassQuestionRepository(db),
+        daily_problem=SqlDailyProblemRepository(db),
     )
     parts.update(overrides)
     return SchoolContext(**parts)  # type: ignore[arg-type]
@@ -128,6 +142,7 @@ def build_school_services(
     gradebook = GradebookService(ctx)
     student_auth = StudentAuthService(ctx)
     mastery = MasteryService(ctx)
+    learning = LearningService(ctx)
     return SchoolServices(
         setup=SetupService(ctx),
         auth=AuthService(ctx),
@@ -136,7 +151,7 @@ def build_school_services(
         audit=AuditService(ctx),
         students=StudentService(ctx),
         student_auth=student_auth,
-        learning=LearningService(ctx),
+        learning=learning,
         question_bank=question_bank,
         live_quiz=LiveQuizService(ctx, question_bank),
         insights=InsightsService(ctx),
@@ -151,6 +166,10 @@ def build_school_services(
         peer_groups=PeerGroupService(ctx, mastery),
         lesson_plans=LessonPlanService(ctx),
         readiness=ReadinessService(ctx),
+        coverage=CoverageService(ctx),
+        class_questions=ClassQuestionService(ctx, learning),
+        daily_problem=DailyProblemService(ctx),
+        packs=PackService(ctx),
         early_warning=EarlyWarningService(ctx, gradebook),
         mistakes=MistakesService(ctx),
         system=SystemService(ctx),

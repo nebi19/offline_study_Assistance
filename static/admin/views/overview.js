@@ -3,6 +3,7 @@ import { language, tr } from "../i18n.js";
 import { ecLabel, h, pageHead } from "../ui.js";
 import { icon } from "../nav.js";
 import { stat } from "./insights.js";
+import { waitingNotice } from "./questions.js";
 import { ago, currentYear, myClasses, percent, periodPicker, periodQuery, printPages } from "./shared.js";
 
 // The jobs people come here to do, most frequent first. Six at most, so the choice stays quick.
@@ -47,10 +48,11 @@ export async function renderOverview() {
     );
   }
   const rich = classes.length && classes.length <= MAX_CLASS_CARDS;
-  const [cards, week, school_] = await Promise.all([
+  const [cards, week, school_, questions] = await Promise.all([
     rich ? Promise.all(classes.map(classToday)) : null,
     can("overview.view") && classes.length ? weekCard() : null,
     can("overview.view") && classes.length ? schoolPanel(year) : null,
+    waitingNotice(),
   ]);
   const todo = steps.some(([, , done]) => !done);
   const day = cards?.find((c) => c.day)?.day;
@@ -65,6 +67,7 @@ export async function renderOverview() {
       h("p", { class: "muted small" }, "Do these in order. Each step opens the page where it is done."),
       h("ol", { class: "checklist" }, steps.map(([label, href, done]) =>
         h("li", { class: done ? "done" : "" }, h("a", { href }, label), done ? h("span", { class: "chip good" }, "Done") : null)))) : null,
+    questions,
     actions.length ? h("section", { "aria-labelledby": "quick-title" },
       h("h2", { class: "section-title", id: "quick-title" }, "What would you like to do?"),
       h("div", { class: "quick-actions" }, actions.map(([ico, label, hint, href]) =>

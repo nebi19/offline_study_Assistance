@@ -47,14 +47,15 @@ export function pickClass(classes, wanted) {
   return classes.find((c) => c.id === id);
 }
 
-/** Fetch a file with the staff token and hand it to the browser to save. */
-export async function download(path) {
-  const res = await api(path, { raw: true });
+/** Fetch a file with the staff token and hand it to the browser to save. Returns its name. */
+export async function download(path, options = {}) {
+  const res = await api(path, { ...options, raw: true });
   const name = decodeURIComponent(/filename\*=UTF-8''([^;]+)/.exec(res.headers.get("content-disposition") || "")?.[1]
     || /filename="?([^";]+)/.exec(res.headers.get("content-disposition") || "")?.[1] || "download");
   const url = URL.createObjectURL(await res.blob());
   h("a", { href: url, download: name }).click();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
+  return name;
 }
 
 /** Report period: whole year, a term, or chosen days. Kept while the page is open. */

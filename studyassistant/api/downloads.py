@@ -1,4 +1,4 @@
-"""File responses: Excel and CSV tables."""
+"""File responses: Excel and CSV tables, question packs and sharing packs."""
 
 from __future__ import annotations
 
@@ -26,6 +26,10 @@ def excel(filename: str, sheets: list[Sheet]) -> Response:
 def json_file(filename: str, data: object) -> Response:
     return Response(json.dumps(data, ensure_ascii=False, indent=1).encode("utf-8"), media_type="application/json",
                     headers=_headers(f"{filename}.json"))
+
+
+def pack_file(filename: str, data: bytes) -> Response:
+    return Response(data, media_type="application/octet-stream", headers=_headers(filename))
 
 
 def csv_file(filename: str, sheet: Sheet) -> Response:

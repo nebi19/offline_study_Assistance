@@ -27,16 +27,18 @@ class SqlPrivacyRepository:
             # Activity tables from before accounts existed have no foreign key to students.
             for table in ("questions", "quiz_attempts", "exercise_attempts"):
                 self.db.execute(f"DELETE FROM {table} WHERE student_id = ?", (student_id,))
-            # Enrolments, sessions, visits, progress and marks go with the student (ON DELETE CASCADE).
+            # Enrolments, sessions, visits, progress, marks and questions for the teacher go with the student (ON DELETE CASCADE).
             self.db.execute("DELETE FROM students WHERE id = ?", (student_id,))
 
     def forget_activity_before(self, at: float) -> int:
         count = 0
         with self.db.transaction():
-            for table, column in (("questions", "asked_at"), ("quiz_attempts", "submitted_at"), ("exercise_attempts", "checked_at")):
+            for table, column in (("questions", "asked_at"), ("class_questions", "asked_at"), ("quiz_attempts", "submitted_at"),
+                                  ("exercise_attempts", "checked_at")):
                 count += self.db.execute(
                     f"UPDATE {table} SET student_id = NULL WHERE student_id IS NOT NULL AND {column} < ?", (at,)).rowcount
             count += self.db.execute("DELETE FROM section_progress WHERE completed_at < ?", (at,)).rowcount
+            count += self.db.execute("DELETE FROM daily_answers WHERE answered_at < ?", (at,)).rowcount
             count += self.db.execute("DELETE FROM lab_visits WHERE last_seen_at < ?", (at,)).rowcount
         return count
 

@@ -25,6 +25,10 @@ import { renderTutoring } from "./views/tutoring.js";
 import { renderContests } from "./views/contests.js";
 import { renderMastery } from "./views/mastery.js";
 import { renderReadiness } from "./views/readiness.js";
+import { renderCoverage } from "./views/coverage.js";
+import { renderQuestions } from "./views/questions.js";
+import { renderLeague } from "./views/league.js";
+import { renderPacks } from "./views/packs.js";
 import { renderGroups } from "./views/groups.js";
 import { renderPlans } from "./views/plans.js";
 import { renderData, renderSystem } from "./views/system.js";
@@ -46,6 +50,10 @@ const ROUTES = [
   { path: "worksheets", label: "Worksheets", render: renderWorksheets, show: () => can("units.manage") },
   { path: "play", label: "Live quiz", render: renderLiveQuiz, show: () => can("units.manage") },
   { path: "contests", label: "Contests", render: renderContests, show: () => can("units.manage") },
+  { path: "coverage", label: "Syllabus coverage", render: renderCoverage, show: () => can("units.manage") || can("insights.view") },
+  { path: "questions", label: "Student questions", render: renderQuestions, show: () => can("units.manage") },
+  { path: "league", label: "Daily problem & league", render: renderLeague, show: () => can("units.manage") || can("insights.view") },
+  { path: "packs", label: "Sharing packs", render: renderPacks, show: () => can("units.manage") },
   { path: "tutoring", label: "Tutoring groups", render: renderTutoring, show: () => can("units.manage") && !!session.school?.settings?.tutoring_allowed },
   { path: "bank", label: "Question bank", render: renderBank, show: () => can("units.manage") || can("question_bank.approve") },
   { path: "students", label: "Students", render: renderStudents, show: () => can("students.manage") || can("insights.view") || can("students.print_cards") },

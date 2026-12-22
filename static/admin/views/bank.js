@@ -102,6 +102,7 @@ function questionCard(q, n, unit, reviewer, refresh) {
     h("div", { class: "meta" },
       h("span", { class: "chip" }, CHECKED[q.checked_by] || q.checked_by),
       q.source?.section ? h("span", { class: "muted small" }, `§ ${q.source.section}${q.source.page ? ` · p. ${q.source.page}` : ""}`) : null,
+      q.source?.pack ? h("span", { class: "chip" }, h("span", {}, "From pack:"), ` ${q.source.pack}`) : null,
       h("span", { class: "grow" }),
       editable ? h("button", { class: "link", onclick: () => mountEdit() }, "Edit") : null,
       reviewer && q.status !== "rejected" ? h("button", { class: "btn", onclick: (e) => review(e.target, false) }, "Reject") : null,

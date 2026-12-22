@@ -30,6 +30,10 @@ from .api.routers import contests as contest_routes
 from .api.routers import mastery as mastery_routes
 from .api.routers import lesson_plans as lesson_plan_routes
 from .api.routers import readiness as readiness_routes
+from .api.routers import coverage as coverage_routes
+from .api.routers import class_questions as class_questions_routes
+from .api.routers import daily_problem as daily_problem_routes
+from .api.routers import packs as packs_routes
 from .api.routers import awards as awards_routes
 from .api.routers import highlights as highlights_routes
 from .api.routers import gradebook as gradebook_routes
@@ -213,6 +217,12 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
     app.include_router(lesson_plan_routes.router)
     app.include_router(readiness_routes.router)
     app.include_router(readiness_routes.student_router)
+    app.include_router(coverage_routes.router)
+    app.include_router(class_questions_routes.router)
+    app.include_router(class_questions_routes.student_router)
+    app.include_router(daily_problem_routes.router)
+    app.include_router(daily_problem_routes.student_router)
+    app.include_router(packs_routes.router)
     app.include_router(gradebook_routes.router)
     app.include_router(system_routes.router)
     app.include_router(system_routes.data_router)

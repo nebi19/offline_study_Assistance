@@ -601,3 +601,103 @@ textarea { background: var(--surface); border: 1px solid var(--line-strong); bor
 .ready-unit { display: inline-block; margin: 0 4px 2px 0; padding: 1px 6px; border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid var(--line); font-size: .8rem; white-space: nowrap; }
 .ready-table td { vertical-align: middle; }
 @media print { .ready-tile, .ready-chip { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+
+/* ---------- Syllabus coverage ---------- */
+.cov-chip { display: inline-block; padding: 2px 12px; border-radius: 999px; font-size: .85rem; font-weight: 600; white-space: nowrap; border: 1px solid var(--line); background: var(--surface-2); color: var(--text-2); }
+.cov-chip.behind { background: var(--warn-soft); border-color: var(--warn-line); color: var(--warn); }
+.cov-chip.on_track, .cov-chip.ahead { background: var(--good-soft); border-color: var(--good-line); color: var(--good); }
+.cov-bar { display: inline-block; position: relative; width: 120px; height: 10px; border-radius: 5px; background: var(--surface-2); border: 1px solid var(--line-strong); vertical-align: middle; }
+.cov-bar i { display: block; height: 100%; border-radius: 5px; background: var(--primary); }
+.cov-bar b { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--text); }
+.cov-table td:first-child { font-weight: 600; }
+.card + p.cov-note { margin-top: 12px; }
+.cov-summary { display: grid; gap: 12px; }
+.cov-summary .cov-bar { width: 100%; height: 14px; }
+.cov-numbers { gap: 4px 24px; }
+.cov-unit { padding: 16px 20px; }
+.cov-unit header { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+.cov-unit header .grow { flex: 1 1 240px; }
+.cov-unit h2 { margin: 0; font-size: 1.1rem; }
+.cov-list { list-style: none; margin: 10px 0 0; padding: 0; }
+.cov-unit.folded .cov-list { display: none; }
+.cov-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; border-top: 1px solid var(--line); padding: 2px 0; }
+.cov-tick { flex: 1 1 260px; display: flex; gap: 12px; align-items: center; min-height: 48px; padding: 6px 4px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; border-radius: var(--radius-sm); }
+.cov-tick:hover:enabled { background: var(--surface-2); }
+.cov-tick:disabled { cursor: default; }
+.cov-box { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border: 2px solid var(--line-strong); border-radius: 7px; font-weight: 700; }
+.cov-list .taught .cov-box { background: var(--good); border-color: var(--good); color: var(--surface); }
+.cov-when { display: flex; flex-wrap: wrap; gap: 0 14px; align-items: center; }
+@media (max-width: 560px) {
+  .cov-unit { padding: 14px; }
+  .cov-when { flex-basis: 100%; padding: 0 0 6px 44px; }
+  .cov-table td, .cov-table th { padding: 8px; }
+  .cov-table .cov-bar { display: block; width: 56px; margin-bottom: 6px; }
+  .cov-table .cov-chip { white-space: normal; border-radius: 12px; }
+}
+@media print {
+  .cov-unit { padding: 6px 0; border: 0; }
+  .cov-unit.folded .cov-list { display: block; }
+  .cov-tick { min-height: 0; padding: 2px 0; }
+  .cov-box { width: 16px; height: 16px; border-width: 1px; font-size: .8rem; }
+  .cov-list .taught .cov-box { background: none; color: #000; }
+  .cov-bar, .cov-bar *, .cov-chip { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+/* (end: Syllabus coverage) */
+
+/* ---------- Questions for the teacher ---------- */
+.asked-lesson { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; margin-bottom: 4px; }
+.asked-list { list-style: none; margin: 0; padding: 0; }
+.asked-list li { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-start; padding: 12px 0; border-top: 1px solid var(--line); }
+.asked-list .grow { flex: 1 1 200px; }
+.asked-list:last-child li:last-child { padding-bottom: 0; }
+.asked-text { white-space: pre-line; overflow-wrap: anywhere; }
+.asked-actions { display: flex; gap: 14px; align-items: center; margin-left: auto; }
+.asked-answer { display: grid; gap: 10px; padding: 12px 14px; border-left: 4px solid var(--good); border-radius: var(--radius-sm); background: var(--surface-2); }
+.asked-quotes { margin: 0; padding: 10px 14px 10px 30px; max-height: 30vh; overflow-y: auto; border-radius: var(--radius-sm); background: var(--surface-2); }
+.asked-bar { position: sticky; bottom: 12px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; box-shadow: var(--shadow-lg); border-color: var(--primary); padding: 12px 18px; }
+.asked-bar[hidden] { display: none; }
+.asked-more { margin-top: 16px; }
+.asked-notice { display: grid; gap: 10px; border-left-color: var(--primary); }
+.asked-box { width: 100%; font: inherit; color: inherit; }
+.asked-hint { margin: -6px 0 12px; }
+/* (end: Questions for the teacher) */
+
+/* ---------- Daily problem and class league ---------- */
+.league-grade { margin-bottom: 26px; }
+.league-grade > h2 { margin-bottom: 10px; }
+.league-grade h3 { font-size: 1.05rem; margin: 0 0 10px; }
+.league-cols { display: grid; gap: 16px; align-items: start; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+.league-cols > .card { margin: 0; }
+.league-q { font-size: 1.1rem; font-weight: 600; margin: 6px 0 10px; overflow-wrap: anywhere; }
+.league-opts { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
+.league-opts li { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); overflow-wrap: anywhere; }
+.league-opts li.right { background: var(--good-soft); border-color: var(--good-line); }
+.league-opts .chip { margin-left: auto; }
+.league-facts { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 12px 0; }
+.league-grade .league-table th { white-space: normal; }
+.league-grade .league-table td { min-width: 0; }
+.league-recent { margin-top: 16px; }
+.league-recent h3 { padding: 16px 16px 0; }
+.league-recent .nowrap { white-space: nowrap; }
+@media (max-width: 900px) { .league-cols { grid-template-columns: minmax(0, 1fr); } }
+/* (end: Daily problem and class league) */
+
+/* ---------- Sharing packs ---------- */
+.pack-form textarea { width: 100%; }
+.pack-form .notice, .pack-result, .packs input[type=file] { margin-top: 16px; }
+.packs .grid2 { margin-top: 14px; }
+.pack-unit { padding: 6px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.pack-unit:last-of-type { border-bottom: 0; }
+.pack-unit details { margin: 0 0 8px 30px; }
+.pack-unit summary { cursor: pointer; font-size: .88rem; font-weight: 600; color: var(--primary); padding: 6px 0; }
+.pack-questions { max-height: 340px; overflow-y: auto; padding-right: 8px; }
+.pack-counts { display: inline-flex; flex-wrap: wrap; gap: 2px 14px; }
+.pack-why { margin: 0 0 8px 30px; color: var(--warn); }
+.pack-total { font-size: 1.05rem; margin: 12px 0; }
+.pack-note { white-space: pre-line; overflow-wrap: anywhere; }
+.pack-file { overflow-wrap: anywhere; }
+.packs .consent { margin-top: 10px; }
+.packs .consent ul { margin: 6px 0 0; }
+.packs input[type=file] { max-width: 100%; }
+.packs input:disabled { cursor: not-allowed; }
+/* (end: Sharing packs) */

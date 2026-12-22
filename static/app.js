@@ -99,6 +99,18 @@ const TEXT = {
     contestMinutes: (m) => `${m} min`, contestRight: "Right!", contestWrong: "Not right",
     peerTitle: (n) => `Your 1-to-5 group (group ${n})`, peerYouLead: "You lead this group. Help your classmates with the units below.",
     peerLeader: (name) => `Your leader: ${name}`, peerHelpWith: "Help with:",
+    // Questions for the teacher (en)
+    tqAsk: "Ask your teacher", tqStuck: "Is something in this lesson not clear?", tqTitle: "Questions for your teacher",
+    tqReadFirst: "Your teacher already answered these. Read them first:", tqLabel: "Write your question",
+    tqPrivacy: "Your teacher sees your name. Your classmates do not.", tqSend: "Send", tqCancel: "Cancel",
+    tqSent: "Your question was sent. The answer will be on your home page.", tqClose: "Close", tqLeft: (n) => `${n} letters left`,
+    tqWaiting: "Waiting", tqAnswered: "Answered", tqDelete: "Delete", tqDeleteSure: "Delete this question?",
+    tqMine: "My questions", tqClass: "From your class", tqTeacher: "Your teacher:", tqOnlyYou: "Only you see this answer",
+    // Daily problem and class league (en)
+    dpTitle: "Problem of the day", dpOnce: "You have one answer. Think first, then tap.", dpDays: (n) => `${n} ${n === 1 ? "day" : "days"} in a row`,
+    dpRight: "Right!", dpWrong: "Not this time. Well done for trying!", dpPoints: (n) => `+${n} ${n === 1 ? "point" : "points"} for your class`,
+    dpTomorrow: "A new problem comes tomorrow.", dpChanged: "The problem changed while your page was open. Here is today's problem.",
+    dpLeague: "Class league", dpWeek: "This week", dpTerm: "This term", dpAverage: "points per student", dpTookPart: (a, b) => `${a} of ${b} students took part`,
     rdTitle: "Grade 8 exam", rdDays: (n) => `${n} days to the Grade 8 exam`, rdTomorrow: "The exam is tomorrow", rdToday: "The exam is today",
     rdReady: "Ready", rdAlmost: "Almost", rdNotYet: "Not yet", rdTooLittle: "Practise more",
     rdTooLittleNote: "Practise more units so we can tell how ready you are.", rdScore: "Readiness",
@@ -202,6 +214,18 @@ const TEXT = {
     contestMinutes: (m) => `${m} ደቂቃ`, contestRight: "ትክክል!", contestWrong: "ትክክል አይደለም",
     peerTitle: (n) => `የእርስዎ 1 ለ 5 ቡድን (ቡድን ${n})`, peerYouLead: "እርስዎ የዚህ ቡድን መሪ ነዎት። የክፍል ጓደኞችዎን ከታች ባሉት ምዕራፎች ይርዷቸው።",
     peerLeader: (name) => `መሪዎ፦ ${name}`, peerHelpWith: "እርዳታ በ፦",
+    // Questions for the teacher (am)
+    tqAsk: "መምህርዎን ይጠይቁ", tqStuck: "በዚህ ትምህርት ውስጥ ግልጽ ያልሆነ ነገር አለ?", tqTitle: "ለመምህርዎ የቀረቡ ጥያቄዎች",
+    tqReadFirst: "ለእነዚህ ጥያቄዎች መምህርዎ መልስ ሰጥተዋል። መጀመሪያ ያንብቧቸው፦", tqLabel: "ጥያቄዎን ይጻፉ",
+    tqPrivacy: "መምህርዎ ስምዎን ያያሉ። የክፍል ጓደኞችዎ ግን አያዩትም።", tqSend: "ላክ", tqCancel: "ተመለስ",
+    tqSent: "ጥያቄዎ ተልኳል። መልሱን በመነሻ ገጽዎ ላይ ያገኙታል።", tqClose: "ዝጋ", tqLeft: (n) => `${n} ፊደላት ቀርተዋል`,
+    tqWaiting: "መልስ በመጠበቅ ላይ", tqAnswered: "ተመልሷል", tqDelete: "ሰርዝ", tqDeleteSure: "ይህ ጥያቄ ይሰረዝ?",
+    tqMine: "የእኔ ጥያቄዎች", tqClass: "ከክፍልዎ", tqTeacher: "መምህርዎ፦", tqOnlyYou: "ይህን መልስ የሚያዩት እርስዎ ብቻ ነዎት",
+    // Daily problem and class league (am)
+    dpTitle: "የዕለቱ ጥያቄ", dpOnce: "አንድ ጊዜ ብቻ ነው የሚመልሱት። መጀመሪያ ያስቡ፣ ከዚያ ይንኩ።", dpDays: (n) => `${n} ተከታታይ ${n === 1 ? "ቀን" : "ቀናት"}`,
+    dpRight: "ትክክል!", dpWrong: "ለዛሬ አልተሳካም። ስለሞከሩ ጎበዝ!", dpPoints: (n) => `ለክፍልዎ +${n} ነጥብ`,
+    dpTomorrow: "አዲስ ጥያቄ ነገ ይመጣል።", dpChanged: "ገጽዎ ክፍት እያለ ጥያቄው ተቀይሯል። የዛሬው ጥያቄ ይኸውና።",
+    dpLeague: "የክፍሎች ሊግ", dpWeek: "በዚህ ሳምንት", dpTerm: "በዚህ ወሰነ ትምህርት", dpAverage: "ነጥብ በተማሪ", dpTookPart: (a, b) => `ከ${b} ተማሪዎች ${a} ተሳትፈዋል`,
     rdTitle: "የ8ኛ ክፍል ፈተና", rdDays: (n) => `ለ8ኛ ክፍል ፈተና ${n} ቀናት ቀርተዋል`, rdTomorrow: "ፈተናው ነገ ነው", rdToday: "ፈተናው ዛሬ ነው",
     rdReady: "ዝግጁ ነዎት", rdAlmost: "ተቃርበዋል", rdNotYet: "ገና ነው", rdTooLittle: "ተጨማሪ ይለማመዱ",
     rdTooLittleNote: "ምን ያህል ዝግጁ እንደሆኑ ለማወቅ ተጨማሪ ምዕራፎችን ይለማመዱ።", rdScore: "ዝግጁነት",
@@ -642,7 +666,9 @@ function renderHome() {
   fill(box,
     renderLiveEntry(),
     renderContestsCard(),
+    renderDailyCard(),
     renderWork(),
+    renderQuestionsCard(),
     renderReadinessCard(),
     renderPeerGroup(),
     renderAwards(),
@@ -1033,6 +1059,7 @@ function renderReader() {
         el("button", { class: "chip", style: "border:0", onclick: () => { $("#question").value = t("explain")(sec.title); go(unitHash(unit.id, "ask")); } },
           icon("chat"), t("askAbout")))),
     el("div", { class: "content" }, parseSection(sec.pages).map(renderBlock)),
+    state.studentToken ? el("div", { class: "ask-teacher-row" }, el("span", {}, t("tqStuck")), askTeacherButton("btn", unit, sec)) : null,
     end,
     next ? null : el("div", { class: "card finish" },
       el("div", { class: "emoji", "aria-hidden": "true" }, "🎉"),
@@ -1160,7 +1187,8 @@ function renderCards() {
       el("button", { class: "btn big", type: "button", disabled: i === 0, onclick: () => move(i - 1) }, icon("left"), el("span", {}, t("back"))),
       el("button", { class: "link", type: "button", onclick: () => { $("#question").value = t("explain")((card.context || sec.title).replace(/^[\dA-Z.]+\s+/, "")); go(unitHash(unit.id, "ask")); } },
         icon("chat"), el("span", {}, t("askCard"))),
-      forward)));
+      forward),
+    askTeacherButton("link ask-teacher-card", unit, sec)));
   updateReadProgress();
 }
 
@@ -1357,7 +1385,11 @@ $("#askForm").addEventListener("submit", async (e) => {
         } else if (ev.type === "token") {
           show(text + ev.text);
         } else if (ev.type === "done") {
-          if (!ev.answered) answer.classList.add("not-found");
+          if (!ev.answered) {
+            answer.classList.add("not-found");
+            const button = askTeacherButton("btn s", unitById(unitId), state.section, question);
+            if (button) answer.append(button);
+          }
           else if (state.unitId === unitId && text.trim()) state.chat.push({ question, answer: text.trim().slice(0, 2500) });
           $("#newChatBtn").hidden = !state.chat.length;
         } else if (ev.type === "error") {
@@ -1971,7 +2003,7 @@ async function startSession(session, password = "") {
   sessionStorageSet("noClass", "");
   state.cardPassword = password;            // so the first password change does not ask for it again
   if (state.mustChange) { go("#password"); return; }
-  await loadLibrary();
+  await Promise.all([loadLibrary(), loadContests()]);      // an exam held for whoever was here before may not be theirs
   go("#");
 }
 
@@ -2251,6 +2283,176 @@ function renderReadinessCard() {
   }).catch(() => {});
   return box;
 }
+
+// ----- Questions for the teacher
+let teacherAnswers = null;      // { token, data }: the last answer from the server, so the card does not jump on a redraw
+
+function renderQuestionsCard() {
+  if (!state.studentToken || state.exam) return null;
+  const box = el("div", {}), token = state.studentToken;
+  const draw = (data) => fill(box, questionsCard(data, load));
+  const load = () => api("/api/student/questions").then((r) => r.json())
+    .then((data) => { teacherAnswers = { token, data }; draw(data); }).catch(() => {});
+  if (teacherAnswers?.token === token) draw(teacherAnswers.data);
+  load();
+  return box;
+}
+
+function questionsCard(d, reload) {
+  const mine = [...d.waiting.map((q) => waitingItem(q, reload)), ...d.answered.map(answerItem)];
+  if (!mine.length && !d.from_class.length) return null;
+  const part = (title, items) => (items.length ? [el("h3", {}, title), el("ul", {}, items)] : null);
+  return el("section", { class: "work card teacher-q" }, el("h2", {}, t("tqTitle")),
+    part(t("tqMine"), mine), part(t("tqClass"), d.from_class.map(answerItem)));
+}
+
+/** "1.2 Relations", opening that lesson when the class can still read it. */
+function questionPlace({ unit, section }) {
+  if (!unit) return null;
+  const label = section ? secLabel(section) : `${t("unit")} ${unit.number}: ${unit.title}`;
+  return unitById(unit.id)
+    ? el("a", { class: "teacher-q-place", href: unitHash(unit.id, "lessons", section?.id) }, label)
+    : el("span", { class: "teacher-q-place muted" }, label);
+}
+
+function waitingItem(q, reload) {
+  const remove = async () => {
+    if (!window.confirm(t("tqDeleteSure"))) return;
+    try { await api(`/api/student/questions/${encodeURIComponent(q.id)}`, { method: "DELETE" }); } catch { /* answered meanwhile: shown below */ }
+    reload();
+  };
+  return el("li", {},
+    el("div", { class: "teacher-q-top" }, questionPlace(q), el("span", { class: "chip" }, t("tqWaiting"))),
+    el("p", { class: "teacher-q-text" }, q.text),
+    el("button", { class: "link", type: "button", onclick: remove }, t("tqDelete")));
+}
+
+function answerItem(a) {
+  return el("li", {},
+    el("div", { class: "teacher-q-top" }, questionPlace(a), el("span", { class: "chip good" }, t("tqAnswered"))),
+    a.questions.map((text) => el("p", { class: "teacher-q-text" }, text)),
+    el("div", { class: "teacher-q-answer" }, el("small", {}, t("tqTeacher")), el("p", {}, a.answer)),
+    a.whole_class ? null : el("small", { class: "muted" }, t("tqOnlyYou")));
+}
+
+/** Opens the box to write to the teacher; only for students who signed in. */
+function askTeacherButton(cls, unit, section, text = "") {
+  if (!state.studentToken) return null;
+  return el("button", { class: cls, type: "button", onclick: () => openAskTeacher(unit, section, text) }, icon("user"), t("tqAsk"));
+}
+
+/** A box to write to the teacher, with what was already answered about this lesson above it. */
+async function openAskTeacher(unit, section, text) {
+  const query = section ? `?section_id=${encodeURIComponent(section.id)}` : "";
+  let about = { answered: [], length: [5, 500] };
+  try {
+    about = await (await api(`/api/student/questions/about/${encodeURIComponent(unit.id)}${query}`)).json();
+  } catch (err) { if ([401, 409].includes(err.status)) return; /* signed out, or an exam began: api() moves on */ }
+  const [min, max] = about.length;
+  const input = el("textarea", { id: "teacherQuestion", rows: 4, required: true, minlength: min, maxlength: max });
+  const left = el("small", { class: "muted" }), error = el("p", { class: "error", role: "alert" });
+  const count = () => { left.textContent = t("tqLeft")(max - input.value.length); };
+  input.value = text.slice(0, max);
+  input.addEventListener("input", count);
+  count();
+  const send = el("button", { class: "btn primary", type: "submit" }, icon("send"), t("tqSend"));
+  const close = () => dialog.close();
+  const form = el("form", { onsubmit: async (e) => {
+    e.preventDefault();
+    send.disabled = true;
+    error.textContent = "";
+    try {
+      await api("/api/student/questions", { method: "POST",
+        body: JSON.stringify({ unit_id: unit.id, section_id: section?.id || null, text: input.value.trim() }) });
+      fill(dialog, el("p", { role: "status" }, t("tqSent")),
+        el("div", { class: "actions" }, el("button", { class: "btn primary", type: "button", onclick: close }, t("tqClose"))));
+    } catch (err) {
+      if (err.status === 401 || state.exam) close();
+      error.textContent = errorText(err);
+      send.disabled = false;
+    }
+  } },
+    el("label", { for: "teacherQuestion" }, t("tqLabel")), input, left,
+    el("p", { class: "muted" }, t("tqPrivacy")), error,
+    el("div", { class: "actions" }, el("button", { class: "btn", type: "button", onclick: close }, t("tqCancel")), send));
+  const dialog = el("dialog", { class: "teacher-q ask-teacher" },
+    el("h2", {}, t("tqAsk")),
+    el("p", { class: "muted" }, section ? secLabel(section) : `${t("unit")} ${unit.number}: ${unit.title}`),
+    about.answered.length ? el("div", { class: "teacher-q-before" }, el("p", {}, el("strong", {}, t("tqReadFirst"))),
+      el("ul", {}, about.answered.map(answerItem))) : null,
+    form);
+  dialog.addEventListener("close", () => dialog.remove());
+  dialog.addEventListener("click", (e) => { if (e.target.closest("a")) close(); });   // a link to a lesson
+  if (document.querySelector("dialog.ask-teacher")) return;        // pressed twice while loading
+  document.body.append(dialog);
+  dialog.showModal();
+  if (!about.answered.length) input.focus();
+}
+// (end: Questions for the teacher)
+
+// ----- Daily problem and class league
+/** A signed-in student's problem of the day, answered once, and how their class is doing in the league. */
+function renderDailyCard() {
+  if (!state.studentToken || state.exam) return null;
+  const box = el("div", {});
+  const load = async (note) => {
+    const { problem: d } = await (await api("/api/student/league")).json();
+    if (d) draw(d, note); else fill(box);
+  };
+  const send = async (d, choice) => {
+    box.querySelectorAll(".contest-opt").forEach((b) => { b.disabled = true; });
+    try {
+      draw((await (await api("/api/student/league/answer", { method: "POST", body: JSON.stringify({ problem_id: d.id, choice }) })).json()).problem);
+    } catch (err) {
+      // 409: a new day has started, or it was answered on another device. Show how things are now.
+      if (err.status === 409) await load(t("dpChanged")).catch(() => {});
+      else draw(d, errorText(err));
+    }
+  };
+  const draw = (d, note) => fill(box, el("section", { class: "work card daily" },
+    el("div", { class: "daily-head" }, el("h2", {}, t("dpTitle")),
+      d.streak ? el("span", { class: "chip star" }, icon("flame"), t("dpDays")(d.streak)) : null),
+    note && !d.result ? el("p", { class: "daily-note", role: "status" }, note) : null,
+    d.unit ? el("small", { class: "muted" }, `${t("unit")} ${d.unit.number}: ${d.unit.title}`) : null,
+    el("div", { class: "daily-q" }, inline(d.question)),
+    el("div", { class: "contest-opts" }, d.options.map((text, i) => dailyOption(d, text, i, () => send(d, i)))),
+    d.result ? dailyResult(d.result) : el("small", { class: "muted" }, t("dpOnce")),
+    dailyLeague(d)));
+  load().catch(() => {});
+  return box;
+}
+
+function dailyOption(d, text, i, onclick) {
+  const r = d.result;
+  const mark = !r ? "" : i === r.right ? " right" : i === r.choice ? " wrong" : " dim";
+  return el("button", { class: `contest-opt${mark}`, type: "button", disabled: !!r, onclick },
+    el("span", { class: "contest-letter" }, LETTERS[i]), el("span", {}, inline(text)));
+}
+
+const dailyResult = (r) => el("div", { class: `q-feedback ${r.correct ? "ok" : "neutral"}`, role: "status" },
+  el("strong", {}, r.correct ? icon("check") : null, t(r.correct ? "dpRight" : "dpWrong")),
+  r.explanation ? el("span", {}, inline(r.explanation)) : null,
+  el("small", {}, `${t("dpPoints")(r.points)} · ${t("dpTomorrow")}`));
+
+/** The league of the student's grade; with one class there is nobody to play against. */
+function dailyLeague(d) {
+  if (d.league.week.length < 2) return null;
+  const list = el("ol", {});
+  const show = (rows) => fill(list, rows.map((r) => el("li", { class: r.class_id === d.class_id ? "me" : "" },
+    el("span", { class: "rank" }, r.average ? String(r.rank) : "–"),
+    el("span", { class: "grow" }, el("strong", {}, r.label), el("small", { class: "muted" }, t("dpTookPart")(r.took_part, r.students))),
+    el("span", { class: "daily-average" }, el("strong", {}, r.average.toFixed(1)), el("small", { class: "muted" }, t("dpAverage"))))));
+  const tabs = [["dpWeek", d.league.week], ["dpTerm", d.league.term]].filter(([, rows]) => rows.length)
+    .map(([label, rows]) => el("button", { type: "button", onclick: (e) => {
+      tabs.forEach((b) => b.classList.toggle("active", b === e.currentTarget));
+      show(rows);
+    } }, t(label)));
+  tabs[0].classList.add("active");
+  show(d.league.week);
+  return el("div", { class: "contest-standings daily-league" },
+    el("div", { class: "daily-head" }, el("h3", {}, t("dpLeague")), tabs.length > 1 ? el("div", { class: "pills" }, tabs) : null), list);
+}
+// (end: Daily problem and class league)
 
 function renderContestsCard() {
   if (!state.contests.length) return null;
