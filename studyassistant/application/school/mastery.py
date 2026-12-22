@@ -11,6 +11,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 
 from ...domain.errors import NotFound
+from ...domain.school.contests import Phase
 from ...domain.school.entities import ClassSection, Staff
 from ...domain.school.learning import CatalogUnit
 from ...domain.school.mastery import Evidence, Level
@@ -80,7 +81,10 @@ class MasteryService:
                 read[(student_id, unit_of_section[section_id])] += 1
 
         contest: dict[tuple[str, str], list[int]] = defaultdict(lambda: [0, 0])
+        now = self.ctx.clock.now()
         for c in self.ctx.contests.list({section.id}):
+            if c.phase(now) != Phase.ENDED:          # answers can still change: a level must not tell which are right
+                continue
             for s in self.ctx.contests.submissions(c.id):
                 if s.practice or not 0 <= s.problem_no < len(c.problems):
                     continue

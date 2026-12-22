@@ -39,10 +39,11 @@ const AM = {
   "Report cards": "የውጤት ካርዶች", "Print report cards": "የውጤት ካርዶችን አትም", "Back to marks": "ወደ ውጤቶች ተመለስ", "Term for conduct and remarks": "ለጠባይና አስተያየት የሚሆን ወሰነ ትምህርት", "Year average": "የዓመት አማካይ", "Year rank": "የዓመት ደረጃ", "Conduct": "ጠባይ", "Remark": "አስተያየት",
   "This week": "በዚህ ሳምንት", "Print weekly highlights": "የሳምንቱን ዋና ዋና ነጥቦች አትም", "Weekly highlights": "የሳምንቱ ዋና ዋና ነጥቦች", "Going well": "በጥሩ ሁኔታ ላይ ያሉ", "Worth a look": "ትኩረት የሚሹ", "Nothing yet this week.": "በዚህ ሳምንት እስካሁን ምንም የለም።", "same as last week": "ካለፈው ሳምንት ጋር እኩል", "Last week": "ያለፈው ሳምንት", "Streak (weeks)": "ተከታታይ ሳምንታት", "Badges": "ባጆች",
   "Overview": "አጠቃላይ እይታ", "Class work": "የክፍል ሥራ", "Question bank": "የጥያቄ ባንክ", "Live quiz": "የቀጥታ ውድድር", "Worksheets": "የሥራ ወረቀቶች", "Print": "አትም", "Badges & certificates": "ባጆችና የምስክር ወረቀቶች", "Print certificates": "የምስክር ወረቀቶችን አትም", "Live class quiz": "የክፍል የቀጥታ ውድድር", "Start the game": "ውድድሩን ጀምር", "Start": "ጀምር", "Next question": "ቀጣይ ጥያቄ", "See the winners": "አሸናፊዎችን እይ", "Show the answer now": "መልሱን አሁን አሳይ", "End the game": "ውድድሩን ጨርስ", "Full screen": "ሙሉ ማያ", "Top five": "ምርጥ አምስት", "The winners": "አሸናፊዎቹ", "New game": "አዲስ ውድድር", "Print the results": "ውጤቱን አትም", "Students": "ተማሪዎች", "Insights": "ትንታኔ",
+  "Past games": "ያለፉ ውድድሮች", "Date": "ቀን", "Players": "ተጫዋቾች", "Points": "ነጥብ", "Details": "ዝርዝር", "Hard": "ከባድ", "Hard questions": "ከባድ ጥያቄዎች", "Fewer than 35% got it right": "በትክክል የመለሱት ከ35% ያነሱ ናቸው", "(ended early)": "(ቀደም ብሎ ቆሟል)", "(not signed in)": "(ያልገባ)", "No finished games for this class yet.": "ለዚህ ክፍል እስካሁን የተጠናቀቀ ውድድር የለም።",
   "Marks": "ውጤቶች", "System": "ሲስተም", "Exports and data": "መረጃ ማውጫ", "Classes & subjects": "ክፍሎችና የትምህርት ዓይነቶች", "Staff": "ሠራተኞች",
   "Academic years": "የትምህርት ዘመናት", "School settings": "የትምህርት ቤት ቅንብሮች", "Activity log": "የእንቅስቃሴ መዝገብ", "Live class": "የቀጥታ ክፍል",
   "Loading…": "በመጫን ላይ…", "Sign in": "ግባ", "Sign out": "ውጣ", "Save": "አስቀምጥ", "Cancel": "ሰርዝ", "Yes": "አዎ", "Edit": "አስተካክል",
-  "Add": "ጨምር", "Print": "አትም", "Download": "አውርድ", "Import": "አስገባ", "Show": "አሳይ", "Done": "ተጠናቋል", "Saved": "ተቀምጧል", "None.": "የለም።",
+  "Add": "ጨምር", "Download": "አውርድ", "Import": "አስገባ", "Show": "አሳይ", "Done": "ተጠናቋል", "Saved": "ተቀምጧል", "None.": "የለም።",
   "Username": "የተጠቃሚ ስም", "Password": "የይለፍ ቃል", "Full name": "ሙሉ ስም", "Name": "ስም", "No.": "ተ.ቁ", "Sex": "ጾታ", "Female": "ሴት", "Male": "ወንድ",
   "Phone": "ስልክ", "Class": "ክፍል", "Grade": "ክፍል ደረጃ", "Section": "ንዑስ ርዕስ", "Unit": "ምዕራፍ", "Subject": "የትምህርት ዓይነት", "Term": "ሴሚስተር",
   "Period": "ጊዜ", "All time": "ሁሉም ጊዜ", "Choose days": "ቀናት ምረጥ", "From": "ከ", "To": "እስከ", "Day": "ቀን", "Month": "ወር",
@@ -298,6 +299,15 @@ const AM = {
   "Go to Lesson plans": "ወደ ትምህርት ዕቅዶች ይሂዱ",
   // (end: Sharing packs)
 
+  // Contest finish
+  "Students can change an answer until they press Finish or the time is up. They learn what was right only when the contest ends.": "ተማሪዎች «ጨርስ» እስኪጫኑ ወይም ሰዓቱ እስኪያልቅ መልሳቸውን መቀየር ይችላሉ። ትክክለኛውን መልስ የሚያውቁት ውድድሩ ሲያልቅ ነው።",
+  "If a student pressed Finish by mistake, open the contest and choose \"Let this student continue\".": "ተማሪ «ጨርስ»ን በስህተት ከተጫነ ውድድሩን ከፍተው «ይህ ተማሪ ይቀጥል» የሚለውን ይምረጡ።",
+  "student is still working. ": "ተማሪ ገና እየሠራ ነው። ", "students are still working. ": "ተማሪዎች ገና እየሠሩ ነው። ", "Nobody is still working. ": "አሁን የሚሠራ ተማሪ የለም። ",
+  "let this student go on answering until the time is up?": "ይህ ተማሪ ሰዓቱ እስኪያልቅ መመለሱን ይቀጥል?", "Let continue": "ይቀጥል", "Let this student continue": "ይህ ተማሪ ይቀጥል",
+  "The tables below show what is right. Do not let students see them before the end. Full screen leaves them out.": "ከታች ያሉት ሰንጠረዦች ትክክለኛውን መልስ ያሳያሉ። ከማለቁ በፊት ተማሪዎች እንዳያዩአቸው። ሙሉ ማያ ገጽ ላይ አይታዩም።",
+  "Did not take part": "ያልተሳተፉ", "Worked until the end": "እስከ መጨረሻው የሠሩ", "Still working": "ገና እየሠሩ ያሉ", "Handed in": "ያስረከቡ", "Mock exam": "ሞዴል ፈተና",
+  // (end: Contest finish)
+
   // Exam readiness
   "Exam readiness": "ለፈተና ዝግጁነት",
   "Ready": "ዝግጁ",
@@ -323,7 +333,6 @@ const AM = {
   "The exam is tomorrow": "ፈተናው ነገ ነው",
   "The exam is today": "ፈተናው ዛሬ ነው",
   "The exam date has passed": "የፈተናው ቀን አልፏል",
-  "Questions": "ጥያቄዎች",
   "Readiness": "ዝግጁነት",
   "Readiness pools every quiz, textbook exercise, contest and mock exam answer in the Grade 7 and Grade 8 units, from all the classes a student has been in. Each unit counts the same. It is this app's estimate from practice, not the official pass mark.":
     "ዝግጁነት ተማሪው በነበረባቸው ክፍሎች ሁሉ በ7ኛና 8ኛ ክፍል ምዕራፎች የመለሳቸውን የፈተና፣ የመማሪያ መጽሐፍ መልመጃ፣ የውድድርና የሞዴል ፈተና መልሶች ያጠቃልላል። እያንዳንዱ ምዕራፍ እኩል ይቆጠራል። ይህ መተግበሪያው ከልምምድ የሚገምተው እንጂ ይፋዊ የማለፊያ ነጥብ አይደለም።",
@@ -341,7 +350,6 @@ const AM = {
   "No contests yet. Choose problems from the question bank, set a time, and the contest opens and closes by itself.": "እስካሁን ውድድር የለም። ከጥያቄ ባንኩ ጥያቄዎችን ይምረጡ፣ ሰዓት ይወስኑ፤ ውድድሩ በራሱ ይከፈታል ይዘጋልም።",
   "Choose classes, a start time, a length and the problems: approved questions from the question bank.": "ክፍሎችን፣ የመጀመሪያ ሰዓትን፣ ርዝመትንና ጥያቄዎችን ይምረጡ፤ ጥያቄዎቹ ከጥያቄ ባንኩ የጸደቁ ናቸው።",
   "Students who are signed in see the contest on their page and take it on any computer or phone.": "የገቡ ተማሪዎች ውድድሩን በገጻቸው ያያሉ፤ በማንኛውም ኮምፒውተር ወይም ስልክ ይሠሩታል።",
-  "Each problem takes one answer. Students learn what was right only when the contest ends.": "ለእያንዳንዱ ጥያቄ አንድ መልስ ብቻ። ትክክለኛውን መልስ ተማሪዎች የሚያውቁት ውድድሩ ሲያልቅ ነው።",
   "More problems right ranks higher; on a tie, the one who got them right sooner. Afterwards students can practise the problems again.": "ብዙ ጥያቄ በትክክል የመለሰ ከፍ ይላል፤ እኩል ከሆኑ ቀድሞ የመለሰው ይበልጣል። ከዚያ በኋላ ተማሪዎች ጥያቄዎቹን እንደገና መለማመድ ይችላሉ።",
   "Exam mode closes the book, the assistant and quizzes for those classes while the contest runs.": "የፈተና ሁኔታ ውድድሩ በሂደት ላይ እያለ ለእነዚያ ክፍሎች መጽሐፉን፣ ረዳቱንና ፈተናዎችን ይዘጋል።",
   "Exam mode": "የፈተና ሁኔታ", "Problems": "ጥያቄዎች", "Add at random": "በዘፈቀደ ጨምር", "Chosen: ": "የተመረጡ፦ ", "Set the contest": "ውድድሩን አዘጋጅ", "Back": "ተመለስ",

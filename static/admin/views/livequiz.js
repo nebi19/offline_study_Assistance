@@ -2,7 +2,7 @@
 // on the lab computers. The board asks the server once a second what is happening.
 
 import { api } from "../api.js";
-import { busy, empty, field, h, pageHead, select, toast } from "../ui.js";
+import { busy, ecLabel, empty, field, h, pageHead, select, toast } from "../ui.js";
 import { myClasses, recall, remember } from "./shared.js";
 
 const MARKS = ["▲", "◆", "●", "■"];   // shape and letter as well as colour, for colour-blind students
@@ -39,8 +39,10 @@ async function setup() {
       : h("span", {}, `No unit for grade ${grade} has 3 approved questions yet. Add or approve some in the `,
           h("a", { class: "link", href: "#/bank" }, "question bank"), "."));
   };
-  classSel.addEventListener("change", () => { remember("classId", classSel.value); fillUnits(); });
+  const past = h("section", { class: "card" });
+  classSel.addEventListener("change", () => { remember("classId", classSel.value); fillUnits(); pastGames(past, classSel.value); });
   fillUnits();
+  pastGames(past, classSel.value);
 
   const form = h("form", { class: "card wide", onsubmit: (e) => {
     e.preventDefault();
@@ -59,7 +61,43 @@ async function setup() {
       h("li", {}, "Students open the student page, press ", h("strong", {}, "Join the live quiz"), " and type the code."),
       h("li", {}, "Start when everyone has joined. Each question closes when time is up or everybody has answered."),
       h("li", {}, "After each question the class sees the right answer and the top five. Faster right answers score more.")));
-  return h("div", {}, head, form, how);
+  return h("div", {}, head, form, past, how);
+}
+
+// ---------------------------------------------------------------- past games
+
+/** Finished games of the class: per question the share of players who were right
+ *  (under 35 % is flagged "hard"), and every player's points. */
+async function pastGames(box, classId) {
+  box.replaceChildren(h("h2", {}, "Past games"), h("p", { class: "muted small" }, "…"));
+  const { games } = await api(`/school/live-results?class_id=${encodeURIComponent(classId)}`).catch(() => ({ games: [] }));
+  const details = h("div");
+  const open = async (id, button) => busy(button, async () => {
+    const r = await api(`/school/live-results/${id}`);
+    details.replaceChildren(
+      h("h3", { class: "past-game" }, r.title, " · ", ecLabel(r.finished_on)),
+      h("table", { class: "table compact" },
+        h("thead", {}, h("tr", {}, h("th", {}, "No."), h("th", {}, "Question"), h("th", { class: "num" }, "Right"), h("th", {}, ""))),
+        h("tbody", {}, r.questions.map((q) => h("tr", {},
+          h("td", {}, q.no + 1), h("td", {}, q.text, h("div", { class: "muted small" }, `${LETTERS[q.answer_index]}. `, q.options[q.answer_index])),
+          h("td", { class: "num" }, q.percent_correct === null ? "–" : `${q.percent_correct}%`),
+          h("td", {}, q.hard ? h("span", { class: "chip bad", title: "Fewer than 35% got it right" }, "Hard") : null))))),
+      h("table", { class: "table compact past-game" },
+        h("thead", {}, h("tr", {}, h("th", {}, "Place"), h("th", {}, "Name"), h("th", { class: "num" }, "Right answers"), h("th", { class: "num" }, "Points"))),
+        h("tbody", {}, r.standings.map((p) => h("tr", {},
+          h("td", {}, p.rank), h("td", {}, p.name, p.signed_in ? null : h("span", { class: "muted small" }, " ", "(not signed in)")),
+          h("td", { class: "num" }, `${p.correct} / ${r.asked}`), h("td", { class: "num" }, p.points))))));
+  });
+  box.replaceChildren(h("h2", {}, "Past games"),
+    games.length ? h("table", { class: "table compact" },
+      h("thead", {}, h("tr", {}, h("th", {}, "Date"), h("th", {}, "Unit"), h("th", { class: "num" }, "Players"),
+        h("th", { class: "num" }, "Right"), h("th", { class: "num" }, "Hard questions"), h("th", {}, ""))),
+      h("tbody", {}, games.map((g) => h("tr", {},
+        h("td", {}, ecLabel(g.finished_on)), h("td", {}, g.title, g.ended_early ? h("span", { class: "muted small" }, " ", "(ended early)") : null),
+        h("td", { class: "num" }, g.players), h("td", { class: "num" }, g.average_percent === null ? "–" : `${g.average_percent}%`),
+        h("td", { class: "num" }, g.hard), h("td", {}, h("button", { class: "btn small-btn", type: "button", onclick: (e) => open(g.id, e.target) }, "Details"))))))
+      : h("p", { class: "muted" }, "No finished games for this class yet."),
+    details);
 }
 
 // ------------------------------------------------------------------------ the board

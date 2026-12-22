@@ -24,6 +24,7 @@ from .application.school.gradebook import GradebookService
 from .application.school.insights import InsightsService
 from .application.school.learning import LearningService
 from .application.school.live_quiz import LiveQuizService
+from .application.school.live_results import LiveResultsService
 from .application.school.question_bank import QuestionBankService
 from .application.school.setup import SetupService
 from .application.school.staff import StaffService
@@ -38,12 +39,15 @@ from .application.school.coverage import CoverageService
 from .application.school.class_questions import ClassQuestionService
 from .application.school.daily_problem import DailyProblemService
 from .application.school.packs import PackService
+from .application.school.my_work import MyWorkService
+from .application.school.my_progress import MyProgressService
 from .application.school.tutoring import TutoringService
 from .infrastructure.backups import BackupStore
 from .infrastructure.curriculum_catalog import StaticCatalog
 from .infrastructure.db.engine import SQLiteEngine
 from .infrastructure.jobs import ThreadJobQueue
 from .infrastructure.live_games import InMemoryLiveGames
+from .infrastructure.school.live_results import SqlLiveResultRepository
 from .infrastructure.school.attendance import SqlAttendanceRepository
 from .infrastructure.school.contests import SqlContestRepository
 from .infrastructure.school.peer_groups import SqlPeerGroupRepository
@@ -51,6 +55,8 @@ from .infrastructure.school.lesson_plans import SqlLessonPlanRepository
 from .infrastructure.school.coverage import SqlCoverageRepository
 from .infrastructure.school.class_questions import SqlClassQuestionRepository
 from .infrastructure.school.daily_problem import SqlDailyProblemRepository
+from .infrastructure.school.my_work import SqlMyWorkRepository
+from .infrastructure.school.my_progress import SqlMyProgressRepository
 from .infrastructure.question_generator import NoGenerator, NoLessonPlanWriter
 from .infrastructure.school import repositories as repo
 from .infrastructure.school.activity import SqlActivityRepository
@@ -70,6 +76,7 @@ class SchoolServices:
     student_auth: StudentAuthService
     learning: LearningService
     live_quiz: LiveQuizService
+    live_results: LiveResultsService
     question_bank: QuestionBankService
     insights: InsightsService
     awards: AwardsService
@@ -86,6 +93,8 @@ class SchoolServices:
     class_questions: ClassQuestionService
     daily_problem: DailyProblemService
     packs: PackService
+    my_work: MyWorkService
+    my_progress: MyProgressService
     early_warning: EarlyWarningService
     mistakes: MistakesService
     gradebook: GradebookService
@@ -120,6 +129,7 @@ def build_school_context(db: SQLiteEngine, catalog: CurriculumCatalog | None = N
         generator=NoGenerator(),
         jobs=ThreadJobQueue(),
         live_games=InMemoryLiveGames(),
+        live_results=SqlLiveResultRepository(db),
         attendance=SqlAttendanceRepository(db),
         contests=SqlContestRepository(db),
         peer_groups=SqlPeerGroupRepository(db),
@@ -128,6 +138,8 @@ def build_school_context(db: SQLiteEngine, catalog: CurriculumCatalog | None = N
         coverage=SqlCoverageRepository(db),
         class_questions=SqlClassQuestionRepository(db),
         daily_problem=SqlDailyProblemRepository(db),
+        my_work=SqlMyWorkRepository(db),
+        my_progress=SqlMyProgressRepository(db),
     )
     parts.update(overrides)
     return SchoolContext(**parts)  # type: ignore[arg-type]
@@ -143,6 +155,8 @@ def build_school_services(
     student_auth = StudentAuthService(ctx)
     mastery = MasteryService(ctx)
     learning = LearningService(ctx)
+    contests = ContestService(ctx, student_auth)
+    readiness = ReadinessService(ctx)
     return SchoolServices(
         setup=SetupService(ctx),
         auth=AuthService(ctx),
@@ -154,6 +168,7 @@ def build_school_services(
         learning=learning,
         question_bank=question_bank,
         live_quiz=LiveQuizService(ctx, question_bank),
+        live_results=LiveResultsService(ctx),
         insights=InsightsService(ctx),
         awards=awards,
         highlights=HighlightsService(ctx, awards),
@@ -161,15 +176,17 @@ def build_school_services(
         report_cards=ReportCardService(ctx, gradebook),
         attendance=AttendanceService(ctx),
         tutoring=TutoringService(ctx, student_auth),
-        contests=ContestService(ctx, student_auth),
+        contests=contests,
         mastery=mastery,
         peer_groups=PeerGroupService(ctx, mastery),
         lesson_plans=LessonPlanService(ctx),
-        readiness=ReadinessService(ctx),
+        readiness=readiness,
         coverage=CoverageService(ctx),
         class_questions=ClassQuestionService(ctx, learning),
         daily_problem=DailyProblemService(ctx),
         packs=PackService(ctx),
+        my_work=MyWorkService(ctx, learning, student_auth),
+        my_progress=MyProgressService(ctx, student_auth, learning, contests, awards, readiness),
         early_warning=EarlyWarningService(ctx, gradebook),
         mistakes=MistakesService(ctx),
         system=SystemService(ctx),

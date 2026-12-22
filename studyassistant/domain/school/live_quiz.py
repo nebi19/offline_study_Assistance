@@ -17,6 +17,7 @@ QUESTION_COUNTS = (3, 20)        # fewest and most questions in one game
 SECONDS_RANGE = (10, 120)        # time to answer one question
 GAME_LIFETIME = 4 * 3600         # a finished or forgotten game is cleared after this
 BASE_POINTS, SPEED_POINTS = 500, 500
+HARD_PERCENT = 35                # a question fewer than this share of players got right is "hard"
 
 
 class Phase(StrEnum):
@@ -39,6 +40,7 @@ class Answer:
     choice: int
     correct: bool
     points: int
+    seconds: float | None = None  # time taken to answer
 
 
 @dataclass
@@ -78,6 +80,8 @@ class LiveGame:
     opened_at: float = 0.0
     now: float = 0.0             # the time of the last look at the game
     players: dict[str, Player] = field(default_factory=dict)
+    started_at: float = 0.0      # when the first question opened
+    ended_early: bool = False    # the teacher ended it before the last question
 
     def __post_init__(self) -> None:
         low, high = QUESTION_COUNTS
@@ -163,9 +167,13 @@ class LiveGame:
             raise Conflict("This quiz has finished")
 
     def finish(self) -> None:
+        if self.phase != Phase.FINISHED and (self.phase != Phase.REVEAL or self.index + 1 < len(self.questions)):
+            self.ended_early = True
         self.phase = Phase.FINISHED
 
     def _open(self, index: int, now: float) -> None:
+        if index == 0:
+            self.started_at = now
         self.index, self.opened_at, self.now, self.phase = index, now, now, Phase.QUESTION
 
     # ----------------------------------------------------------- the players
@@ -181,7 +189,8 @@ class LiveGame:
             raise ValidationFailed("Choose one of the answers")
         correct = choice == question.answer_index
         left = max(0.0, self.opened_at + self.seconds - now) / self.seconds
-        result = Answer(choice, correct, round(BASE_POINTS + SPEED_POINTS * left) if correct else 0)
+        result = Answer(choice, correct, round(BASE_POINTS + SPEED_POINTS * left) if correct else 0,
+                        round(max(0.0, now - self.opened_at), 2))
         player.answers[index] = result
         player.score += result.points
         self.tick(now)  # the last answer closes the question at once
@@ -213,3 +222,91 @@ class LiveGame:
 
     def rank_of(self, player: Player) -> int:
         return next((s.rank for s in self.standings() if s.player.id == player.id), 0)
+
+    @property
+    def asked(self) -> int:
+        """Questions that were opened (all of them, unless the teacher ended early)."""
+        return self.index + 1
+
+    def result(self, finished_at: float) -> GameResult:
+        """What is kept once the game is over: the questions asked and every player's answers."""
+        asked = self.asked
+        players = tuple(
+            PlayerResult(s.player.id, s.player.student_id, s.player.name, s.player.score, s.rank, s.player.correct,
+                         tuple((no, a) for no, a in sorted(s.player.answers.items()) if no < asked))
+            for s in self.standings())
+        return GameResult(self.id, self.class_section_id, self.class_label, self.unit_id, self.unit_label,
+                          self.host_staff_id, self.seconds, self.started_at or self.created_at, finished_at,
+                          self.ended_early, tuple(self.questions[:asked]), players)
+
+
+# --------------------------------------------------------------------- kept results
+
+
+@dataclass(frozen=True)
+class PlayerResult:
+    player_id: str
+    student_id: str | None       # None: joined without signing in
+    name: str
+    points: int
+    rank: int
+    correct: int
+    answers: tuple[tuple[int, Answer], ...]  # (question number, answer); unanswered questions are left out
+
+    def answer(self, question_no: int) -> Answer | None:
+        return next((a for no, a in self.answers if no == question_no), None)
+
+
+@dataclass(frozen=True)
+class PlayedGame:
+    """One finished live quiz in a student's own history."""
+
+    id: str
+    title: str                   # the unit, as the board showed it
+    finished_at: float
+    correct: int
+    asked: int
+
+
+@dataclass(frozen=True)
+class GameResult:
+    """A finished live quiz as it is stored: the questions asked and every player's result."""
+
+    id: str
+    class_section_id: str
+    class_label: str
+    unit_id: str
+    unit_label: str
+    host_staff_id: str | None
+    seconds: int
+    started_at: float
+    finished_at: float
+    ended_early: bool
+    questions: tuple[LiveQuestion, ...]
+    players: tuple[PlayerResult, ...]    # by rank
+
+    @property
+    def asked(self) -> int:
+        return len(self.questions)
+
+    def player_of(self, student_id: str) -> PlayerResult | None:
+        return next((p for p in self.players if p.student_id == student_id), None)
+
+    def podium(self) -> tuple[PlayerResult, ...]:
+        return tuple(p for p in self.players if p.rank <= 3)[:3]
+
+    def percent_correct(self, question_no: int) -> int | None:
+        """Of all players in the game (no answer counts as wrong), like a quiz-show report."""
+        if not self.players:
+            return None
+        right = sum(bool((a := p.answer(question_no)) and a.correct) for p in self.players)
+        return round(100 * right / len(self.players))
+
+    def hard(self, question_no: int) -> bool:
+        percent = self.percent_correct(question_no)
+        return percent is not None and percent < HARD_PERCENT
+
+    def average_percent(self) -> int | None:
+        if not self.players or not self.asked:
+            return None
+        return round(100 * sum(p.correct for p in self.players) / (self.asked * len(self.players)))

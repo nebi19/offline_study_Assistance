@@ -310,7 +310,9 @@ def work_out(w: AssignedWork) -> dict:
     exercises = [{"question": e.question, "label": e.label, "group": e.group, "context": e.context, "type": e.type,
                   "options": list(e.options), "page": e.page, "tried": key in tried}
                  for e, key in zip(a.exercises, a.exercise_keys)]
-    return {**work_assignment_out(a, w.unit), "status": status_out(w.status), "exercises": exercises}
+    out = work_assignment_out(a, w.unit)
+    del out["student_ids"]              # students do not see who else the work is for
+    return {**out, "status": status_out(w.status), "exercises": exercises}
 
 
 # ------------------------------------------------------------- question bank
@@ -411,7 +413,8 @@ def live_player_out(g: LiveGame, p: LivePlayer) -> dict:
         out.update(correct=bool(mine and mine.correct), points=mine.points if mine else 0, rank=g.rank_of(p))
     if g.phase == LivePhase.FINISHED:
         out.update(rank=g.rank_of(p), correct_count=p.correct, asked=g.index + 1,
-                   podium=[_standing(s, g.index + 1) for s in g.standings()[:3]])
+                   podium=[_standing(s, g.index + 1) for s in g.standings()[:3]],
+                   game_id=g.id if p.student_id and g.asked > 0 else None)  # to look back at the answers
     return out
 
 

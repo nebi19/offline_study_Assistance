@@ -156,11 +156,20 @@ class LiveQuizService:
             if game.expired(now):
                 self.ctx.live_games.remove(game.id)
 
+    def _keep(self, game: LiveGame) -> None:
+        """Store the finished game for history and review. Once per game: saving again changes nothing.
+
+        A game ended before the first question, or that nobody joined, has nothing to look back at.
+        """
+        if game.asked > 0 and game.players:
+            self.ctx.live_results.save(game.result(self.ctx.clock.now()))
+
     def _finish(self, game: LiveGame, actor: Staff) -> None:
         game.finish()
         self._log_finish(game, actor)
 
     def _log_finish(self, game: LiveGame, actor: Staff) -> None:
+        self._keep(game)
         players = game.player_list()
         asked = game.index + 1
         right = sum(p.correct for p in players)

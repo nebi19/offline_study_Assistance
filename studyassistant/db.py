@@ -53,9 +53,9 @@ class Database:
     def log_attempt(
         self, quiz_id: str, score: int, total: int,
         class_section_id: str | None = None, student_id: str | None = None, assignment_id: str | None = None,
-        answers: list[tuple[str | None, bool]] | None = None,
+        answers: list[tuple[str | None, bool]] | None = None, chosen: list[int | None] | None = None,
     ) -> None:
-        """A submitted quiz; ``answers`` gives the section and result of each question."""
+        """A submitted quiz; ``answers`` gives the section and result of each question, ``chosen`` the option picked."""
         with self.engine.transaction():
             attempt = self._execute(
                 """INSERT INTO quiz_attempts (quiz_id, submitted_at, score, total, class_section_id, student_id, assignment_id)
@@ -63,19 +63,21 @@ class Database:
                 (quiz_id, time.time(), score, total, class_section_id, student_id, assignment_id),
             ).lastrowid
             for i, (section_id, correct) in enumerate(answers or []):
-                self._execute("INSERT INTO quiz_answers (attempt_id, position, section_id, correct) VALUES (?, ?, ?, ?)",
-                              (attempt, i, section_id, int(correct)))
+                self._execute("INSERT INTO quiz_answers (attempt_id, position, section_id, correct, chosen) VALUES (?, ?, ?, ?, ?)",
+                              (attempt, i, section_id, int(correct), chosen[i] if chosen else None))
 
     def log_exercise(
         self, unit_id: str, correct: bool | None, class_section_id: str | None = None, student_id: str | None = None,
         section_id: str | None = None, exercise_key: str | None = None, exercise_json: str | None = None,
+        given_json: str | None = None,
     ) -> None:
         """A textbook exercise checked by the app (``correct`` is None when it could not decide)."""
         self._execute(
-            """INSERT INTO exercise_attempts (checked_at, unit_id, class_section_id, student_id, correct, section_id, exercise_key, exercise_json)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            """INSERT INTO exercise_attempts (checked_at, unit_id, class_section_id, student_id, correct, section_id, exercise_key, exercise_json,
+                                              given_json)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (time.time(), unit_id, class_section_id, student_id, None if correct is None else int(correct), section_id, exercise_key,
-             exercise_json),
+             exercise_json, given_json),
         )
 
     # ----------------------------------------------------------- saved answers

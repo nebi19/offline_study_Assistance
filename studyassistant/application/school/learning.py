@@ -203,6 +203,14 @@ class LearningService:
         done = self.ctx.learning.completed_sections(learner.class_section_id, learner.student_id)
         return {section_id for (_, section_id) in done}
 
+    def best_scores(self, learner: Learner) -> dict[str, int]:
+        """A signed-in student's best quiz per unit, in percent, whichever computer it was taken on."""
+        best: dict[str, int] = {}
+        for q in self.ctx.learning.quiz_results_of([learner.student_id] if learner.student_id else []):
+            if q.total:
+                best[q.unit_id] = max(best.get(q.unit_id, 0), round(100 * q.score / q.total))
+        return best
+
     def assignment_for(self, learner: Learner, assignment_id: str) -> Assignment:
         """An open assignment of the learner's class (to link a quiz attempt to it)."""
         a = self.ctx.learning.get_assignment(assignment_id)

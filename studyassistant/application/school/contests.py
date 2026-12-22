@@ -2,9 +2,11 @@
 
 Teachers set a contest for their classes from approved bank questions; it
 opens and closes by itself. Students who are signed in take it on their
-page. While an exam-mode contest runs, the rest of the student page is
-closed for its classes (``exam_for``), and for anyone using the app without
-a class.
+page, may change their answers until they hand in, and can look back at every
+contest they entered, also after changing class. While an exam-mode contest
+runs, the rest of the student page is closed for its classes (``exam_for``),
+for those who have handed in too (others are still working), and for anyone
+using the app without a class.
 """
 
 from __future__ import annotations
@@ -15,6 +17,7 @@ from ...domain.errors import Conflict, NotFound, PermissionDenied, ValidationFai
 from ...domain.school.contests import (
     Contest,
     Entrant,
+    Entry,
     Phase,
     Problem,
     ProblemStats,
@@ -53,7 +56,9 @@ class Board:
     class_labels: dict[str, str]
     standings: list[Standing]
     problems: list[ProblemStats]
-    students: int                   # in the contest's classes
+    entries: dict[str, Entry]       # by student: those who opened it
+    not_started: list[Entrant]      # of the contest's classes
+    can_manage: bool                # end it, or let a student continue
 
 
 @dataclass(frozen=True)
@@ -61,6 +66,7 @@ class StudentView:
     contest: Contest
     phase: Phase
     student_id: str
+    entry: Entry | None                     # None: did not take part
     answers: dict[int, Submission]          # official, by problem
     practice: dict[int, Submission]         # after the end
     standing: Standing | None = None
@@ -110,9 +116,11 @@ class ContestService:
         contest = self._seen(actor, contest_id)
         subs = self.ctx.contests.submissions(contest.id)
         labels = {cid: (c.label if (c := self.ctx.classes.get(cid)) else "") for cid in contest.class_ids}
-        students = sum(self.ctx.students.count_in_class(cid) for cid in contest.class_ids)
+        entries = {e.student_id: e for e in self.ctx.contests.entries(contest.id)}
+        not_started = {e.student.id: Entrant(e.student.id, e.student.full_name, labels[cid])
+                       for cid in contest.class_ids for e in self.ctx.students.in_class(cid) if e.student.id not in entries}
         return Board(contest, contest.phase(self.ctx.clock.now()), labels, standings(contest, self._entrants(contest), subs),
-                     problem_stats(contest, subs), students)
+                     problem_stats(contest, subs), entries, list(not_started.values()), self._may_manage(actor, contest))
 
     def end_now(self, actor: Staff, contest_id: str) -> Contest:
         contest = self._managed(actor, contest_id)
@@ -123,6 +131,18 @@ class ContestService:
             self.ctx.contests.end_early(contest.id, now)
             self.ctx.log(actor, "contest.ended_early", "contest", contest.id)
         return self.ctx.contests.get(contest.id)
+
+    def reopen(self, actor: Staff, contest_id: str, student_id: str) -> None:
+        """Let one student who handed in continue, while there is time left."""
+        contest = self._managed(actor, contest_id)
+        if contest.phase(self.ctx.clock.now()) != Phase.RUNNING:
+            raise Conflict("The time is up. Nobody can continue.")
+        entry = next((e for e in self.ctx.contests.entries(contest.id) if e.student_id == student_id), None)
+        if entry is None or entry.finished_at is None:
+            raise NotFound("This student has not handed in")
+        with self.ctx.tx.transaction():
+            self.ctx.contests.set_finished(contest.id, student_id, None)
+            self.ctx.log(actor, "contest.reopened", "contest", contest.id, student=student_id)
 
     def delete(self, actor: Staff, contest_id: str) -> None:
         contest = self._managed(actor, contest_id)
@@ -135,12 +155,17 @@ class ContestService:
     # ------------------------------------------------------------- student
 
     def for_learner(self, learner: Learner | None) -> list[tuple[Contest, Phase]]:
-        """Contests of the student's classes: upcoming soon, running, or ended not long ago."""
+        """Contests of the student's classes, and those they entered from an earlier class:
+        upcoming soon, running, or ended not long ago. Older ones still open (``view``)."""
         if learner is None:
             return []
         now = self.ctx.clock.now()
+        found = {c.id: c for c in self.ctx.contests.list(self._learner_classes(learner))}
+        for contest_id in self._entered(learner):
+            if contest_id not in found:
+                found[contest_id] = self.ctx.contests.get(contest_id)
         out = []
-        for c in self.ctx.contests.list(self._learner_classes(learner)):
+        for c in found.values():
             phase = c.phase(now)
             soon = c.starts_at - now <= SHOWN_DAYS_BEFORE * 86400
             recent = now - c.ends_at <= SHOWN_DAYS_AFTER * 86400
@@ -149,6 +174,10 @@ class ContestService:
         order = {Phase.RUNNING: 0, Phase.UPCOMING: 1, Phase.ENDED: 2}
         return sorted(out, key=lambda x: (order[x[1]], x[0].starts_at if x[1] != Phase.ENDED else -x[0].ends_at))
 
+    def finished(self, learner: Learner | None) -> set[str]:
+        """The contests this student has handed in."""
+        return {cid for cid, e in self._entered(learner).items() if e.finished_at is not None}
+
     def view(self, learner: Learner | None, contest_id: str) -> StudentView:
         """The student's page of a contest. Opening it while it runs enters them (they appear in the standings)."""
         student_id, contest, class_id = self._taking_part(learner, contest_id)
@@ -156,22 +185,36 @@ class ContestService:
         phase = contest.phase(now)
         if phase == Phase.RUNNING:
             self.ctx.contests.enter(contest.id, student_id, class_id, now)
+        elif phase == Phase.ENDED:
+            self._no_answers_during_an_exam(learner)
+        entry = self._entered(learner).get(contest.id)
         subs = self.ctx.contests.submissions(contest.id, student_id)
         official = {s.problem_no: s for s in subs if not s.practice}
         practice = {s.problem_no: s for s in subs if s.practice}
         if phase != Phase.ENDED:
-            return StudentView(contest, phase, student_id, official, practice)
+            return StudentView(contest, phase, student_id, entry, official, practice)
         table = standings(contest, self._entrants(contest), self.ctx.contests.submissions(contest.id))
         mine = next((s for s in table if s.entrant.student_id == student_id), None)
-        return StudentView(contest, phase, student_id, official, practice, mine, table)
+        return StudentView(contest, phase, student_id, entry, official, practice, mine, table)
 
-    def answer(self, learner: Learner | None, contest_id: str, problem_no: int, shown_choice: int) -> Submission:
-        """One answer per problem while the contest runs; afterwards, practice (told at once whether it is right)."""
+    def answer(self, learner: Learner | None, contest_id: str, problem_no: int, shown_choice: int,
+               practice: bool = False) -> Submission:
+        """An official answer while the contest runs (a new one replaces the last), or practice after it ended.
+
+        The caller says which one it means: an answer that arrives too late is
+        refused, not quietly taken as practice.
+        """
         student_id, contest, class_id = self._taking_part(learner, contest_id)
         now = self.ctx.clock.now()
         phase = contest.phase(now)
         if phase == Phase.UPCOMING:
             raise Conflict("The contest has not started yet")
+        if practice and phase == Phase.RUNNING:
+            raise Conflict("Practice opens when the contest has ended")
+        if not practice and phase == Phase.ENDED:
+            raise Conflict("The time is up. Answers can no longer change.")
+        if practice:
+            self._no_answers_during_an_exam(learner)
         if not 0 <= problem_no < len(contest.problems):
             raise NotFound("No such problem")
         problem = contest.problems[problem_no]
@@ -179,24 +222,41 @@ class ContestService:
         if not 0 <= shown_choice < len(order):
             raise ValidationFailed("Choose one of the options")
         choice = order[shown_choice]
-        submission = Submission(student_id, problem_no, choice, choice == problem.answer_index, now, phase == Phase.ENDED)
+        submission = Submission(student_id, problem_no, choice, choice == problem.answer_index, now, practice)
         with self.ctx.tx.transaction():
-            if phase == Phase.RUNNING:
+            if not practice:
                 self.ctx.contests.enter(contest.id, student_id, class_id, now)
-            if not self.ctx.contests.answer(contest.id, submission):
-                raise Conflict("You have already answered this problem")
+                if contest.id in self.finished(learner):
+                    raise Conflict("You have handed in. Answers can no longer change.")
+            self.ctx.contests.answer(contest.id, submission)
         return submission
+
+    def finish(self, learner: Learner | None, contest_id: str) -> None:
+        """Hand in before the time is up. The student cannot undo it (a teacher can: ``reopen``)."""
+        student_id, contest, class_id = self._taking_part(learner, contest_id)
+        now = self.ctx.clock.now()
+        phase = contest.phase(now)
+        if phase != Phase.RUNNING:
+            raise Conflict("The contest has not started yet" if phase == Phase.UPCOMING else "The contest has already ended")
+        with self.ctx.tx.transaction():
+            self.ctx.contests.enter(contest.id, student_id, class_id, now)
+            if contest.id not in self.finished(learner):          # pressed twice: the first time counts
+                self.ctx.contests.set_finished(contest.id, student_id, now)
 
     def exam_for(self, learner: Learner | None) -> Contest | None:
         """The exam-mode contest that closes the rest of the student page for this learner, if any.
 
         Anyone using the app without a class is held back while any exam runs,
-        so that "continue without a class" is no way around it.
+        so that "continue without a class" is no way around it. Handing in does
+        not open the page again; but of two exams at once, one not handed in yet comes first.
         """
         now = self.ctx.clock.now()
         classes = self._learner_classes(learner) if learner else None
         running = [c for c in self.ctx.contests.list(classes) if c.exam_mode and c.phase(now) == Phase.RUNNING]
-        return running[0] if running else None
+        if not running:
+            return None
+        done = self.finished(learner)
+        return min(running, key=lambda c: c.id in done)
 
     # --------------------------------------------------------------- helpers
 
@@ -206,24 +266,37 @@ class ContestService:
             classes |= {c.id for c in self.auth.classes_of(learner.student_id)}
         return classes
 
+    def _entered(self, learner: Learner | None) -> dict[str, Entry]:
+        return self.ctx.contests.entered_by(learner.student_id) if learner and learner.student_id else {}
+
+    def _no_answers_during_an_exam(self, learner: Learner | None) -> None:
+        """An ended contest shows right answers, perhaps to a question of the running exam."""
+        exam = self.exam_for(learner)
+        if exam is not None:
+            raise Conflict("An exam is running. Only the contest is open until it ends.", exam=exam.id, ends_at=exam.ends_at)
+
     def _taking_part(self, learner: Learner | None, contest_id: str) -> tuple[str, Contest, str]:
+        """(student, contest, class): theirs through a class of now, or one they entered from an earlier class."""
         if learner is None or not learner.student_id:
             raise PermissionDenied("Sign in to take part in a contest")
         contest = self.ctx.contests.get(contest_id)
+        entry = self._entered(learner).get(contest_id)
         mine = self._learner_classes(learner)
-        if contest is None or not mine & set(contest.class_ids):
+        if contest is None or not (entry or mine & set(contest.class_ids)):
             raise NotFound("Contest not found")
+        if entry:
+            return learner.student_id, contest, entry.class_section_id
         class_id = learner.class_section_id if learner.class_section_id in contest.class_ids else \
             next(c for c in contest.class_ids if c in mine)
         return learner.student_id, contest, class_id
 
     def _entrants(self, contest: Contest) -> list[Entrant]:
         out = []
-        for student_id, class_id in self.ctx.contests.entries(contest.id):
-            student = self.ctx.students.get(student_id)
-            section = self.ctx.classes.get(class_id)
+        for entry in self.ctx.contests.entries(contest.id):
+            student = self.ctx.students.get(entry.student_id)
+            section = self.ctx.classes.get(entry.class_section_id)
             if student:
-                out.append(Entrant(student_id, student.full_name, section.label if section else ""))
+                out.append(Entrant(student.id, student.full_name, section.label if section else ""))
         return out
 
     def _visible(self, actor: Staff) -> set[str] | None:
@@ -246,8 +319,11 @@ class ContestService:
             raise NotFound("Contest not found")
         return contest
 
+    def _may_manage(self, actor: Staff, contest: Contest) -> bool:
+        return contest.created_by == actor.id or Role.ADMIN in actor.roles
+
     def _managed(self, actor: Staff, contest_id: str) -> Contest:
         contest = self._seen(actor, contest_id)
-        if contest.created_by != actor.id and Role.ADMIN not in actor.roles:
+        if not self._may_manage(actor, contest):
             raise PermissionDenied("Only the teacher who set this contest, or an administrator, can change it")
         return contest

@@ -2,11 +2,17 @@
 
 Like a programming contest (Codeforces, LeetCode weekly contests), for maths:
 each problem is a checked multiple-choice question from the question bank,
-answered once. Students are ranked by problems solved, then by time: for each
-solved problem, the minutes from the start until it was answered (the earlier,
-the better). During the contest only the teacher sees the standings; when it
-ends, students see their result, the right answers with the worked solutions,
-and may keep practising (unofficially).
+and its answer may be changed until the student hands in or the time is up.
+Students are ranked by problems solved, then by time: for each solved problem,
+the minutes from the start until its answer was last changed (the earlier, the
+better).
+
+A student may hand in early and cannot undo it; only the teacher can let them
+continue. Nobody has to hand in: when the time is up, everything saved counts.
+Until the contest has ended for everyone, only the teacher sees the standings
+and what is right; because answers can change, any sign of it would let
+students try the options out. When it ends, students see their result, the
+right answers with the worked solutions, and may keep practising (unofficially).
 
 In *exam mode* the rest of the student page (the AI, the textbook, quizzes)
 is closed for the contest's classes until it ends.
@@ -30,7 +36,6 @@ PROBLEM_COUNT = (3, 40)
 MOCK_PROBLEM_COUNT = (10, 60)    # a mock exam covers the whole syllabus
 KINDS = ("contest", "mock")
 MAX_CLASSES = 12
-LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 
 class Phase(StrEnum):
@@ -94,11 +99,6 @@ class Contest:
         return Phase.RUNNING if now < self.ends_at else Phase.ENDED
 
 
-def letter(problem_no: int) -> str:
-    """Problems are called A, B, C … like in programming contests."""
-    return LETTERS[problem_no] if problem_no < len(LETTERS) else f"P{problem_no + 1}"
-
-
 def option_order(contest_id: str, student_id: str, problem_no: int, count: int = 4) -> list[int]:
     """Each student sees the options in their own order, so neighbours' screens do not match.
 
@@ -111,12 +111,21 @@ def option_order(contest_id: str, student_id: str, problem_no: int, count: int =
 
 
 @dataclass(frozen=True)
+class Entry:
+    """A student who opened the contest while it ran, and from which class."""
+
+    student_id: str
+    class_section_id: str
+    finished_at: float | None = None      # when they handed in
+
+
+@dataclass(frozen=True)
 class Submission:
     student_id: str
     problem_no: int
     choice: int          # the option's place in the problem (not as shown)
     correct: bool
-    at: float
+    at: float            # when this choice was made: choosing the same again does not move it
     practice: bool = False
 
 

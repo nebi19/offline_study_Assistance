@@ -103,7 +103,7 @@ def student_home(learner: Learner | None = Depends(current_learner), s: SchoolSe
     learner = _learner(learner)
     return {"class_id": learner.class_section_id, "signed_in": learner.student_id is not None,
             "assignments": [work_out(w) for w in s.learning.student_home(learner)],
-            "completed_sections": sorted(s.learning.completed_sections(learner))}
+            "completed_sections": sorted(s.learning.completed_sections(learner)), "best_scores": s.learning.best_scores(learner)}
 
 
 @student_router.post("/sections/{section_id}/done", status_code=204)

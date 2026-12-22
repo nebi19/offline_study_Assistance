@@ -26,6 +26,7 @@ from .api.headers import SecurityHeaders
 from .api.routers import auth as auth_routes
 from .api.routers import attendance as attendance_routes
 from .api.routers import tutoring as tutoring_routes
+from .api.pdf_tickets import PdfTickets
 from .api.routers import contests as contest_routes
 from .api.routers import mastery as mastery_routes
 from .api.routers import lesson_plans as lesson_plan_routes
@@ -34,12 +35,15 @@ from .api.routers import coverage as coverage_routes
 from .api.routers import class_questions as class_questions_routes
 from .api.routers import daily_problem as daily_problem_routes
 from .api.routers import packs as packs_routes
+from .api.routers import my_work as my_work_routes
+from .api.routers import my_progress as my_progress_routes
 from .api.routers import awards as awards_routes
 from .api.routers import highlights as highlights_routes
 from .api.routers import gradebook as gradebook_routes
 from .api.routers import insights as insights_routes
 from .api.routers import learning as learning_routes
 from .api.routers import live_quiz as live_quiz_routes
+from .api.routers import live_results as live_results_routes
 from .api.routers import question_bank as question_bank_routes
 from .api.routers import school as school_routes
 from .api.routers import students as student_routes
@@ -203,6 +207,8 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
     app.include_router(question_bank_routes.router)
     app.include_router(live_quiz_routes.staff_router)
     app.include_router(live_quiz_routes.student_router)
+    app.include_router(live_results_routes.router)
+    app.include_router(live_results_routes.student_router)
     app.include_router(insights_routes.router)
     app.include_router(awards_routes.staff_router)
     app.include_router(awards_routes.student_router)
@@ -223,6 +229,8 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
     app.include_router(daily_problem_routes.router)
     app.include_router(daily_problem_routes.student_router)
     app.include_router(packs_routes.router)
+    app.include_router(my_work_routes.student_router)
+    app.include_router(my_progress_routes.student_router)
     app.include_router(gradebook_routes.router)
     app.include_router(system_routes.router)
     app.include_router(system_routes.data_router)
@@ -250,10 +258,13 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
             if path.is_file() and path.parent == textbooks_dir:
                 pdfs[book["id"]] = (path, int(book.get("page_offset", 0)))
 
-    def pdf_info(book_id: str) -> dict | None:
+    pdf_tickets = PdfTickets()
+
+    def pdf_info(book_id: str, ticket: str) -> dict | None:
         if book_id not in pdfs:
             return None
-        return {"url": f"/api/books/{book_id}/pdf", "page_offset": pdfs[book_id][1]}
+        query = f"?ticket={ticket}" if ticket else ""
+        return {"url": f"/api/books/{book_id}/pdf{query}", "page_offset": pdfs[book_id][1]}
 
     def check_teacher(permission: Permission, authorization: str, pin: str) -> Staff | None:
         """A signed-in staff member with ``permission``. Only before the school is set
@@ -306,6 +317,8 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
     @app.get("/api/library")
     def library(
         include_hidden: bool = False,
+        x_student_token: str = Header(default=""),
+        x_class_id: str = Header(default=""),
         learner: Learner | None = Depends(current_learner),
         a: StudyAssistant = Depends(get_assistant),
     ) -> dict:
@@ -314,6 +327,7 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
             # What this class sees: its own choices for its grade, the school's for other grades.
             visible = app.state.school.learning.visible_unit_ids(learner.class_section_id)
             hidden = set(a.index.units) - visible
+        ticket = pdf_tickets.issue(x_student_token.strip(), x_class_id.strip()) if learner is not None else ""
         grades: dict[int, list[dict]] = {}
         for unit in sorted(a.index.units.values(), key=lambda u: (u.grade, u.book_id, u.number)):
             if unit.id in hidden and not include_hidden:
@@ -325,7 +339,7 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
                     "title": unit.title,
                     "book": unit.book_title,
                     "hidden": unit.id in hidden,
-                    "pdf": pdf_info(unit.book_id),
+                    "pdf": pdf_info(unit.book_id, ticket),
                     "sections": [
                         {"id": s.id, "number": s.number, "title": s.title, "pages": s.pages_label, "first_page": s.first_page}
                         for s in unit.sections
@@ -360,11 +374,16 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
         }
 
     @app.get("/api/books/{book_id}/pdf")
-    def book_pdf(book_id: str) -> FileResponse:
-        """The textbook itself, shown in the browser's own PDF viewer."""
+    def book_pdf(book_id: str, ticket: str = "") -> FileResponse:
+        """The textbook itself, shown in the browser's own PDF viewer. Closed during an exam, like the rest."""
         if book_id not in pdfs:
             raise HTTPException(404, "This textbook is not on this computer")
-        return FileResponse(pdfs[book_id][0], media_type="application/pdf")
+        school = app.state.school
+        exam = school.contests.exam_for(pdf_tickets.learner(ticket, school.student_auth))
+        if exam is not None:
+            raise Conflict("An exam is running. The textbook opens again when it ends.", exam=exam.id, ends_at=exam.ends_at)
+        # no-cache: the browser asks again each time, so a copy from before the exam is not shown during it.
+        return FileResponse(pdfs[book_id][0], media_type="application/pdf", headers={"Cache-Control": "no-cache"})
 
     # ------------------------------------------------------------ AI features
 
@@ -404,13 +423,18 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
             raise HTTPException(422, str(exc)) from None
         in_unit = any(s.id == req.section_id for s in a.index.units[req.unit_id].sections)
         surely_wrong = result.get("correct") is False and result.get("checked_by") in ("calculator", "teacher")
-        keep = in_unit and surely_wrong and learner is not None and learner.student_id is not None and req.type
+        signed_in = learner is not None and learner.student_id is not None
+        exercise = {"question": req.question, "label": req.label, "context": req.context, "type": req.type,
+                    "options": req.options if req.type != "open" else [], "page": req.page}
+        # What they answered and what the check said, to look back at in "My work".
+        given = {**exercise, "type": req.type or ("choice" if req.options else "open"), "answer": req.answer, "choice": req.choice,
+                 "right_text": result.get("expected"), "right_choice": result.get("answer_index"),
+                 "explanation": result.get("explanation"), "checked_by": result.get("checked_by")}
         a.db.log_exercise(
             req.unit_id, result.get("correct"), section_id=req.section_id if in_unit else None,
             exercise_key=exercise_key(req.section_id, req.question, req.options, req.context) if in_unit else None,
-            exercise_json=json.dumps({"question": req.question, "label": req.label, "context": req.context, "type": req.type,
-                                      "options": req.options if req.type != "open" else [], "page": req.page},
-                                     ensure_ascii=False) if keep else None,
+            exercise_json=json.dumps(exercise, ensure_ascii=False) if in_unit and surely_wrong and signed_in and req.type else None,
+            given_json=json.dumps(given, ensure_ascii=False) if signed_in else None,
             **who(learner))
         return result
 

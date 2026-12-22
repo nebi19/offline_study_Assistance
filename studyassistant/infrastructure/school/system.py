@@ -37,8 +37,16 @@ class SqlPrivacyRepository:
                                   ("exercise_attempts", "checked_at")):
                 count += self.db.execute(
                     f"UPDATE {table} SET student_id = NULL WHERE student_id IS NOT NULL AND {column} < ?", (at,)).rowcount
+            # What was answered goes with the name; right or wrong stays for the totals.
+            self.db.execute("UPDATE exercise_attempts SET given_json = NULL WHERE given_json IS NOT NULL AND checked_at < ?", (at,))
+            self.db.execute("""UPDATE quiz_answers SET chosen = NULL WHERE chosen IS NOT NULL
+                               AND attempt_id IN (SELECT id FROM quiz_attempts WHERE submitted_at < ?)""", (at,))
             count += self.db.execute("DELETE FROM section_progress WHERE completed_at < ?", (at,)).rowcount
             count += self.db.execute("DELETE FROM daily_answers WHERE answered_at < ?", (at,)).rowcount
+            count += self.db.execute(  # live quiz results stay for the class report, without names
+                """UPDATE live_game_players SET student_id = NULL, name = 'Player ' || rank
+                   WHERE game_id IN (SELECT id FROM live_game_results WHERE finished_at < ?)
+                     AND (student_id IS NOT NULL OR name NOT LIKE 'Player %')""", (at,)).rowcount
             count += self.db.execute("DELETE FROM lab_visits WHERE last_seen_at < ?", (at,)).rowcount
         return count
 

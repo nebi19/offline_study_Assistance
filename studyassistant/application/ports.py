@@ -24,18 +24,21 @@ from ..domain.school.entities import (
     TeachingAssignment,
 )
 from ..domain.school.gradebook import Cell, Component, MarkSource, SheetStatus
-from ..domain.school.attendance import Entry, Summary
+from ..domain.school.attendance import Entry, Mark, Summary
 from ..domain.school.class_questions import Answer, ClassQuestion
 from ..domain.school.contests import Contest, Submission
+from ..domain.school.contests import Entry as ContestEntry
 from ..domain.school.coverage import Taught
 from ..domain.school.daily_problem import DailyAnswer, DailyProblem
 from ..domain.school.daily_problem import Tally as DailyTally
+from ..domain.school.my_progress import Visit
 from ..domain.school.peer_groups import PeerGroup
 from ..domain.school.lesson_plans import Draft, LessonPlan
 from ..domain.school.report_cards import Remark
 from ..domain.school.insights import Tally
 from ..domain.school.learning import Assignment, CatalogUnit, Mistake
-from ..domain.school.live_quiz import LiveGame
+from ..domain.school.live_quiz import GameResult, LiveGame, PlayedGame
+from ..domain.school.my_work import ContestResult, ExerciseTry, QuizAnswer, QuizAttempt
 from ..domain.school.question_bank import BankQuestion, QuestionStatus
 from ..domain.school.students import EnrolledStudent, Enrollment, EnrollmentStatus, Student
 
@@ -538,6 +541,18 @@ class LiveGameStore(Protocol):
     def remove(self, game_id: str) -> None: ...
 
 
+class LiveResultRepository(Protocol):
+    """Finished live quizzes, kept so students and teachers can look back. Newest first."""
+
+    def save(self, result: GameResult) -> bool: ...  # False: this game was saved before (nothing changes)
+
+    def get(self, game_id: str) -> GameResult | None: ...
+
+    def for_class(self, class_section_id: str, limit: int = 50) -> list[GameResult]: ...
+
+    def played_by(self, student_id: str) -> list[PlayedGame]: ...
+
+
 # ------------------------------------------------------------------ attendance
 
 
@@ -564,9 +579,13 @@ class ContestRepository(Protocol):
 
     def enter(self, contest_id: str, student_id: str, class_section_id: str, at: float) -> None: ...  # once
 
-    def entries(self, contest_id: str) -> list[tuple[str, str]]: ...  # (student_id, class_section_id)
+    def entries(self, contest_id: str) -> list[ContestEntry]: ...
 
-    def answer(self, contest_id: str, submission: Submission) -> bool: ...  # False: already answered
+    def entered_by(self, student_id: str) -> dict[str, ContestEntry]: ...  # by contest, whatever class they are in now
+
+    def set_finished(self, contest_id: str, student_id: str, at: float | None) -> None: ...  # None: may continue
+
+    def answer(self, contest_id: str, submission: Submission) -> None: ...  # replaces a different choice
 
     def submissions(self, contest_id: str, student_id: str | None = None) -> list[Submission]: ...
 
@@ -659,3 +678,41 @@ class DailyProblemRepository(Protocol):
     def tallies(self, grade: str, class_ids: list[str], low: date, high: date) -> dict[str, DailyTally]:
         """Per class: the answers of the students who are in it now. Classes without answers are left out."""
         ...
+
+
+class MyWorkRepository(Protocol):
+    """Everything one student did, in whatever class or year. Times are Unix seconds, [low, high)."""
+
+    def quiz_attempts(self, student_id: str) -> list[QuizAttempt]: ...
+
+    def quiz_attempt(self, student_id: str, attempt_id: int) -> QuizAttempt | None: ...  # None: not this student's
+
+    def quiz_answers(self, attempt_id: int) -> list[QuizAnswer]: ...  # in the order of the quiz
+
+    def exercise_tries(self, student_id: str, low: float | None = None, high: float | None = None) -> list[ExerciseTry]: ...
+
+    def sections_read(self, student_id: str) -> list[tuple[str, str, float]]: ...  # (section, unit, when)
+
+    def contest_entries(self, student_id: str) -> dict[str, ContestResult]: ...  # by contest
+
+    def daily_answers(self, student_id: str, problem_id: str | None = None) -> list[tuple[DailyProblem, DailyAnswer]]: ...
+
+    def answered_questions(self, student_id: str) -> list[ClassQuestion]: ...
+
+    def joined(self, student_id: str) -> dict[str, float]: ...  # when they joined each class and group they are in now
+
+
+class MyProgressRepository(Protocol):
+    """What one student sees about themselves. Every query is for one student or their class, never other students."""
+
+    def last_visit(self, student_id: str, class_id: str) -> Visit | None: ...
+
+    def save_visit(self, student_id: str, class_id: str, visit: Visit) -> None: ...
+
+    def scores(self, student_id: str, component_ids: list[str]) -> dict[str, float]: ...  # locked or not: check first
+
+    def locked_sheets(self, class_id: str) -> list[tuple[str, str, float]]: ...  # (subject, term, when)
+
+    def attendance(self, student_id: str, low: date, high: date) -> list[tuple[date, Mark]]: ...  # school classes only
+
+    def work_set_at(self, class_id: str) -> dict[str, float]: ...  # when each open assignment was set

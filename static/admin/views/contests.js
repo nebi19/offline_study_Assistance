@@ -29,7 +29,7 @@ async function list() {
     h("thead", {}, h("tr", {}, h("th", {}, "Contest"), h("th", {}, "Classes"), h("th", {}, "Starts"), h("th", {}, "Length"), h("th", {}, ""))),
     h("tbody", {}, contests.map((c) => h("tr", {},
       h("td", {}, h("a", { class: "link", href: `#/contests/${c.id}` }, c.title),
-        c.exam_mode ? h("span", { class: "chip contest-exam" }, "Exam") : null),
+        c.exam_mode ? h("span", { class: "chip contest-exam" }, c.kind === "mock" ? "Mock exam" : "Exam") : null),
       h("td", {}, c.class_ids.map((id) => labels[id] || "–").join(", ")),
       h("td", {}, when(c.starts_at)),
       h("td", {}, `${c.duration_minutes} min · ${c.problems} problems`),
@@ -43,7 +43,8 @@ function howItWorks() {
     h("ol", {},
       h("li", {}, "Choose classes, a start time, a length and the problems: approved questions from the question bank."),
       h("li", {}, "Students who are signed in see the contest on their page and take it on any computer or phone."),
-      h("li", {}, "Each problem takes one answer. Students learn what was right only when the contest ends."),
+      h("li", {}, "Students can change an answer until they press Finish or the time is up. They learn what was right only when the contest ends."),
+      h("li", {}, "If a student pressed Finish by mistake, open the contest and choose \"Let this student continue\"."),
       h("li", {}, "More problems right ranks higher; on a tie, the one who got them right sooner. Afterwards students can practise the problems again."),
       h("li", {}, "Exam mode closes the book, the assistant and quizzes for those classes while the contest runs.")));
 }
@@ -160,9 +161,10 @@ async function board(id) {
     if (refreshing) return;
     refreshing = true;
     try {
+      const before = JSON.stringify({ ...c, now: 0 });
       c = await api(`/school/contests/${id}`);
       offset = c.now - Date.now() / 1000;
-      draw();
+      if (JSON.stringify({ ...c, now: 0 }) !== before) draw();     // a button about to be pressed stays where it is
     } catch (err) {
       if (err.status === 404) { clearInterval(timer); location.hash = "#/contests"; }
     } finally { refreshing = false; }
@@ -175,12 +177,16 @@ async function board(id) {
     const actions = [
       h("button", { class: "btn", onclick: fullscreen }, "Full screen"),
       h("button", { class: "btn", onclick: () => printBoard(c) }, "Print"),
-      c.phase !== "ended" ? h("button", { class: "btn", onclick: (e) => busy(e.currentTarget, async () => {
-        if (!await confirmDialog("End the contest now? Students can no longer answer, and they see the results.", "End now")) return;
+      c.phase !== "ended" && c.can_manage ? h("button", { class: "btn", onclick: (e) => busy(e.currentTarget, async () => {
+        await refresh();                           // how many are working right now
+        const working = c.standings.filter((s) => !s.finished_at).length;
+        const still = working === 1 ? ["1 ", "student is still working. "] : working ? [`${working} `, "students are still working. "]
+          : c.standings.length ? ["Nobody is still working. "] : [];
+        if (!await confirmDialog([...still, "End the contest now? Students can no longer answer, and they see the results."], "End now")) return;
         c = await api(`/school/contests/${id}/end`, { method: "POST" });
         draw();
       }) }, "End now") : null,
-      c.phase === "upcoming" ? h("button", { class: "link danger", onclick: (e) => busy(e.currentTarget, async () => {
+      c.phase === "upcoming" && c.can_manage ? h("button", { class: "link danger", onclick: (e) => busy(e.currentTarget, async () => {
         if (!await confirmDialog("Delete this contest?", "Delete")) return;
         await api(`/school/contests/${id}`, { method: "DELETE" });
         location.hash = "#/contests";
@@ -191,7 +197,14 @@ async function board(id) {
         h("a", { class: "btn", href: "#/contests" }, "Back"), ...actions),
       h("div", { class: "contest-top" }, phaseBadge(c.phase), clock,
         h("span", { class: "muted" }, `${c.standings.length} of ${c.students} students taking part`)),
-      standingsTable(c), problemTable(c));
+      progress(c, (student, button) => busy(button, async () => {
+        if (!await confirmDialog([student.name, ": ", "let this student go on answering until the time is up?"], "Let continue")) return;
+        c = await api(`/school/contests/${id}/students/${student.student_id}/reopen`, { method: "POST" });
+        draw();
+      })),
+      c.phase === "running" ? h("p", { class: "muted small contest-secret" },
+        "The tables below show what is right. Do not let students see them before the end. Full screen leaves them out.") : null,
+      h("div", { class: c.phase === "ended" ? "" : "contest-secret" }, standingsTable(c), problemTable(c)));
     tick();
   };
   draw();
@@ -204,6 +217,22 @@ const clockText = (s) => {
   return hh ? `${hh}:${two(mm)}:${two(ss)}` : `${mm}:${two(ss)}`;
 };
 
+/** Who has not started, who is working and who has handed in. Holds nothing secret: it may go on the board. */
+function progress(c, onReopen) {
+  if (c.phase === "upcoming") return null;
+  const ended = c.phase === "ended";
+  const name = (s, ...more) => h("li", {}, h("span", { class: "grow" }, s.name, " ", h("small", { class: "muted" }, s.class)), more);
+  const answered = (s) => h("small", { class: "muted" }, `${s.answered}/${c.problem_list.length}`);
+  const group = (label, rows) => h("section", { class: "card" }, h("h2", {}, h("span", { class: "contest-count" }, String(rows.length)), " ", label),
+    h("ul", {}, rows));
+  const working = c.standings.filter((s) => !s.finished_at), done = c.standings.filter((s) => s.finished_at);
+  return h("div", { class: "contest-progress" },
+    group(ended ? "Did not take part" : "Not started", c.not_started.map((s) => name(s))),
+    group(ended ? "Worked until the end" : "Still working", working.map((s) => name(s, answered(s)))),
+    group("Handed in", done.map((s) => name(s, answered(s), !ended && c.can_manage
+      ? h("button", { class: "btn small-btn", onclick: (e) => onReopen(s, e.currentTarget) }, "Let this student continue") : null))));
+}
+
 function standingsTable(c) {
   if (!c.standings.length) {
     return h("section", { class: "card" }, h("h2", {}, "Leaderboard"),
@@ -214,7 +243,7 @@ function standingsTable(c) {
   // While it runs, the teacher sees right and wrong; students see it only at the end.
   return h("section", { class: "card flush" }, h("h2", { class: "pad" }, "Leaderboard"), h("div", { class: "scroll-x" }, h("table", { class: "table compact" },
     h("thead", {}, h("tr", {}, h("th", {}, "#"), h("th", {}, "Student"), h("th", {}, "Class"), h("th", {}, "Right"), h("th", { title: "Minutes from the start to each right answer, added up" }, "Time"),
-      c.problem_list.map((p) => h("th", { class: "contest-cell" }, p.letter)))),
+      c.problem_list.map((p) => h("th", { class: "contest-cell" }, String(p.number))))),
     h("tbody", {}, c.standings.map((s) => h("tr", {},
       h("td", {}, String(s.rank)), h("td", {}, s.name), h("td", {}, s.class),
       h("td", {}, h("strong", {}, String(s.solved))), h("td", {}, `${s.penalty_minutes} min`),
@@ -225,7 +254,7 @@ function problemTable(c) {
   return h("section", { class: "card flush" }, h("h2", { class: "pad" }, "Problems"), h("table", { class: "table compact" },
     h("thead", {}, h("tr", {}, h("th", {}, ""), h("th", {}, "Question"), h("th", {}, "Right answer"), h("th", {}, "Got it right"), h("th", {}, "Most common wrong answer"))),
     h("tbody", {}, c.problem_list.map((p) => h("tr", {},
-      h("td", {}, h("strong", {}, p.letter)),
+      h("td", {}, h("strong", {}, String(p.number))),
       h("td", {}, p.question),
       h("td", {}, `${LETTERS[p.answer_index]}. ${p.options[p.answer_index]}`),
       h("td", {}, p.answered ? `${percent(p.percent)} (${p.correct}/${p.answered})` : "–"),
@@ -244,7 +273,7 @@ function printBoard(c) {
     h("h2", {}, "Problems"),
     h("table", { class: "print-table" },
       h("thead", {}, h("tr", {}, h("th", {}, ""), h("th", {}, "Question"), h("th", {}, "Answer"), h("th", {}, "Right"))),
-      h("tbody", {}, c.problem_list.map((p) => h("tr", {}, h("td", {}, p.letter), h("td", {}, p.question),
+      h("tbody", {}, c.problem_list.map((p) => h("tr", {}, h("td", {}, String(p.number)), h("td", {}, p.question),
         h("td", {}, p.options[p.answer_index]), h("td", {}, p.answered ? percent(p.percent) : "–"))))));
   printPages(page);
 }

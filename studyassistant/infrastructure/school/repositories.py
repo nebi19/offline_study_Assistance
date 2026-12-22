@@ -600,10 +600,11 @@ class SqlLearningRepository:
 
     def completed_sections(self, class_section_id: str, student_id: str | None = None) -> dict[tuple[str, str], float]:
         rows = self.db.fetch_all(
-            """SELECT p.student_id, p.section_id, p.completed_at FROM section_progress p
-               JOIN enrollments e ON e.student_id = p.student_id AND e.class_section_id = ? AND e.status = 'active'
-               WHERE (? IS NULL OR p.student_id = ?)""",
-            (class_section_id, student_id, student_id),
+            """SELECT student_id, section_id, completed_at FROM section_progress
+               WHERE student_id IN (SELECT student_id FROM enrollments WHERE class_section_id = ? AND status = 'active'
+                                    UNION SELECT student_id FROM tutoring_members WHERE group_id = ?)
+                 AND (? IS NULL OR student_id = ?)""",
+            (class_section_id, class_section_id, student_id, student_id),
         )
         return {(r["student_id"], r["section_id"]): r["completed_at"] for r in rows}
 

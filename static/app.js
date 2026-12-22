@@ -82,6 +82,7 @@ const TEXT = {
     liveJoinBtn: "Join", liveIn: (n) => `You're in, ${n}!`, liveWait: "Look at the board. The quiz starts soon.", liveQ: (i, n) => `Question ${i} of ${n}`,
     liveSent: "Answer sent. Wait for the others.", liveRight: "Right!", liveWrong: "Not this time", liveNone: "Time is up",
     livePlace: (r, n) => `Place ${r} of ${n}`, livePoints: (p) => `${p} points`, liveOver: "The quiz is over!", liveRightCount: (c, n) => `${c} of ${n} right`,
+    liveSeeAnswers: "See my answers", liveEndedEarly: "The teacher ended this quiz early.",
     liveBack: "Back to lessons", liveNow: (u) => `Live quiz now: ${u}`, liveLeft: "That quiz has ended. Join again with the code on the board.",
     weeksRow: (who, n) => `${who}: ${n} ${n === 1 ? "week" : "weeks"} in a row`, weekDone: "This week counts already. Well done!", weekKeep: "Practise this week to keep it going.",
     classStart: "Practise together this week to start a class streak.", you: "You", youStart: "Do a quiz or an exercise this week to start your streak.",
@@ -91,10 +92,10 @@ const TEXT = {
     contestStartsIn: (x) => `Starts in ${x}`, contestEndsIn: (x) => `Ends in ${x}`, contestStartsAt: (d) => `Starts ${d}`,
     contestExam: "Exam", contestExamNote: "Exam mode: the book, the assistant and quizzes are closed until it ends.",
     contestWait: "The problems appear here when it starts. Stay on this page.", contestProblems: (n, m) => `${n} problems · ${m} minutes`,
-    contestAnswered: (a, n) => `${a} of ${n} answered`, contestOneAnswer: "One answer for each problem. You see what was right when the contest ends.",
-    contestSaved: "Answer saved", contestOver: "The contest is over", contestYourPlace: (r, n) => `Your place: ${r} of ${n}`,
-    contestRightOf: (c, n) => `${c} of ${n} right`, contestNotTaken: "You did not take part in this contest.", contestBoard: "Leaderboard",
-    contestRightAns: "Right answer", contestYourAns: "Your answer", contestNoAns: "Not answered", contestPractise: "Practise it again:",
+    contestAnswered: (a, n) => `${a} of ${n} answered`,
+    contestSaved: "Saved", contestYourPlace: (r, n) => `Your place: ${r} of ${n}`,
+    contestRightOf: (c, n) => `${c} of ${n} right`, contestNotTaken: "You did not take part", contestBoard: "Leaderboard",
+    contestRightAns: "Right answer", contestYourAns: "Your answer", contestNoAns: "Not answered",
     contestExamOn: "An exam is running. Only the contest is open until it ends.", contestSignIn: "Sign in with your student ID to take part.",
     contestMinutes: (m) => `${m} min`, contestRight: "Right!", contestWrong: "Not right",
     peerTitle: (n) => `Your 1-to-5 group (group ${n})`, peerYouLead: "You lead this group. Help your classmates with the units below.",
@@ -111,6 +112,62 @@ const TEXT = {
     dpRight: "Right!", dpWrong: "Not this time. Well done for trying!", dpPoints: (n) => `+${n} ${n === 1 ? "point" : "points"} for your class`,
     dpTomorrow: "A new problem comes tomorrow.", dpChanged: "The problem changed while your page was open. Here is today's problem.",
     dpLeague: "Class league", dpWeek: "This week", dpTerm: "This term", dpAverage: "points per student", dpTookPart: (a, b) => `${a} of ${b} students took part`,
+    placeHome: "Home", placeWork: "My work", placePractice: "Practice", placeProgress: "My progress",
+    // My work (en)
+    mwTodo: "To do", mwOverdue: "Overdue", mwDone: "Done",
+    mwNoTodo: "Nothing to do right now. Well done!", mwNoOverdue: "Nothing is late. Well done!",
+    mwNoDone: "Nothing here yet. Your quizzes, exercises, lessons and contests will be kept here.",
+    mwLateOk: "The day has passed, but you can still do this work.",
+    mwReading: "Reading", mwQuiz: "Quiz", mwExercises: "Exercises", mwContest: "Contest", mwMock: "Mock exam", mwLive: "Live quiz",
+    mwDaily: "Problem of the day", mwQuestion: "Question to your teacher",
+    mwShow: "Show", mwAll: "Everything", mwOnlyQuiz: "Quizzes", mwOnlyExercises: "Exercises", mwOnlyContest: "Contests and exams", mwOnlyLive: "Live quizzes",
+    mwOnlyReading: "Lessons read", mwOnlyDaily: "Problems of the day", mwOnlyQuestion: "Questions to your teacher",
+    mwFromTeacher: "From your teacher", mwOwn: "My own", mwNotTaken: "Not taken", mwHandedIn: "Handed in",
+    mwToday: "Today", mwWeek: "This week", mwMore: "Show more", mwWasDue: (d) => `Was due ${d}`, mwClosed: "Your teacher has closed this unit for now",
+    mwSignIn: "Sign in to see your work", mwSignInWhy: "Your work, quizzes and answers are kept for you when you sign in.",
+    mwGone: "This work is not open any more.", mwScore: (r, n) => `${r} of ${n} right`,
+    mwMissed: "Only the ones I missed", mwNoMissed: "You missed none. Well done!", mwQuizAgain: "Try this quiz again", mwQuizAgainNote: "You get new questions on the same unit.",
+    mwNotSaved: "Your answer was not saved", mwEmpty: "You left this empty", mwYourRight: "Your answer · right",
+    mwTries: (n) => `You tried ${n} times`, mwExercisesAgain: "Open these exercises again",
+    mwOld: (n) => (n === 1 ? "1 more exercise from before. Its text was not saved." : `${n} more exercises from before. Their text was not saved.`),
+    // (end: My work en)
+    // Places (en)
+    plMenu: "Main menu", plTodo: "To do", plSeeAll: "See all", plNothing: "Nothing to do right now. Well done!", plLessons: "All units and lessons",
+    plNew: "New since your last visit",
+    plMarks: (s) => `Your ${s} marks are ready`, plMarksN: (n) => `Your marks are ready in ${n} subjects`,
+    plAnswer: () => "Your teacher answered your question", plAnswerN: (n) => `Your teacher answered ${n} of your questions`,
+    plResults: (x) => `Results are ready: ${x}`, plResultsN: (n) => `The results of ${n} contests are ready`,
+    plWork: (x) => `New work: ${x}`, plWorkN: (n) => `${n} new pieces of work from your teacher`,
+    plContest: (x) => `New contest: ${x}`, plContestN: (n) => `${n} new contests`,
+    plBadge: () => "You earned a new badge!", plBadgeN: (n) => `You earned ${n} new badges!`,
+    plStrongIn: (a, b) => `You are strong in ${a} of ${b} units`, plSee: "See your marks, days at school and topics",
+    plSignIn: "Sign in with your student ID to see your progress.",
+    plMyMarks: "My marks", plTerm: (n) => `Semester ${n}`, plNoMarks: "There are no marks to show yet.", plWaiting: "Your teacher has not finished these marks yet",
+    plNoMark: "No mark", plOutOf: "out of 100",
+    plDays: "My days at school", plPresent: "Present", plLate: "Late", plAbsent: "Absent", plNoDays: "Your teacher has not taken the register yet.",
+    plNeverAbsent: "You have not missed a single day. Well done!", plMissed: "Days you were absent", plExcused: "with permission",
+    plTopics: "My topics", plStrong: "Strong", plStrongHint: "You know these well.", plGrowing: "Growing", plGrowingHint: "You are on the way. Keep practising.",
+    plStart: "Start here", plStartHint: "Good units to work on next.",
+    // (end: Places en)
+    // Contest finish (en)
+    contestMock: "Mock exam", contestFinish: "Finish", contestFinishNow: "Finish now", contestGoBack: "Go back",
+    contestTimeLeft: "Time left", contestToNumbers: "Go to the problem numbers", contestLegendDone: "Answered", contestFlag: "Look at this again",
+    contestChange: "Tap a number to go to that problem. You can change an answer until you finish or the time is up.",
+    contestSaving: "Saving…", contestNotSaved: "Not saved. Trying again…", contestNoServer: "The school computer cannot be reached. Trying again…",
+    contestPressAgain: "The school computer cannot be reached. Press again in a moment.",
+    contestLost: (list) => `The time was up before these answers could be saved: ${list}. Tell your teacher.`,
+    contestContinue: "Your teacher lets you continue.",
+    contestEndNote: "This is the last problem. Check the ones you left out, then finish.",
+    contestFinishTitle: "Do you want to finish?", contestYouAnswered: (a, n) => `You answered ${a} of ${n}.`, contestAllAnswered: (n) => `You answered all ${n}.`,
+    contestBlank: "Not answered:", contestFlagged: "To look at again:", contestNoUndo: "After you finish, you cannot change your answers.",
+    contestWaitSaving: "Some answers are not saved yet. Wait a moment…",
+    contestHandedIn: "You have handed in", contestResultsAt: (time) => `Results come at ${time}, when the time is up for everyone.`,
+    contestOthersWork: "Others are still working. The book, the assistant and quizzes stay closed until then.",
+    contestSignOutNote: "Sign out so another student can use this computer. Sign in later to see your result.", contestHome: "Back to the home page",
+    contestNotTakenNote: "Here are the problems, to practise.", contestAllProblems: "All problems", contestMissed: (n) => `Only the ones I missed (${n})`,
+    contestAllRight: "You got every problem right.", contestTryAgain: "Try it again", contestPractice: "Practice",
+    contestPracticeNote: "Practice: this does not change your result.",
+    // (end: Contest finish en)
     rdTitle: "Grade 8 exam", rdDays: (n) => `${n} days to the Grade 8 exam`, rdTomorrow: "The exam is tomorrow", rdToday: "The exam is today",
     rdReady: "Ready", rdAlmost: "Almost", rdNotYet: "Not yet", rdTooLittle: "Practise more",
     rdTooLittleNote: "Practise more units so we can tell how ready you are.", rdScore: "Readiness",
@@ -197,6 +254,7 @@ const TEXT = {
     liveJoinBtn: "ተቀላቀል", liveIn: (n) => `ገብተዋል፣ ${n}!`, liveWait: "ሰሌዳውን ይመልከቱ። ውድድሩ በቅርቡ ይጀምራል።", liveQ: (i, n) => `ጥያቄ ${i} ከ${n}`,
     liveSent: "መልስዎ ተልኳል። ሌሎችን ይጠብቁ።", liveRight: "ትክክል!", liveWrong: "በዚህ ጊዜ አልሆነም", liveNone: "ጊዜው አልቋል",
     livePlace: (r, n) => `ከ${n} ${r}ኛ`, livePoints: (p) => `${p} ነጥብ`, liveOver: "ውድድሩ አልቋል!", liveRightCount: (c, n) => `ከ${n} ${c} ትክክል`,
+    liveSeeAnswers: "መልሶቼን ይመልከቱ", liveEndedEarly: "መምህሩ ውድድሩን ቀደም ብለው አቁመውታል።",
     liveBack: "ወደ ትምህርቶች ተመለስ", liveNow: (u) => `የቀጥታ ውድድር አሁን፦ ${u}`, liveLeft: "ያ ውድድር አልቋል። በሰሌዳው ላይ ባለው ኮድ እንደገና ይቀላቀሉ።",
     weeksRow: (who, n) => `${who}፦ ${n} ${n === 1 ? "ሳምንት" : "ሳምንታት"} በተከታታይ`, weekDone: "ይህ ሳምንት ተቆጥሯል። ጎበዝ!", weekKeep: "እንዲቀጥል በዚህ ሳምንት ይለማመዱ።",
     classStart: "የክፍል ተከታታይነት ለመጀመር በዚህ ሳምንት አብረው ይለማመዱ።", you: "እርስዎ", youStart: "ተከታታይነትዎን ለመጀመር በዚህ ሳምንት ፈተና ወይም መልመጃ ይሥሩ።",
@@ -206,10 +264,10 @@ const TEXT = {
     contestStartsIn: (x) => `በ${x} ይጀምራል`, contestEndsIn: (x) => `በ${x} ያልቃል`, contestStartsAt: (d) => `${d} ይጀምራል`,
     contestExam: "ፈተና", contestExamNote: "የፈተና ሁኔታ፦ እስኪያልቅ መጽሐፉ፣ ረዳቱና ፈተናዎች ዝግ ናቸው።",
     contestWait: "ሲጀምር ጥያቄዎቹ እዚህ ይታያሉ። በዚህ ገጽ ላይ ይቆዩ።", contestProblems: (n, m) => `${n} ጥያቄዎች · ${m} ደቂቃ`,
-    contestAnswered: (a, n) => `ከ${n} ${a} ተመልሷል`, contestOneAnswer: "ለእያንዳንዱ ጥያቄ አንድ መልስ። ትክክለኛውን መልስ ውድድሩ ሲያልቅ ያያሉ።",
-    contestSaved: "መልስዎ ተቀምጧል", contestOver: "ውድድሩ አልቋል", contestYourPlace: (r, n) => `ደረጃዎ፦ ከ${n} ${r}ኛ`,
-    contestRightOf: (c, n) => `ከ${n} ${c} ትክክል`, contestNotTaken: "በዚህ ውድድር አልተሳተፉም።", contestBoard: "የደረጃ ሰንጠረዥ",
-    contestRightAns: "ትክክለኛ መልስ", contestYourAns: "የእርስዎ መልስ", contestNoAns: "አልተመለሰም", contestPractise: "እንደገና ይለማመዱ፦",
+    contestAnswered: (a, n) => `ከ${n} ጥያቄ ${a} ተመልሷል`,
+    contestSaved: "ተቀምጧል", contestYourPlace: (r, n) => `ደረጃዎ፦ ከ${n} ${r}ኛ`,
+    contestRightOf: (c, n) => `ከ${n} ጥያቄ ${c} ትክክል`, contestNotTaken: "አልተሳተፉም", contestBoard: "የደረጃ ሰንጠረዥ",
+    contestRightAns: "ትክክለኛ መልስ", contestYourAns: "የእርስዎ መልስ", contestNoAns: "አልተመለሰም",
     contestExamOn: "ፈተና በሂደት ላይ ነው። እስኪያልቅ ውድድሩ ብቻ ክፍት ነው።", contestSignIn: "ለመሳተፍ በተማሪ መታወቂያዎ ይግቡ።",
     contestMinutes: (m) => `${m} ደቂቃ`, contestRight: "ትክክል!", contestWrong: "ትክክል አይደለም",
     peerTitle: (n) => `የእርስዎ 1 ለ 5 ቡድን (ቡድን ${n})`, peerYouLead: "እርስዎ የዚህ ቡድን መሪ ነዎት። የክፍል ጓደኞችዎን ከታች ባሉት ምዕራፎች ይርዷቸው።",
@@ -226,6 +284,62 @@ const TEXT = {
     dpRight: "ትክክል!", dpWrong: "ለዛሬ አልተሳካም። ስለሞከሩ ጎበዝ!", dpPoints: (n) => `ለክፍልዎ +${n} ነጥብ`,
     dpTomorrow: "አዲስ ጥያቄ ነገ ይመጣል።", dpChanged: "ገጽዎ ክፍት እያለ ጥያቄው ተቀይሯል። የዛሬው ጥያቄ ይኸውና።",
     dpLeague: "የክፍሎች ሊግ", dpWeek: "በዚህ ሳምንት", dpTerm: "በዚህ ወሰነ ትምህርት", dpAverage: "ነጥብ በተማሪ", dpTookPart: (a, b) => `ከ${b} ተማሪዎች ${a} ተሳትፈዋል`,
+    placeHome: "መነሻ", placeWork: "ሥራዬ", placePractice: "ልምምድ", placeProgress: "እድገቴ",
+    // My work (am)
+    mwTodo: "የሚሠራ", mwOverdue: "ቀኑ ያለፈ", mwDone: "የተሠራ",
+    mwNoTodo: "አሁን የሚሠራ ነገር የለም። ጎበዝ!", mwNoOverdue: "ቀኑ ያለፈ ሥራ የለም። ጎበዝ!",
+    mwNoDone: "እስካሁን ምንም የለም። ፈተናዎችዎ፣ መልመጃዎችዎ፣ ያነበቧቸው ትምህርቶችና ውድድሮች እዚህ ይቀመጣሉ።",
+    mwLateOk: "ቀኑ አልፏል፤ ነገር ግን አሁንም መሥራት ይችላሉ።",
+    mwReading: "ንባብ", mwQuiz: "ፈተና", mwExercises: "መልመጃ", mwContest: "ውድድር", mwMock: "የሙከራ ፈተና", mwLive: "የቀጥታ ውድድር",
+    mwDaily: "የዕለቱ ጥያቄ", mwQuestion: "ለመምህርዎ የቀረበ ጥያቄ",
+    mwShow: "አሳይ", mwAll: "ሁሉንም", mwOnlyQuiz: "ፈተናዎች", mwOnlyExercises: "መልመጃዎች", mwOnlyContest: "ውድድሮችና የሙከራ ፈተናዎች", mwOnlyLive: "የቀጥታ ውድድሮች",
+    mwOnlyReading: "የተነበቡ ትምህርቶች", mwOnlyDaily: "የዕለቱ ጥያቄዎች", mwOnlyQuestion: "ለመምህርዎ የቀረቡ ጥያቄዎች",
+    mwFromTeacher: "ከመምህርዎ", mwOwn: "የራሴ", mwNotTaken: "አልተወሰደም", mwHandedIn: "ገቢ ተደርጓል",
+    mwToday: "ዛሬ", mwWeek: "በዚህ ሳምንት", mwMore: "ተጨማሪ አሳይ", mwWasDue: (d) => `እስከ ${d} ነበር`, mwClosed: "ይህን ምዕራፍ መምህርዎ ለጊዜው ዘግተውታል",
+    mwSignIn: "ሥራዎን ለማየት ይግቡ", mwSignInWhy: "ሲገቡ ሥራዎ፣ ፈተናዎችዎና መልሶችዎ ይቀመጡልዎታል።",
+    mwGone: "ይህ ሥራ አሁን ክፍት አይደለም።", mwScore: (r, n) => `ከ${n} ${r} ትክክል`,
+    mwMissed: "የተሳሳትኳቸውን ብቻ", mwNoMissed: "ምንም አልተሳሳቱም። ጎበዝ!", mwQuizAgain: "ይህን ፈተና እንደገና ይሞክሩ", mwQuizAgainNote: "በዚሁ ምዕራፍ ላይ አዲስ ጥያቄዎች ያገኛሉ።",
+    mwNotSaved: "መልስዎ አልተቀመጠም", mwEmpty: "ሳይመልሱ አልፈውታል", mwYourRight: "የእርስዎ መልስ · ትክክል",
+    mwTries: (n) => `${n} ጊዜ ሞክረዋል`, mwExercisesAgain: "እነዚህን መልመጃዎች እንደገና ክፈት",
+    mwOld: (n) => `ከዚህ በፊት የተሠሩ ሌሎች ${n} መልመጃዎች አሉ። ጽሑፋቸው አልተቀመጠም።`,
+    // (end: My work am)
+    // Places (am)
+    plMenu: "ዋና ማውጫ", plTodo: "የሚሠሩ ሥራዎች", plSeeAll: "ሁሉንም አሳይ", plNothing: "አሁን የሚሠራ ሥራ የለም። ጎበዝ!", plLessons: "ሁሉም ምዕራፎችና ትምህርቶች",
+    plNew: "ከመጨረሻ ጉብኝትዎ ወዲህ አዲስ ነገር",
+    plMarks: (s) => `የ${s} ውጤትዎ ወጥቷል`, plMarksN: (n) => `የ${n} ትምህርቶች ውጤትዎ ወጥቷል`,
+    plAnswer: () => "መምህርዎ ለጥያቄዎ መልስ ሰጥተዋል", plAnswerN: (n) => `መምህርዎ ለ${n} ጥያቄዎችዎ መልስ ሰጥተዋል`,
+    plResults: (x) => `ውጤቱ ታውቋል፦ ${x}`, plResultsN: (n) => `የ${n} ውድድሮች ውጤት ታውቋል`,
+    plWork: (x) => `አዲስ ሥራ፦ ${x}`, plWorkN: (n) => `ከመምህርዎ ${n} አዳዲስ ሥራዎች`,
+    plContest: (x) => `አዲስ ውድድር፦ ${x}`, plContestN: (n) => `${n} አዳዲስ ውድድሮች`,
+    plBadge: () => "አዲስ ባጅ አግኝተዋል!", plBadgeN: (n) => `${n} አዳዲስ ባጆች አግኝተዋል!`,
+    plStrongIn: (a, b) => `ከ${b} ምዕራፎች በ${a} ጠንካራ ነዎት`, plSee: "ውጤትዎን፣ ትምህርት ቤት የተገኙባቸውን ቀናትና ርዕሶችዎን ይመልከቱ",
+    plSignIn: "እድገትዎን ለማየት በተማሪ መለያ ቁጥርዎ ይግቡ።",
+    plMyMarks: "ውጤቶቼ", plTerm: (n) => `${n}ኛ ወሰነ ትምህርት`, plNoMarks: "እስካሁን የሚታይ ውጤት የለም።", plWaiting: "መምህርዎ ይህን ውጤት ገና አልጨረሱም",
+    plNoMark: "ውጤት የለም", plOutOf: "ከ100",
+    plDays: "ትምህርት ቤት የተገኘሁባቸው ቀናት", plPresent: "የተገኙበት", plLate: "ያረፈዱበት", plAbsent: "የቀሩበት", plNoDays: "መምህርዎ የመገኘት መዝገብ ገና አልመዘገቡም።",
+    plNeverAbsent: "አንድም ቀን አልቀሩም። ጎበዝ!", plMissed: "የቀሩባቸው ቀናት", plExcused: "በፈቃድ",
+    plTopics: "ርዕሶቼ", plStrong: "ጠንካራ", plStrongHint: "እነዚህን በደንብ ያውቃሉ።", plGrowing: "በማደግ ላይ", plGrowingHint: "ጥሩ እየሄዱ ነው። ልምምድዎን ይቀጥሉ።",
+    plStart: "ከዚህ ይጀምሩ", plStartHint: "ቀጥሎ ለመሥራት ጥሩ ምዕራፎች።",
+    // (end: Places am)
+    // Contest finish (am)
+    contestMock: "የሙከራ ፈተና", contestFinish: "ጨርስ", contestFinishNow: "አሁን ጨርስ", contestGoBack: "ተመለስ",
+    contestTimeLeft: "የቀረው ጊዜ", contestToNumbers: "ወደ ጥያቄ ቁጥሮቹ ሂድ", contestLegendDone: "የተመለሰ", contestFlag: "እንደገና ልየው",
+    contestChange: "ወደ ጥያቄው ለመሄድ ቁጥሩን ይንኩ። እስኪጨርሱ ወይም ሰዓቱ እስኪያልቅ መልስዎን መቀየር ይችላሉ።",
+    contestSaving: "በማስቀመጥ ላይ…", contestNotSaved: "አልተቀመጠም። እንደገና እየሞከረ ነው…", contestNoServer: "የትምህርት ቤቱን ኮምፒውተር ማግኘት አልተቻለም። እንደገና እየሞከረ ነው…",
+    contestPressAgain: "የትምህርት ቤቱን ኮምፒውተር ማግኘት አልተቻለም። ከትንሽ ጊዜ በኋላ እንደገና ይጫኑ።",
+    contestLost: (list) => `እነዚህ መልሶች ሳይቀመጡ ሰዓቱ አልቋል፦ ${list}። ለመምህርዎ ይንገሩ።`,
+    contestContinue: "መምህርዎ እንዲቀጥሉ ፈቅደዋል።",
+    contestEndNote: "ይህ የመጨረሻው ጥያቄ ነው። የዘለሏቸውን ይመልከቱ፣ ከዚያ ይጨርሱ።",
+    contestFinishTitle: "መጨረስ ይፈልጋሉ?", contestYouAnswered: (a, n) => `ከ${n} ጥያቄዎች ${a} መልሰዋል።`, contestAllAnswered: (n) => `ሁሉንም ${n} ጥያቄዎች መልሰዋል።`,
+    contestBlank: "ያልተመለሱ፦", contestFlagged: "እንደገና የሚታዩ፦", contestNoUndo: "ከጨረሱ በኋላ መልስዎን መቀየር አይችሉም።",
+    contestWaitSaving: "አንዳንድ መልሶች ገና አልተቀመጡም። ትንሽ ይጠብቁ…",
+    contestHandedIn: "አስረክበዋል", contestResultsAt: (time) => `ውጤቱ የሁሉም ሰዓት ሲያልቅ በ${time} ይታያል።`,
+    contestOthersWork: "ሌሎች ገና እየሠሩ ነው። እስከዚያ መጽሐፉ፣ ረዳቱና ፈተናዎች ዝግ ናቸው።",
+    contestSignOutNote: "ሌላ ተማሪ በዚህ ኮምፒውተር እንዲጠቀም ይውጡ። ውጤትዎን ለማየት በኋላ ይግቡ።", contestHome: "ወደ መነሻ ገጽ ተመለስ",
+    contestNotTakenNote: "ለመለማመድ ጥያቄዎቹ እነሆ።", contestAllProblems: "ሁሉም ጥያቄዎች", contestMissed: (n) => `የሳትኳቸው ብቻ (${n})`,
+    contestAllRight: "ሁሉንም ጥያቄዎች በትክክል መልሰዋል።", contestTryAgain: "እንደገና ሞክር", contestPractice: "ልምምድ",
+    contestPracticeNote: "ልምምድ፦ ይህ ውጤትዎን አይቀይርም።",
+    // (end: Contest finish am)
     rdTitle: "የ8ኛ ክፍል ፈተና", rdDays: (n) => `ለ8ኛ ክፍል ፈተና ${n} ቀናት ቀርተዋል`, rdTomorrow: "ፈተናው ነገ ነው", rdToday: "ፈተናው ዛሬ ነው",
     rdReady: "ዝግጁ ነዎት", rdAlmost: "ተቃርበዋል", rdNotYet: "ገና ነው", rdTooLittle: "ተጨማሪ ይለማመዱ",
     rdTooLittleNote: "ምን ያህል ዝግጁ እንደሆኑ ለማወቅ ተጨማሪ ምዕራፎችን ይለማመዱ።", rdScore: "ዝግጁነት",
@@ -256,6 +370,7 @@ const state = {
   section: null,                       // the lesson being read
   summary: null, summaryBusy: false,
   quiz: null, quizAnswers: [], quizIndex: 0, quizResult: null, quizBusy: false,
+  quizWork: null,                      // the teacher's quiz work that was opened (its id)
   health: null,
   // Who is learning: the class chosen on this computer, and (in PIN mode) the signed-in student.
   classes: [], studentMode: "anonymous",
@@ -265,10 +380,23 @@ const state = {
   work: [],                                  // assignments for the class, newest due first
   contests: [], exam: null, clockOffset: 0,  // the class's contests; a running exam closes the rest of the page
 };
-// Reading progress and best quiz scores are kept on this device; for a signed-in student
-// the server keeps them too, so the teacher sees who did the work.
-const progress = loadJSON("progress", { read: {}, best: {}, last: null });
-const saveProgress = () => localStorageSet("progress", JSON.stringify(progress));
+// Reading progress and best quiz scores are kept on this device, for each student apart (lab
+// computers are shared); for a signed-in student the server keeps them too, so the teacher
+// sees who did the work. read: 1 = done, 2 = done but the server does not know yet.
+const progressKey = () => (state.studentToken && state.student?.login_id ? `progress:${state.student.login_id}` : "progress");
+const loadProgress = () => loadJSON(progressKey(), { read: {}, best: {}, last: null });
+let progressOf = progressKey();
+let progress = loadProgress();
+const saveProgress = () => localStorageSet(progressOf, JSON.stringify(progress));
+
+/** Someone else uses the page now: their own progress, and nothing of the last one's answers. */
+function changeLearner() {
+  if (progressOf === progressKey()) return;
+  progressOf = progressKey();
+  progress = loadProgress();
+  answers.clear();
+  Object.assign(state, { unitId: null, section: null, chat: [], quiz: null, quizResult: null, quizWork: null });
+}
 
 const t = (key) => TEXT[state.lang][key] ?? TEXT.en[key] ?? key;
 const $ = (sel) => document.querySelector(sel);
@@ -294,6 +422,8 @@ function fill(node, ...children) {
 }
 
 const ICONS = {
+  home: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
+  chart: '<path d="M4 20V10M12 20V4M20 20v-7"/>',
   book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
   layers: '<path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/>',
   chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
@@ -316,6 +446,7 @@ const ICONS = {
   game: '<path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z"/>',
   star: '<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>',
   flame: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
+  flag: '<path d="M4 22V4a1 1 0 0 1 1-1h13l-3 5 3 5H4"/>',
   refresh: '<path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.5 9a9 9 0 0 1 14.9-3.4L23 10M1 14l4.6 4.4A9 9 0 0 0 20.5 15"/>',
 };
 function icon(name) {
@@ -460,7 +591,7 @@ $("#modeBtn").addEventListener("click", () => {
   state.mode = state.mode === "play" ? "read" : "play";
   localStorageSet("mode", state.mode);
   applyMode();
-  renderHome();
+  redrawPlace();
   if (currentUnit()) renderLessons();
   window.scrollTo(0, 0);
 });
@@ -474,7 +605,7 @@ document.querySelectorAll(".lang button").forEach((b) =>
     applyLanguage();
     applyMode();
     renderAll();
-    if (state.view === "work") route();
+    if (["work", "mywork", "review"].includes(state.view)) route();
   }),
 );
 
@@ -487,7 +618,7 @@ $("#themeBtn").addEventListener("click", () => {
 
 document.querySelectorAll(".tabs button").forEach((b) =>
   b.addEventListener("click", () =>
-    go(unitHash(state.unitId, b.dataset.tab, b.dataset.tab === "lessons" ? state.section?.id : null))),
+    go(unitHash(state.unitId, b.dataset.tab, { lessons: state.section?.id, quiz: state.quizWork }[b.dataset.tab]))),
 );
 
 // ------------------------------------------------------------------- routing
@@ -495,6 +626,7 @@ const TABS = ["lessons", "summary", "ask", "quiz"];
 
 function showView(name) {
   state.view = name;
+  renderPlaces();
   document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === `view-${name}`));
 }
 
@@ -520,6 +652,10 @@ function route() {
     openContest(parts[1]);
     return;
   }
+  if (parts[0] === "mywork") { openMyWork(parts[1] || "todo"); return; }
+  if (parts[0] === "review" && parts[2]) { openReview(parts[1], parts[2]); return; }
+  if (parts[0] === "practice") { openPractice(); return; }
+  if (parts[0] === "progress") { openMyProgress(); return; }
   if (parts[0] === "live") {
     openLive(parts[1] || "");
     return;
@@ -544,13 +680,7 @@ function route() {
     renderPasswordChange();
     return;
   }
-  const work = parts[0] === "work" && state.work.find((w) => w.id === parts[1] && w.kind === "exercises");
-  if (work && unitById(work.unit?.id)) {
-    if (state.unitId !== work.unit.id) setUnit(work.unit.id);
-    showView("work");
-    renderExerciseWork(work);
-    return;
-  }
+  if (parts[0] === "work" && parts[1]) { openWork(parts[1]); return; }
   if (parts[0] === "again" && unitById(parts[1])) {
     if (state.unitId !== parts[1]) setUnit(parts[1]);
     showView("work");
@@ -566,6 +696,7 @@ function route() {
       if (sectionId && sectionId !== state.section?.id) loadSection(sectionId);
       else if (!sectionId && state.section) { state.section = null; renderLessons(); }
     }
+    if (state.tab === "quiz" && parts[3]) chooseQuizWork(parts[3]);
     if (state.tab === "ask") $("#question").focus({ preventScroll: true });
     return;
   }
@@ -578,7 +709,7 @@ function setUnit(id) {
   state.unitId = id;
   state.section = null;
   state.summary = null; state.summaryBusy = false;
-  state.quiz = null; state.quizResult = null; state.quizBusy = false;
+  state.quiz = null; state.quizResult = null; state.quizBusy = false; state.quizWork = null;
   state.chat = [];
   if (state.keyMode) loadKeys(id);
   const unit = currentUnit();
@@ -592,7 +723,7 @@ function setUnit(id) {
 }
 
 function renderAll() {
-  renderHome();
+  redrawPlace();
   if (currentUnit()) {
     renderUnitHero();
     renderLessons();
@@ -656,35 +787,44 @@ async function loadLibrary() {
   }
 }
 
+/** Home. A signed-in student's own page is in student/places.js; for anyone else, the units are here. */
 function renderHome() {
-  const box = $("#home");
-  if (!state.library.length) { box.replaceChildren(el("p", { class: "muted" }, t("noUnits"))); return; }
-  const lastUnit = unitById(progress.last?.unitId);
-  const lastSection = lastUnit?.sections.find((s) => s.id === progress.last.sectionId);
-  const grade = state.library.find((g) => g.grade === state.grade) || state.library[0];
-
-  fill(box,
+  if (state.view !== "home") return;             // drawn when it is opened
+  fill($("#home"), state.studentToken ? studentHome() : [
     renderLiveEntry(),
     renderContestsCard(),
-    renderDailyCard(),
     renderWork(),
-    renderQuestionsCard(),
-    renderReadinessCard(),
-    renderPeerGroup(),
-    renderAwards(),
-    renderAgainCard(),
-    lastSection
-      ? el("button", { class: "continue accent", style: `--h:${unitHue(lastUnit)}`, onclick: () => go(unitHash(lastUnit.id, "lessons", lastSection.id)) },
-          el("span", { class: "glyph" }, unitGlyph(lastUnit)),
-          el("span", { class: "grow" }, el("small", {}, t("continueLabel")), el("strong", {}, secLabel(lastSection)),
-            el("span", { class: "muted" }, `${t("grade")} ${lastUnit.grade} · ${t("unit")} ${lastUnit.number}: ${lastUnit.title}`)),
-          el("span", { class: "go" }, icon("right")))
-      : null,
+    keep("awards", renderAwards),
+    renderContinue(),
+    renderUnits(),
+  ]);
+}
+
+/** The lesson read last, or null. */
+function renderContinue() {
+  const unit = unitById(progress.last?.unitId);
+  const section = unit?.sections.find((s) => s.id === progress.last.sectionId);
+  return section ? continueCard(t("continueLabel"), unit, section) : null;
+}
+
+function continueCard(label, unit, section) {
+  return el("button", { class: "continue accent", style: `--h:${unitHue(unit)}`, onclick: () => go(unitHash(unit.id, "lessons", section.id)) },
+    el("span", { class: "glyph" }, unitGlyph(unit)),
+    el("span", { class: "grow" }, el("small", {}, label), el("strong", {}, secLabel(section)),
+      el("span", { class: "muted" }, `${t("grade")} ${unit.grade} · ${t("unit")} ${unit.number}: ${unit.title}`)),
+    el("span", { class: "go" }, icon("right")));
+}
+
+/** Every unit of a grade: on Practice, and on Home for those who are not signed in. */
+function renderUnits() {
+  const grade = state.library.find((g) => g.grade === state.grade) || state.library[0];
+  if (!grade) return el("p", { class: "muted" }, t("noUnits"));
+  return [
     el("div", { class: "section-head" },
       el("h2", {}, t("yourUnits")),
       state.library.length > 1
         ? el("div", { class: "pills" }, state.library.map((g) =>
-            el("button", { class: g.grade === grade.grade ? "active" : "", onclick: () => { state.grade = g.grade; renderHome(); } },
+            el("button", { class: g.grade === grade.grade ? "active" : "", onclick: () => { state.grade = g.grade; redrawPlace(); } },
               `${t("grade")} ${g.grade}`)))
         : null),
     state.mode === "play" ? renderJourney(grade) : el("div", { class: "unit-grid" }, grade.units.map((u) => {
@@ -699,7 +839,7 @@ function renderHome() {
           el("span", {}, read ? t("lessonsRead")(read, total) : t("lessonsCount")(total)),
           best !== undefined ? el("span", { class: "chip good" }, t("bestQuiz")(best)) : null));
     })),
-  );
+  ];
 }
 
 /** Game mode home: the units of a grade as stops along a winding path. */
@@ -745,7 +885,7 @@ function renderUnitHero() {
   if (!unit) return;
   const read = readCount(unit), total = unit.sections.length;
   $("#unitHero").replaceChildren(
-    el("a", { class: "back-link", href: "#" }, icon("left"), t("allUnits")),
+    el("a", { class: "back-link", href: "#practice" }, icon("left"), t("allUnits")),
     el("div", { class: "unit-title" },
       el("span", { class: "glyph" }, unitGlyph(unit)),
       el("div", {},
@@ -801,14 +941,20 @@ async function loadSection(sectionId) {
 }
 
 function markRead(sectionId) {
-  if (progress.read[sectionId]) return;
-  progress.read[sectionId] = 1;
+  if (progress.read[sectionId] === 1) return;
+  progress.read[sectionId] = state.studentToken ? 2 : 1;
   saveProgress();
   renderUnitHero();
-  if (state.studentToken) {
-    api(`/api/student/sections/${encodeURIComponent(sectionId)}/done`, { method: "POST" })
-      .then(loadWork).then(() => { if (state.view === "home") renderHome(); }).catch(() => { /* kept on this device */ });
-  }
+  if (state.studentToken) sendRead(sectionId).then(loadWork).then(() => { if (state.view === "home") renderHome(); });
+}
+
+/** Tell the server about a finished lesson; without an answer it is sent again when the work is next loaded. */
+async function sendRead(sectionId) {
+  const who = progressOf;
+  try {
+    await api(`/api/student/sections/${encodeURIComponent(sectionId)}/done`, { method: "POST" });
+    if (who === progressOf) { progress.read[sectionId] = 1; saveProgress(); }
+  } catch { /* kept on this device */ }
 }
 
 function pageMark(page) {
@@ -1421,14 +1567,30 @@ function renderQuiz() {
   const box = $("#quiz");
   if (state.quizResult) { drawResult(box); return; }
   if (state.quiz) { drawQuestion(box); return; }
-  const best = progress.best[state.unitId];
+  const best = progress.best[state.unitId], work = quizWorkNow();
   box.replaceChildren(
     el("div", { class: "card intro" },
+      work ? el("span", { class: "chip accented" }, `${t("mwFromTeacher")}: ${work.title}`) : "",
       el("div", { class: "art" }, icon("quiz")),
       el("h2", {}, t("quizIntroTitle")), el("p", {}, t("quizIntroText")),
       best !== undefined ? el("span", { class: "chip good" }, t("bestQuiz")(best)) : null,
       el("button", { class: "btn primary big", onclick: startQuiz }, t("startQuiz"))),
   );
+}
+
+/** Quiz work a student tapped: the next quiz is for it, not for another one on the same unit. */
+function chooseQuizWork(id) {
+  if (id === state.quizWork) return;
+  state.quizWork = id;
+  if (state.quizBusy) return;
+  state.quiz = null; state.quizResult = null;
+  renderQuiz();
+}
+
+/** The teacher's work a quiz on this unit counts for: the one tapped, else the first not done yet. */
+function quizWorkNow() {
+  const here = state.work.filter((w) => w.kind === "quiz" && w.unit?.id === state.unitId);
+  return here.find((w) => w.id === state.quizWork) || here.find((w) => !w.status?.done) || here[0] || null;
 }
 
 async function startQuiz() {
@@ -1467,8 +1629,7 @@ function drawQuestion(box) {
     if (!last) { state.quizIndex++; renderQuiz(); return; }
     forward.disabled = true;
     try {
-      // A quiz on a unit the teacher set as quiz work counts for that work.
-      const work = state.work.find((w) => w.kind === "quiz" && w.unit?.id === state.unitId);
+      const work = quizWorkNow();
       const body = { answers: state.quizAnswers, assignment_id: work?.id || null };
       const res = await api(`/api/quizzes/${quiz.quiz_id}/submit`, { method: "POST", body: JSON.stringify(body) });
       state.quizResult = await res.json();
@@ -1567,6 +1728,7 @@ function setLive(code, token) {
   live.code = code; live.token = token; live.data = null; live.shown = ""; live.error = "";
   sessionStorageSet("liveCode", code);
   sessionStorageSet("liveToken", token);
+  renderPlaces();                          // no bar while playing
 }
 
 async function liveCall(path, options = {}) {
@@ -1626,7 +1788,7 @@ function renderLiveJoin(code, message = "") {
   nameInput ? el("label", {}, el("span", {}, t("liveName")), nameInput) : null,
   error, button);
   fill($("#live"),
-    el("a", { class: "back-link", href: "#" }, icon("left"), el("span", {}, t("allUnits"))),
+    el("a", { class: "back-link", href: "#practice" }, icon("left"), el("span", {}, t("allUnits"))),
     el("div", { class: "page-head" }, el("div", {}, el("h1", {}, t("liveJoin")), el("p", { class: "muted" }, t("liveHint")))),
     message ? el("p", { class: "q-feedback" }, message) : null,
     form);
@@ -1648,6 +1810,8 @@ async function liveAnswer(choice) {
   live.sending = false;
   renderLive();
 }
+
+const leaveLive = (hash) => { clearInterval(live.timer); setLive("", ""); go(hash); };
 
 function renderLive() {
   const d = live.data;
@@ -1693,7 +1857,9 @@ function renderLive() {
         el("span", {}, `${t("liveRightCount")(d.correct_count, d.asked)} · ${t("livePoints")(d.score)}`)),
       el("div", { class: "lq-podium" }, (d.podium || []).map((s, i) =>
         el("div", { class: `lq-step p${i + 1}` }, el("span", { class: "lq-place" }, s.rank), el("strong", {}, s.name), el("span", {}, t("livePoints")(s.score))))),
-      el("div", { class: "actions" }, el("button", { class: "btn primary big", type: "button", onclick: () => { clearInterval(live.timer); setLive("", ""); go("#"); } }, t("liveBack"))),
+      el("div", { class: "actions" },
+        d.game_id ? el("button", { class: "btn big", type: "button", onclick: () => leaveLive(`#review/live/${d.game_id}`) }, icon("check"), t("liveSeeAnswers")) : null,
+        el("button", { class: "btn primary big", type: "button", onclick: () => leaveLive("#") }, t("liveBack"))),
     ],
   };
   fill($("#live"), el("div", { class: "lq-play" }, top, views[d.phase]()));
@@ -1771,21 +1937,22 @@ async function renderAgain(unitId) {
   });
   progressNow();
   fill(target,
-    el("a", { class: "back-link", href: "#" }, icon("left"), el("span", {}, t("allUnits"))),
+    el("a", { class: "back-link", href: "#practice" }, icon("left"), el("span", {}, t("allUnits"))),
     el("div", { class: "page-head" }, el("div", {}, el("h1", {}, t("againTitle")), el("p", { class: "muted" }, `${t("unit")} ${unit.number}: ${unit.title}`))),
     mistakes.length ? el("div", { class: "quiz-top" }, count, el("div", { class: "bar" }, bar)) : null,
     mistakes.length ? el("div", { class: "blk exercise content" }, cards) : el("p", { class: "muted" }, t("againNone")),
     finished);
 }
 
-/** On the home page: a button to join, made prominent when the class has a game running. */
-function renderLiveEntry() {
-  const box = el("div", { class: "lq-entry" }, el("a", { class: "btn", href: "#live" }, icon("game"), t("liveJoin")));
+/** A button to join, made prominent when the class has a game running. ``always`` false: only then.
+ * Asked again on every redraw, so that a game appears while the page is open. */
+function renderLiveEntry(always = true) {
+  const button = () => (always ? el("a", { class: "btn", href: "#live" }, icon("game"), t("liveJoin")) : null);
+  const box = keep("live", () => el("div", { class: "lq-entry" }, button()));
   api("/api/live/current").then((r) => r.json()).then((cur) => {
-    if (!cur.code) return;
-    fill(box, el("div", { class: "lq-banner" },
+    fill(box, cur.code ? el("div", { class: "lq-banner" },
       el("strong", {}, t("liveNow")(cur.unit_label)),
-      el("button", { class: "btn big", type: "button", onclick: () => go(`#live/${cur.code}`) }, t("liveJoinBtn"))));
+      el("button", { class: "btn big", type: "button", onclick: () => go(`#live/${cur.code}`) }, t("liveJoinBtn"))) : button());
   }).catch(() => {});
   return box;
 }
@@ -1957,6 +2124,7 @@ function setStudent(session) {
   state.mustChange = !!session?.must_change_password;
   sessionStorageSet("studentToken", state.studentToken);
   localStorageSet("student", JSON.stringify(state.student));
+  changeLearner();
   if (session) setClass(session.class.id);
   else if (!state.classes.some((c) => c.id === state.classId)) setClass("");   // a group is only for its members
   renderWho();
@@ -1973,12 +2141,16 @@ async function loadMe() {
 async function loadWork() {
   state.work = [];
   if (!state.classId && !state.studentToken) return;
+  const who = progressOf;
   try {
     const home = await (await api("/api/student/home")).json();
+    if (who !== progressOf) return;                    // another student has signed in meanwhile
     state.work = home.assignments;
-    // Lessons finished on another computer count here too.
+    // Lessons finished and quizzes taken on another computer count here too.
     home.completed_sections.forEach((id) => { progress.read[id] = 1; });
+    Object.entries(home.best_scores).forEach(([id, pct]) => { progress.best[id] = Math.max(progress.best[id] ?? 0, pct); });
     saveProgress();
+    if (state.studentToken) Object.keys(progress.read).filter((id) => progress.read[id] === 2).forEach(sendRead);
   } catch { /* the page still works without class work */ }
 }
 
@@ -2177,7 +2349,8 @@ function renderExerciseWork(work) {
   });
   progressNow();
   fill($("#exerciseWork"),
-    el("a", { class: "back-link", href: "#" }, icon("left"), el("span", {}, t("allUnits"))),
+    state.studentToken ? el("a", { class: "back-link", href: "#mywork/todo" }, icon("left"), el("span", {}, t("placeWork")))
+      : el("a", { class: "back-link", href: "#" }, icon("left"), el("span", {}, t("allUnits"))),
     el("div", { class: "page-head" }, el("div", {}, el("h1", {}, work.title), work.note ? el("p", { class: "muted" }, work.note) : null)),
     el("div", { class: "quiz-top" }, count, el("div", { class: "bar" }, bar)),
     el("div", { class: "blk exercise content" }, cards), finished,
@@ -2191,9 +2364,8 @@ function renderWork() {
     el("h2", {}, t("yourWork")),
     el("ul", {}, state.work.map((w) => {
       const done = w.status?.done;
-      const target = w.kind === "exercises" ? `#work/${w.id}` : w.kind === "quiz" ? unitHash(w.unit.id, "quiz") : unitHash(w.unit.id, "lessons", w.section?.id);
       const due = w.due_on ? (state.lang === "am" ? w.due_on.label_am : w.due_on.label_en) : "";
-      return el("li", {}, el("button", { class: `work-item${done ? " done" : ""}`, onclick: () => go(target), disabled: !unitById(w.unit?.id) },
+      return el("li", {}, el("button", { class: `work-item${done ? " done" : ""}`, onclick: () => go(`#work/${w.id}`), disabled: !unitById(w.unit?.id) },
         el("span", { class: `chip ${w.kind === "section" ? "" : "accented"}` }, t(WORK_LABEL[w.kind] || "workRead")),
         el("span", { class: "grow" }, el("strong", {}, w.title),
           el("small", { class: "muted" }, [w.note, due ? t("due")(due) : ""].filter(Boolean).join(" · "))),
@@ -2203,8 +2375,8 @@ function renderWork() {
 }
 
 // ----------------------------------------------------------------- contests
+// The page of one contest is in student/contest.js.
 // Times come with the server's "now": countdowns follow the server's clock, not the device's.
-const contest = { id: "", data: null, timer: null, busy: false, error: "" };
 const serverNow = () => Date.now() / 1000 + state.clockOffset;
 const LETTERS = "ABCDEFGHIJ";
 
@@ -2391,7 +2563,7 @@ async function openAskTeacher(unit, section, text) {
 // (end: Questions for the teacher)
 
 // ----- Daily problem and class league
-/** A signed-in student's problem of the day, answered once, and how their class is doing in the league. */
+/** A signed-in student's problem of the day, answered once. The league is on Practice (student/places.js). */
 function renderDailyCard() {
   if (!state.studentToken || state.exam) return null;
   const box = el("div", {});
@@ -2416,8 +2588,7 @@ function renderDailyCard() {
     d.unit ? el("small", { class: "muted" }, `${t("unit")} ${d.unit.number}: ${d.unit.title}`) : null,
     el("div", { class: "daily-q" }, inline(d.question)),
     el("div", { class: "contest-opts" }, d.options.map((text, i) => dailyOption(d, text, i, () => send(d, i)))),
-    d.result ? dailyResult(d.result) : el("small", { class: "muted" }, t("dpOnce")),
-    dailyLeague(d)));
+    d.result ? dailyResult(d.result) : el("small", { class: "muted" }, t("dpOnce"))));
   load().catch(() => {});
   return box;
 }
@@ -2454,161 +2625,22 @@ function dailyLeague(d) {
 }
 // (end: Daily problem and class league)
 
-function renderContestsCard() {
-  if (!state.contests.length) return null;
+function renderContestsCard(contests = state.contests) {
+  if (!contests.length) return null;
   return el("section", { class: "work card contests-card" },
     el("h2", {}, t("contests")),
-    el("ul", {}, state.contests.map((c) => {
+    el("ul", {}, contests.map((c) => {
       const note = c.phase === "running" ? t("contestEndsIn")(clockText(c.ends_at - serverNow()))
         : c.phase === "upcoming" ? t("contestStartsAt")(new Date((c.starts_at - state.clockOffset) * 1000).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" }))
         : t("contestEnded");
+      const kind = c.kind === "mock" && c.phase === "running" ? `${t("contestMock")} · ` : "";
       return el("li", {}, el("button", { class: `work-item${c.phase === "ended" ? " done" : ""}`, onclick: () => go(`#contest/${c.id}`) },
         el("span", { class: `chip ${c.phase === "running" ? "good" : c.exam_mode ? "star" : "accented"}` },
-          c.phase === "running" ? t("contestRunning") : c.exam_mode ? t("contestExam") : t("contests")),
+          c.phase === "running" ? t("contestRunning") : contestKind(c)),
         el("span", { class: "grow" }, el("strong", {}, c.title),
-          el("small", { class: "muted" }, `${t("contestProblems")(c.problems, c.duration_minutes)} · ${note}`)),
+          el("small", { class: "muted" }, `${kind}${t("contestProblems")(c.problems, c.duration_minutes)} · ${c.finished && c.phase === "running" ? t("contestHandedIn") : note}`)),
         el("span", { class: "chip" }, c.phase === "ended" ? t("contestResults") : t("contestOpen"))));
     })));
-}
-
-function openContest(id) {
-  showView("contest");
-  clearInterval(contest.timer);
-  if (contest.id !== id) { contest.id = id; contest.data = null; contest.error = ""; }
-  loadContest();
-  contest.timer = setInterval(() => {
-    if (state.view !== "contest") { clearInterval(contest.timer); return; }
-    contestTick();
-  }, 1000);
-}
-
-async function loadContest() {
-  const box = $("#contest");
-  try {
-    contest.data = await (await api(`/api/student/contests/${encodeURIComponent(contest.id)}`)).json();
-    state.clockOffset = contest.data.now - Date.now() / 1000;
-    if (contest.data.phase === "ended" && state.exam === contest.id) state.exam = null;
-    renderContest();
-  } catch (err) {
-    clearInterval(contest.timer);
-    const signIn = err.status === 403 && !state.studentToken;
-    fill(box,
-      state.exam ? null : el("a", { class: "back-link", href: "#" }, icon("left"), el("span", {}, t("allUnits"))),
-      el("div", { class: "card intro" },
-        state.exam ? el("p", {}, el("strong", {}, t("contestExamOn"))) : null,
-        el("p", {}, signIn ? t("contestSignIn") : errorText(err)),
-        signIn ? el("button", { class: "btn primary", onclick: () => go("#signin") }, t("signIn")) : null));
-    if (state.exam && !state.studentToken) {
-      // Not signed in during an exam: wait here until it ends.
-      contest.timer = setInterval(async () => {
-        await loadContests();
-        if (!state.exam) { clearInterval(contest.timer); go("#"); }
-      }, 15000);
-    }
-  }
-}
-
-/** Once a second: the countdown; when it reaches zero, ask the server what changed. */
-function contestTick() {
-  const d = contest.data, clock = $("#contest .contest-clock");
-  if (!d || d.phase === "ended") return;
-  const left = (d.phase === "upcoming" ? d.starts_at : d.ends_at) - serverNow();
-  if (clock) clock.textContent = (d.phase === "upcoming" ? t("contestStartsIn") : t("contestEndsIn"))(clockText(left));
-  if (left <= 0 && !contest.busy) { contest.busy = true; loadContest().finally(() => { contest.busy = false; }); }
-  else if (Math.round(serverNow()) % 20 === 0 && !contest.busy) {     // ended early by the teacher?
-    contest.busy = true;
-    api(`/api/student/contests/${encodeURIComponent(contest.id)}`).then((r) => r.json()).then((x) => {
-      if (x.phase !== d.phase) { contest.data = x; if (x.phase === "ended" && state.exam === x.id) state.exam = null; renderContest(); }
-    }).catch(() => {}).finally(() => { contest.busy = false; });
-  }
-}
-
-async function contestAnswer(no, choice) {
-  const d = contest.data;
-  if (contest.busy) return;
-  contest.busy = true; contest.error = "";
-  try {
-    const r = await (await api(`/api/student/contests/${encodeURIComponent(d.id)}/answers`,
-      { method: "POST", body: JSON.stringify({ problem: no, choice }) })).json();
-    const p = d.problem_list[no];
-    if (d.phase === "ended") p.practice = { choice, correct: r.correct };
-    else { p.answered = choice; d.answered += 1; }
-  } catch (err) {
-    contest.error = errorText(err);
-    if (err.status === 409) { contest.busy = false; await loadContest(); return; }   // ended meanwhile, or already answered
-  }
-  contest.busy = false;
-  renderContest();
-}
-
-function renderContest() {
-  const d = contest.data, box = $("#contest");
-  const n = d.problem_list.length || d.problems;
-  const exam = state.exam === d.id;
-  const head = el("div", { class: "page-head contest-head" },
-    el("div", {},
-      el("h1", {}, d.title),
-      el("p", { class: "muted" }, t("contestProblems")(d.problems, d.duration_minutes),
-        d.exam_mode ? el("span", { class: "chip star", style: "margin-left:8px" }, t("contestExam")) : null)),
-    d.phase === "ended" ? null : el("div", { class: "contest-clock", role: "timer" }));
-  const parts = [];
-  if (d.phase === "upcoming") {
-    parts.push(el("div", { class: "card intro" }, el("p", {}, t("contestWait")),
-      d.exam_mode ? el("p", { class: "muted" }, t("contestExamNote")) : null));
-  } else if (d.phase === "running") {
-    parts.push(el("div", { class: "contest-status" },
-      el("strong", {}, t("contestAnswered")(d.answered, n)),
-      el("div", { class: "bar" }, el("i", { style: `width:${(d.answered / n) * 100}%` })),
-      el("p", { class: "muted small" }, t("contestOneAnswer"))));
-    parts.push(...d.problem_list.map((p, no) => problemCard(p, no, d)));
-  } else {
-    const me = d.me;
-    parts.push(el("div", { class: "card contest-result", role: "status" },
-      el("h2", {}, t("contestOver")),
-      me ? el("p", { class: "contest-big" }, t("contestYourPlace")(me.rank, d.standings.length)) : el("p", {}, t("contestNotTaken")),
-      me ? el("p", {}, `${t("contestRightOf")(me.solved, n)} · ${t("contestMinutes")(me.penalty_minutes)}`) : null));
-    if (d.standings.length) {
-      parts.push(el("section", { class: "card contest-standings" }, el("h2", {}, t("contestBoard")),
-        el("ol", {}, d.standings.slice(0, 10).concat(me && me.rank > 10 ? [me] : []).map((s) =>
-          el("li", { class: me && s.student_id === me.student_id ? "me" : "" },
-            el("span", { class: "rank" }, String(s.rank)), el("span", { class: "grow" }, s.name, el("small", { class: "muted" }, ` ${s.class}`)),
-            el("strong", {}, `${s.solved}/${n}`), el("small", { class: "muted" }, t("contestMinutes")(s.penalty_minutes)))))));
-    }
-    parts.push(...d.problem_list.map((p, no) => problemCard(p, no, d)));
-  }
-  fill(box,
-    exam ? el("p", { class: "contest-lock" }, icon("check"), t("contestExamOn"))
-      : el("a", { class: "back-link", href: "#" }, icon("left"), el("span", {}, t("allUnits"))),
-    head, ...parts,
-    contest.error ? el("p", { class: "error", role: "alert" }, contest.error) : null);
-  contestTick();
-}
-
-function problemCard(p, no, d) {
-  const ended = d.phase === "ended";
-  const tried = ended ? p.practice : null;
-  const option = (text, i) => {
-    let cls = "contest-opt";
-    if (!ended && p.answered !== null) cls += i === p.answered ? " picked" : " dim";
-    if (ended) {
-      if (i === p.right) cls += " right";
-      else if (i === p.answered) cls += " wrong";
-      if (tried && i === tried.choice) cls += " tried";
-    }
-    const locked = !ended && p.answered !== null;
-    return el("button", { class: cls, type: "button", disabled: locked, onclick: () => contestAnswer(no, i) },
-      el("span", { class: "contest-letter" }, LETTERS[i]), el("span", {}, inline(text)));
-  };
-  return el("article", { class: "card contest-problem" },
-    el("div", { class: "contest-q" }, el("span", { class: "contest-no" }, p.letter), el("div", {}, inline(p.question))),
-    ended ? el("p", { class: "muted small" }, t("contestPractise")) : null,
-    el("div", { class: "contest-opts" }, p.options.map(option)),
-    !ended && p.answered !== null ? el("p", { class: "q-feedback ok" }, icon("check"), t("contestSaved")) : null,
-    ended ? el("p", { class: `q-feedback ${p.correct ? "ok" : "no"}` },
-      p.answered === null ? t("contestNoAns") : `${t("contestYourAns")}: ${LETTERS[p.answered]} · ${p.correct ? t("contestRight") : t("contestWrong")}`,
-      ` · ${t("contestRightAns")}: ${LETTERS[p.right]}`) : null,
-    tried ? el("p", { class: `q-feedback ${tried.correct ? "ok" : "no"}` }, tried.correct ? t("contestRight") : t("contestWrong")) : null,
-    ended && p.explanation ? el("p", { class: "lq-explain" }, inline(p.explanation)) : null);
 }
 
 // --------------------------------------------------------------------- boot

@@ -17,6 +17,7 @@ from pathlib import Path
 
 from .curriculum import Chunk, Unit
 from .db import Database
+from .domain.school.my_work import NOT_ANSWERED
 from .index import Hit, SearchIndex
 from .llm import LanguageModel
 from .mathcheck import (
@@ -944,7 +945,11 @@ class StudyAssistant:
             )
         total = len(quiz["questions"])
         sections = [(q.get("section_id"), r["correct"]) for q, r in zip(quiz["questions"], results, strict=True)]
-        self.db.log_attempt(quiz_id, score, total, answers=sections, **(who or {}))
+        chosen = None
+        if (who or {}).get("student_id"):       # so the student can look back at it
+            chosen = [r["chosen"] if r["chosen"] in range(len(q["options"])) else NOT_ANSWERED
+                      for q, r in zip(quiz["questions"], results, strict=True)]
+        self.db.log_attempt(quiz_id, score, total, answers=sections, chosen=chosen, **(who or {}))
         return {"score": score, "total": total, "results": results}
 
     def _quiz_passages(self, unit: Unit, size: int, rng: random.Random) -> list[Chunk]:

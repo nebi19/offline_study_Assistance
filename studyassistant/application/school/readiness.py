@@ -191,11 +191,14 @@ class ReadinessService:
         contest: dict[tuple[str, str], list[int]] = defaultdict(lambda: [0, 0])
         mock_tally: dict[tuple[str, str], int] = defaultdict(int)
         contests: dict[str, Contest | None] = {}
+        now = self.ctx.clock.now()
         for contest_id, student_id, problem_no, correct in self.ctx.contests.official_answers(student_ids):
             if contest_id not in contests:
                 contests[contest_id] = self.ctx.contests.get(contest_id)
             c = contests[contest_id]
-            if c is None or not 0 <= problem_no < len(c.problems):
+            if c is None or c.phase(now) != Phase.ENDED:      # answers can still change: a score must not tell which are right
+                continue
+            if not 0 <= problem_no < len(c.problems):
                 continue
             tally = contest[(student_id, c.problems[problem_no].unit_id)]
             tally[0] += int(correct)
@@ -203,7 +206,6 @@ class ReadinessService:
             if c.kind == "mock":
                 mock_tally[(student_id, contest_id)] += int(correct)
 
-        now = self.ctx.clock.now()
         out = {}
         for sid in student_ids:
             cells = []
@@ -216,7 +218,7 @@ class ReadinessService:
             mocks = sorted(
                 (MockResult(c.id, c.title, c.ends_at, right, len(c.problems))
                  for (s, cid), right in mock_tally.items()
-                 if s == sid and (c := contests[cid]) is not None and c.phase(now) == Phase.ENDED),
+                 if s == sid and (c := contests[cid]) is not None),
                 key=lambda m: -m.ended_at)
             out[sid] = Readiness(tuple(cells), tuple(mocks))
         return out

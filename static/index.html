@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="light dark">
   <title>Study Assistant</title>
   <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/static/styles.css?v=1798900000">
+  <link rel="stylesheet" href="/static/styles.css?v=1799000000">
 </head>
 <body>
   <div class="read-progress" id="readProgress" aria-hidden="true"></div>
@@ -31,6 +31,7 @@
       <a class="ghost-btn" href="#teacher" id="staffLink" data-icon="user"><span data-i18n="staff">Staff</span></a>
     </div>
   </header>
+  <nav class="places" id="places" hidden></nav>
 
   <main>
     <!-- Home: pick a unit -->
@@ -82,6 +83,10 @@
     <!-- Live class quiz: answer on this computer, questions on the board -->
     <section id="view-live" class="view"><div id="live"></div></section>
     <section id="view-contest" class="view"><div id="contest"></div></section>
+    <section id="view-mywork" class="view"><div id="myWork"></div></section>
+    <section id="view-review" class="view"><div id="review"></div></section>
+    <section id="view-practice" class="view"><div id="practice"></div></section>
+    <section id="view-progress" class="view"><div id="myProgress"></div></section>
 
     <!-- Choose the class (and, in PIN mode, sign in) -->
     <section id="view-class" class="view">
@@ -115,6 +120,9 @@
   <script src="/static/vendor/mermaid.min.js"></script>
   <script src="/static/textbook.js?v=1797300000"></script>
   <script src="/static/password-toggle.js?v=1798700000"></script>
-  <script src="/static/app.js?v=1798900000"></script>
+  <script src="/static/student/contest.js?v=1799000000"></script>
+  <script src="/static/student/my-work.js?v=1799000000"></script>
+  <script src="/static/student/places.js?v=1799000000"></script>
+  <script src="/static/app.js?v=1799000000"></script>
 </body>
 </html>
