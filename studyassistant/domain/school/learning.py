@@ -76,6 +76,17 @@ class Exercise:
 
 
 @dataclass(frozen=True)
+class Mistake:
+    """An exercise a student got wrong and has not yet answered right."""
+
+    key: str
+    unit_id: str
+    section_id: str | None
+    exercise: Exercise
+    at: float
+
+
+@dataclass(frozen=True)
 class Assignment:
     id: str
     class_section_id: str

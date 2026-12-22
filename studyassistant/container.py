@@ -11,21 +11,31 @@ from pathlib import Path
 
 from .application.school.academic import AcademicService
 from .application.school.audit import AuditService
+from .application.school.attendance import AttendanceService
+from .application.school.awards import AwardsService
+from .application.school.early_warning import EarlyWarningService
+from .application.school.mistakes import MistakesService
+from .application.school.highlights import HighlightsService
+from .application.school.report_cards import ReportCardService
 from .application.school.auth import AuthService
 from .application.ports import CurriculumCatalog
 from .application.school.context import SchoolContext
 from .application.school.gradebook import GradebookService
 from .application.school.insights import InsightsService
 from .application.school.learning import LearningService
+from .application.school.live_quiz import LiveQuizService
 from .application.school.question_bank import QuestionBankService
 from .application.school.setup import SetupService
 from .application.school.staff import StaffService
 from .application.school.system import SystemService
 from .application.school.students import StudentAuthService, StudentService
+from .application.school.tutoring import TutoringService
 from .infrastructure.backups import BackupStore
 from .infrastructure.curriculum_catalog import StaticCatalog
 from .infrastructure.db.engine import SQLiteEngine
 from .infrastructure.jobs import ThreadJobQueue
+from .infrastructure.live_games import InMemoryLiveGames
+from .infrastructure.school.attendance import SqlAttendanceRepository
 from .infrastructure.question_generator import NoGenerator
 from .infrastructure.school import repositories as repo
 from .infrastructure.school.activity import SqlActivityRepository
@@ -44,8 +54,16 @@ class SchoolServices:
     students: StudentService
     student_auth: StudentAuthService
     learning: LearningService
+    live_quiz: LiveQuizService
     question_bank: QuestionBankService
     insights: InsightsService
+    awards: AwardsService
+    highlights: HighlightsService
+    report_cards: ReportCardService
+    attendance: AttendanceService
+    tutoring: TutoringService
+    early_warning: EarlyWarningService
+    mistakes: MistakesService
     gradebook: GradebookService
     system: SystemService
 
@@ -77,6 +95,8 @@ def build_school_context(db: SQLiteEngine, catalog: CurriculumCatalog | None = N
         bank=repo.SqlQuestionBankRepository(db),
         generator=NoGenerator(),
         jobs=ThreadJobQueue(),
+        live_games=InMemoryLiveGames(),
+        attendance=SqlAttendanceRepository(db),
     )
     parts.update(overrides)
     return SchoolContext(**parts)  # type: ignore[arg-type]
@@ -86,6 +106,10 @@ def build_school_services(
     db: SQLiteEngine, catalog: CurriculumCatalog | None = None, **overrides: object
 ) -> SchoolServices:
     ctx = build_school_context(db, catalog, **overrides)
+    question_bank = QuestionBankService(ctx)
+    awards = AwardsService(ctx)
+    gradebook = GradebookService(ctx)
+    student_auth = StudentAuthService(ctx)
     return SchoolServices(
         setup=SetupService(ctx),
         auth=AuthService(ctx),
@@ -93,10 +117,18 @@ def build_school_services(
         staff=StaffService(ctx),
         audit=AuditService(ctx),
         students=StudentService(ctx),
-        student_auth=StudentAuthService(ctx),
+        student_auth=student_auth,
         learning=LearningService(ctx),
-        question_bank=QuestionBankService(ctx),
+        question_bank=question_bank,
+        live_quiz=LiveQuizService(ctx, question_bank),
         insights=InsightsService(ctx),
-        gradebook=GradebookService(ctx),
+        awards=awards,
+        highlights=HighlightsService(ctx, awards),
+        gradebook=gradebook,
+        report_cards=ReportCardService(ctx, gradebook),
+        attendance=AttendanceService(ctx),
+        tutoring=TutoringService(ctx, student_auth),
+        early_warning=EarlyWarningService(ctx, gradebook),
+        mistakes=MistakesService(ctx),
         system=SystemService(ctx),
     )

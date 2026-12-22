@@ -1,9 +1,9 @@
-"""Students: roster import, class lists, transfers, PIN cards and student sign-in."""
+"""Students: roster import, class lists, transfers, sign-in cards and student sign-in."""
 
 import pytest
 
 from studyassistant.application.school.academic import ec_date
-from studyassistant.application.school.students import MAX_FAILED_PINS, PIN_LOCKOUT_SECONDS, RosterRow
+from studyassistant.application.school.students import LOCKOUT_SECONDS, MAX_FAILED_LOGINS, RosterRow
 from studyassistant.domain.errors import AuthenticationFailed, Conflict, NotFound, PermissionDenied, ValidationFailed
 from studyassistant.domain.school.students import normalise_phone, parse_sex
 from studyassistant.infrastructure.importers.roster_csv import TEMPLATE, parse_roster_csv
@@ -120,12 +120,14 @@ def test_withdrawn_students_leave_the_list_and_cannot_sign_in(svc, admin, school
     signed_in_mode(svc, admin)
     svc.students.import_roster(admin, rows(("1", "Abebe", "M", "8A")), commit=True)
     abebe = svc.students.class_list(admin, school["8A"].id)[1][0].student
-    [card] = svc.students.issue_pins(admin, school["8A"].id)
-    token, _, _ = svc.student_auth.login(school["8A"].id, abebe.id, card.pin)
+    [card] = svc.students.issue_cards(admin, school["8A"].id)
+    token, _, _ = svc.student_auth.login(card.login_id, card.password)
     svc.students.withdraw(admin, abebe.id)
     assert svc.students.class_list(admin, school["8A"].id)[1] == []
     with pytest.raises(AuthenticationFailed):
         svc.student_auth.authenticate(token)
+    with pytest.raises(AuthenticationFailed):
+        svc.student_auth.login(card.login_id, card.password)
     with pytest.raises(NotFound):
         svc.students.withdraw(admin, abebe.id)
 
@@ -136,71 +138,77 @@ def test_update_student_details(svc, admin, school):
     updated = svc.students.update(admin, abebe.id, {"full_name": "Abebe Kebede", "sex": "male"})
     assert updated.full_name == "Abebe Kebede"
     with pytest.raises(ValidationFailed):
-        svc.students.update(admin, abebe.id, {"pin_hash": "x"})
+        svc.students.update(admin, abebe.id, {"password_hash": "x"})
 
 
-# ------------------------------------------------------------- PIN sign-in
+# --------------------------------------------------------- student sign-in
 
 
-def test_pin_cards_and_student_sign_in(svc, admin, school):
+def test_students_sign_in_with_their_id_and_choose_their_own_password(svc, admin, school):
     svc.students.import_roster(admin, rows(("1", "Abebe", "M", "8A"), ("2", "Sara", "F", "8A")), commit=True)
     class_id = school["8A"].id
-    cards = svc.students.issue_pins(admin, class_id)
-    assert [c.roster_no for c in cards] == [1, 2] and all(len(c.pin) == 4 and c.pin.isdigit() for c in cards)
+    cards = svc.students.issue_cards(admin, class_id)
+    assert [c.roster_no for c in cards] == [1, 2] and [c.login_id for c in cards] == ["100001", "100002"]
+    assert all(len(c.password) == 6 for c in cards)
     abebe = cards[0].student
 
-    with pytest.raises(Conflict, match="turned off"):
-        svc.student_auth.login(class_id, abebe.id, cards[0].pin)
-    signed_in_mode(svc, admin)
-
-    _, roster = svc.student_auth.sign_in_roster(class_id)
-    assert [e.student.full_name for e in roster] == ["Abebe", "Sara"]
-    token, student, section = svc.student_auth.login(class_id, abebe.id, cards[0].pin)
+    token, student, section = svc.student_auth.login("100001", cards[0].password)
     assert student.id == abebe.id and section.id == class_id
+    assert svc.student_auth.must_change_password(abebe.id)
+    with pytest.raises(PermissionDenied, match="own password"):
+        svc.student_auth.learner(token=token)                     # nothing else until they choose a password
+    with pytest.raises(ValidationFailed):
+        svc.student_auth.change_password(token, cards[0].password, "short")
+    with pytest.raises(ValidationFailed):
+        svc.student_auth.change_password(token, cards[0].password, "100001")      # not the ID itself
+    with pytest.raises(AuthenticationFailed):
+        svc.student_auth.change_password(token, "not-the-card", "my-secret-7")
+    svc.student_auth.change_password(token, cards[0].password, "my-secret-7")
     learner = svc.student_auth.learner(token=token)
     assert learner.student_id == abebe.id and learner.class_section_id == class_id
+    with pytest.raises(AuthenticationFailed):
+        svc.student_auth.login("100001", cards[0].password)       # the card's password is used up
+    svc.student_auth.login("100001", "my-secret-7")
 
-    # Reprinting a card replaces the PIN and ends open sessions.
-    [new_card] = svc.students.issue_pins(admin, class_id, [abebe.id])
+    # Reprinting a card resets a forgotten password and ends open sessions.
+    [new_card] = svc.students.issue_cards(admin, class_id, [abebe.id])
+    assert new_card.login_id == "100001"                          # the ID stays the same
     with pytest.raises(AuthenticationFailed):
         svc.student_auth.authenticate(token)
-    svc.student_auth.login(class_id, abebe.id, new_card.pin)
+    svc.student_auth.login("100001", new_card.password)
+    assert svc.student_auth.must_change_password(abebe.id)
 
 
-def test_wrong_pins_lock_the_student_for_a_while(svc, admin, school, clock):
-    signed_in_mode(svc, admin)
+def test_wrong_passwords_lock_the_student_for_a_while(svc, admin, school, clock):
     svc.students.import_roster(admin, rows(("1", "Abebe", "M", "8A")), commit=True)
-    class_id = school["8A"].id
-    [card] = svc.students.issue_pins(admin, class_id)
-    wrong = "0000" if card.pin != "0000" else "1111"
-    for _ in range(MAX_FAILED_PINS):
-        with pytest.raises(AuthenticationFailed, match="Wrong PIN"):
-            svc.student_auth.login(class_id, card.student.id, wrong)
+    [card] = svc.students.issue_cards(admin, school["8A"].id)
+    for _ in range(MAX_FAILED_LOGINS):
+        with pytest.raises(AuthenticationFailed, match="Wrong student ID or password"):
+            svc.student_auth.login(card.login_id, "wrong-one")
     with pytest.raises(AuthenticationFailed, match="Too many"):
-        svc.student_auth.login(class_id, card.student.id, card.pin)
-    clock.t += PIN_LOCKOUT_SECONDS + 1
-    svc.student_auth.login(class_id, card.student.id, card.pin)
+        svc.student_auth.login(card.login_id, card.password)
+    clock.t += LOCKOUT_SECONDS + 1
+    svc.student_auth.login(card.login_id, card.password)
 
 
-def test_sign_in_only_from_the_students_own_class(svc, admin, school):
-    signed_in_mode(svc, admin)
+def test_unknown_ids_and_students_without_a_card_cannot_sign_in(svc, admin, school):
     svc.students.import_roster(admin, rows(("1", "Abebe", "M", "8A")), commit=True)
-    [card] = svc.students.issue_pins(admin, school["8A"].id)
-    with pytest.raises(AuthenticationFailed):
-        svc.student_auth.login(school["8B"].id, card.student.id, card.pin)
+    for login_id in ("100001", "999999", "abebe", ""):           # no card printed yet, unknown, not an ID
+        with pytest.raises(AuthenticationFailed, match="Wrong student ID or password"):
+            svc.student_auth.login(login_id, "anything")
 
 
 def test_teachers_cannot_print_cards_for_other_classes(svc, admin, school):
     svc.students.import_roster(admin, rows(("1", "Sara", "F", "8B")), commit=True)
     with pytest.raises(PermissionDenied):
-        svc.students.issue_pins(school["dawit"], school["8B"].id)
+        svc.students.issue_cards(school["dawit"], school["8B"].id)
     svc.students.update(admin, svc.students.class_list(admin, school["8B"].id)[1][0].student.id,
                         {"guardian_name": "Ali Mohammed", "guardian_phone": "0911234567"})
     lab = svc.staff.create(admin, "Lab Assistant", "lab", "temporary1", ["lab_coordinator"])
     # The lab coordinator sees the list to print cards, without guardians' details.
     [entry] = svc.students.class_list(lab, school["8B"].id)[1]
     assert entry.student.full_name == "Sara" and entry.student.guardian_phone == "" and entry.student.guardian_name == ""
-    assert len(svc.students.issue_pins(lab, school["8B"].id)) == 1
+    assert len(svc.students.issue_cards(lab, school["8B"].id)) == 1
 
 
 def test_anonymous_class_choice(svc, admin, school):

@@ -37,6 +37,8 @@ class SchoolContext:
     bank: ports.QuestionBankRepository
     generator: ports.QuestionGenerator
     jobs: ports.JobQueue
+    live_games: ports.LiveGameStore
+    attendance: ports.AttendanceRepository
 
     def log(self, actor: Staff | None, action: str, target_type: str = "", target_id: str = "", **details: object) -> None:
         self.audit.record(actor.id if actor else None, action, target_type, target_id, details, at=self.clock.now())
@@ -47,14 +49,27 @@ class SchoolContext:
             raise NotFound("Class not found")
         return section
 
+    def school_class(self, class_id: str) -> ClassSection:
+        """A school class, not a tutoring group: for marks, report cards and other school records."""
+        section = self.class_section(class_id)
+        if section.is_group:
+            raise NotFound("Tutoring groups have no school marks or report cards")
+        return section
+
     def require_class(self, actor: Staff, permission: Permission, class_id: str) -> ClassSection:
         """``permission`` for this particular class.
 
         Admins and academic leads act on every class. Teachers act on the
-        classes they teach or are homeroom teacher of.
+        classes they teach or are homeroom teacher of. A tutoring group is
+        open to its tutor only.
         """
         require(actor, permission)
         section = self.class_section(class_id)
+        if section.is_group:
+            # A tutoring group is its tutor's alone: the school sees that it exists, not what happens in it.
+            if section.owner_staff_id == actor.id:
+                return section
+            raise PermissionDenied("This is another teacher's tutoring group", class_section_id=class_id)
         if actor.roles & {Role.ADMIN, Role.ACADEMIC_LEAD}:
             return section
         if section.homeroom_staff_id == actor.id or self.teaching.list(staff_id=actor.id, class_section_id=class_id):

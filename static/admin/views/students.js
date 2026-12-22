@@ -18,16 +18,17 @@ export async function renderStudents(classId) {
     h("a", { href: `#/students/${c.id}`, class: c.id === classId ? "active" : "" }, c.label)));
 
   const table = students.length ? h("table", { class: "table" },
-    h("thead", {}, h("tr", {}, ["No.", "Name", "Sex", "Guardian", "Phone", "PIN card", ""].map((t) => h("th", {}, t)))),
+    h("thead", {}, h("tr", {}, ["No.", "Name", "Student ID", "Sex", "Guardian", "Phone", "Card", ""].map((t) => h("th", {}, t)))),
     h("tbody", {}, students.map((s) => h("tr", {},
       h("td", { class: "num" }, s.roster_no),
       h("td", {}, can("insights.view") ? h("a", { class: "name-link", href: `#/student/${s.id}` }, s.full_name) : h("strong", {}, s.full_name)),
+      h("td", { class: "mono" }, s.login_id),
       h("td", {}, s.sex),
       h("td", {}, s.guardian_name),
       h("td", {}, s.guardian_phone),
-      h("td", {}, s.has_pin ? h("span", { class: "chip good" }, "Issued") : h("span", { class: "chip" }, "—")),
+      h("td", {}, s.has_password ? h("span", { class: "chip good" }, "Issued") : h("span", { class: "chip" }, "—")),
       h("td", { class: "right" }, h("div", { class: "row-actions" },
-        can("students.print_cards") ? h("button", { class: "link", onclick: (e) => busy(e.target, () => newPin(s)) }, "New PIN") : null,
+        can("students.print_cards") ? h("button", { class: "link", onclick: (e) => busy(e.target, () => newPassword(s)) }, "New password") : null,
         manage ? [
         h("button", { class: "link", onclick: () => edit(s) }, "Edit"),
         classes.length > 1 ? h("button", { class: "link", onclick: () => move(s) }, "Move") : null,
@@ -41,12 +42,15 @@ export async function renderStudents(classId) {
 
   const dialogForm = (title, fields, onSave) => formDialog(title, fields, async (d) => { await onSave(d); await refresh(); });
 
-  /** One student forgot their PIN: a new one, for them only. */
-  async function newPin(s) {
-    if (s.has_pin && !(await confirmDialog(`Give ${s.full_name} a new PIN? The old one stops working.`, "New PIN"))) return;
-    const { cards: [card] } = await api(`/school/classes/${classId}/pins`, { method: "POST", body: { student_ids: [s.id] } });
-    const dialog = h("dialog", { class: "dialog" }, h("h2", {}, s.full_name), h("p", { class: "muted" }, "Write it down now: it is not shown again."),
-      h("p", { class: "pin" }, h("span", {}, card.pin)), h("div", { class: "actions" }, h("button", { class: "btn primary", onclick: () => dialog.close() }, "Done")));
+  /** One student forgot their password: a temporary one, for them only. They choose their own at the next sign-in. */
+  async function newPassword(s) {
+    if (s.has_password && !(await confirmDialog(`Give ${s.full_name} a new temporary password? The one they use now stops working.`, "New password"))) return;
+    const { cards: [card] } = await api(`/school/classes/${classId}/cards`, { method: "POST", body: { student_ids: [s.id] } });
+    const dialog = h("dialog", { class: "dialog" }, h("h2", {}, s.full_name),
+      h("p", { class: "muted" }, "Write it down now: it is not shown again. The student chooses their own password when they sign in."),
+      h("p", { class: "pin" }, h("small", {}, "Student ID"), h("span", {}, card.login_id)),
+      h("p", { class: "pin temp" }, h("small", {}, "Password"), h("span", {}, card.password)),
+      h("div", { class: "actions" }, h("button", { class: "btn primary", onclick: () => dialog.close() }, "Done")));
     dialog.addEventListener("close", async () => { dialog.remove(); await refresh(); });
     document.body.append(dialog);
     dialog.showModal();

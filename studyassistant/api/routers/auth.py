@@ -1,14 +1,16 @@
-"""First-run setup and staff sign-in."""
+"""First-run setup and sign-in: one sign-in for staff (username) and students (6-digit student ID)."""
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request, Response
 
 from ...application.school.setup import FirstAdmin, SchoolProfile
 from ...container import SchoolServices
 from ...domain.school.entities import Staff
-from ..dependencies import bearer_token, current_staff, services, setup_allowed
+from ...domain.school.students import is_student_id
+from ..dependencies import bearer_token, current_staff, services, setup_allowed, setup_done
 from ..schemas import ChangePasswordIn, LoginIn, SetupIn, school_out, staff_out
+from .students import NO_STORE, student_session_out
 
 router = APIRouter(prefix="/api", tags=["setup and sign-in"])
 
@@ -19,10 +21,22 @@ def setup_status(s: SchoolServices = Depends(services)) -> dict:
 
 
 @router.post("/setup", status_code=201, dependencies=[Depends(setup_allowed)])
-def run_setup(body: SetupIn, s: SchoolServices = Depends(services)) -> dict:
+def run_setup(body: SetupIn, request: Request, s: SchoolServices = Depends(services)) -> dict:
     school, admin = s.setup.run(SchoolProfile(**body.school.model_dump()), FirstAdmin(**body.admin.model_dump()))
+    setup_done(request)
     token, _ = s.auth.login(body.admin.username, body.admin.password)
     return {"school": school_out(school), "staff": staff_out(admin, with_permissions=True), "token": token}
+
+
+@router.post("/login")
+def sign_in(body: LoginIn, response: Response, s: SchoolServices = Depends(services)) -> dict:
+    """The one sign-in page: a student ID signs a student in, a username a member of staff."""
+    response.headers.update(NO_STORE)
+    if is_student_id(body.username):
+        token, student, section = s.student_auth.login(body.username, body.password)
+        return {"kind": "student", "token": token, **student_session_out(s, student, section)}
+    token, staff = s.auth.login(body.username, body.password)
+    return {"kind": "staff", "token": token, "staff": staff_out(staff, with_permissions=True)}
 
 
 @router.post("/auth/login")

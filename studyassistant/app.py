@@ -13,6 +13,7 @@ import threading
 import time
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
@@ -21,10 +22,16 @@ from pydantic import BaseModel, Field
 
 from .api.dependencies import current_learner, legacy_pin_ok
 from .api.errors import register_error_handlers
+from .api.headers import SecurityHeaders
 from .api.routers import auth as auth_routes
+from .api.routers import attendance as attendance_routes
+from .api.routers import tutoring as tutoring_routes
+from .api.routers import awards as awards_routes
+from .api.routers import highlights as highlights_routes
 from .api.routers import gradebook as gradebook_routes
 from .api.routers import insights as insights_routes
 from .api.routers import learning as learning_routes
+from .api.routers import live_quiz as live_quiz_routes
 from .api.routers import question_bank as question_bank_routes
 from .api.routers import school as school_routes
 from .api.routers import students as student_routes
@@ -43,6 +50,7 @@ from .domain.school.roles import Permission
 from .index import SearchIndex
 from .infrastructure.curriculum_catalog import IndexCatalog
 from .infrastructure.jobs import start_daily_work
+from .infrastructure.setup_code import SetupCode
 from .infrastructure.question_generator import ModelQuestionGenerator
 from .llm import ModelUnavailable, OllamaModel
 from .practice import check_answer, save_answer_key
@@ -91,6 +99,10 @@ class CheckRequest(BaseModel):
     context: str = Field(default="", max_length=600)
     section_id: str | None = None  # the lesson the exercise is in
     language: str = "en"
+    # How the exercise looks, so a signed-in student can try a wrong answer again later.
+    label: str = Field(default="", max_length=20)
+    type: Literal["choice", "tf", "open", ""] = ""
+    page: int | None = Field(default=None, ge=1, le=2000)
 
 
 class QuizSubmission(BaseModel):
@@ -147,7 +159,10 @@ def load_assistant(settings: Settings) -> StudyAssistant:
 
 def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
     """Build the app. Tests pass a ready ``assistant`` with a fake model."""
-    app = FastAPI(title="Offline AI Study Assistant", docs_url="/api/docs")
+    # The API description is for developers (API_DOCS=1); a school's server does not publish it.
+    docs = os.getenv("API_DOCS") == "1"
+    app = FastAPI(title="Offline AI Study Assistant", docs_url="/api/docs" if docs else None, redoc_url=None,
+                  openapi_url="/api/openapi.json" if docs else None)
     settings = get_settings()
     teacher_pin = os.getenv("TEACHER_PIN", "")
 
@@ -164,6 +179,11 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
         catalog=IndexCatalog(lambda: app.state.assistant.index.units),
         generator=ModelQuestionGenerator(lambda unit_id, count: app.state.assistant.generate_questions(unit_id, count)),
     )
+    # The first admin can only be made with a one-time code that the server prints (setup_code.py).
+    db_path = assistant.db.engine.path
+    app.state.setup_code = SetupCode(None if db_path == ":memory:" else Path(db_path).parent / "setup-code.txt")
+    if not app.state.school.setup.is_configured():
+        app.state.setup_code.issue()
     register_error_handlers(app)
     app.include_router(auth_routes.router)
     app.include_router(school_routes.router)
@@ -172,7 +192,15 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
     app.include_router(learning_routes.staff_router)
     app.include_router(learning_routes.student_router)
     app.include_router(question_bank_routes.router)
+    app.include_router(live_quiz_routes.staff_router)
+    app.include_router(live_quiz_routes.student_router)
     app.include_router(insights_routes.router)
+    app.include_router(awards_routes.staff_router)
+    app.include_router(awards_routes.student_router)
+    app.include_router(highlights_routes.router)
+    app.include_router(attendance_routes.router)
+    app.include_router(tutoring_routes.router)
+    app.include_router(tutoring_routes.student_router)
     app.include_router(gradebook_routes.router)
     app.include_router(system_routes.router)
     app.include_router(system_routes.data_router)
@@ -183,6 +211,7 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
     )
     quiet = QuietTime()
     app.add_middleware(RequestWatcher, quiet=quiet)
+    app.add_middleware(SecurityHeaders)
     if real:
         start_daily_work(app.state.school.system.daily)
         start_daily_work(lambda: app.state.school.question_bank.write_ahead(quiet.seconds()), every=10 * 60)
@@ -205,14 +234,16 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
         return {"url": f"/api/books/{book_id}/pdf", "page_offset": pdfs[book_id][1]}
 
     def check_teacher(permission: Permission, authorization: str, pin: str) -> Staff | None:
-        """A signed-in staff member with ``permission``, or (until the teacher page
-        signs staff in) the shared TEACHER_PIN as before."""
+        """A signed-in staff member with ``permission``. Only before the school is set
+        up, when there are no staff accounts yet, does the shared TEACHER_PIN count."""
         scheme, _, token = authorization.partition(" ")
         if scheme.lower() == "bearer" and token.strip():
             staff = app.state.school.auth.authenticate(token.strip())
             if not staff.can(permission):
                 raise PermissionDenied("You do not have permission to do this", permission=str(permission))
             return staff
+        if app.state.school.setup.is_configured():
+            raise AuthenticationFailed("Staff sign-in required")
         if not legacy_pin_ok(pin):
             raise AuthenticationFailed("Teacher PIN required")
         return None
@@ -350,9 +381,15 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from None
         in_unit = any(s.id == req.section_id for s in a.index.units[req.unit_id].sections)
+        surely_wrong = result.get("correct") is False and result.get("checked_by") in ("calculator", "teacher")
+        keep = in_unit and surely_wrong and learner is not None and learner.student_id is not None and req.type
         a.db.log_exercise(
             req.unit_id, result.get("correct"), section_id=req.section_id if in_unit else None,
-            exercise_key=exercise_key(req.section_id, req.question, req.options, req.context) if in_unit else None, **who(learner))
+            exercise_key=exercise_key(req.section_id, req.question, req.options, req.context) if in_unit else None,
+            exercise_json=json.dumps({"question": req.question, "label": req.label, "context": req.context, "type": req.type,
+                                      "options": req.options if req.type != "open" else [], "page": req.page},
+                                     ensure_ascii=False) if keep else None,
+            **who(learner))
         return result
 
     @app.get("/api/units/{unit_id}/summary")
@@ -465,6 +502,10 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
         def index() -> FileResponse:
             # Always revalidate the page so browsers pick up new ?v= stylesheet/script links.
             return FileResponse(STATIC_DIR / "index.html", headers={"Cache-Control": "no-cache"})
+
+        @app.get("/favicon.ico", include_in_schema=False)
+        def favicon() -> FileResponse:
+            return FileResponse(STATIC_DIR / "icon.svg", media_type="image/svg+xml")
 
         @app.get("/admin", include_in_schema=False)
         def admin() -> FileResponse:

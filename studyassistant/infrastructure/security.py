@@ -45,6 +45,14 @@ class SecureTokens:
         # Only the hash is stored, so a copied database file cannot be used to sign in.
         return hashlib.sha256(token.encode()).hexdigest()
 
+    def new_password(self, length: int) -> str:
+        # Lower-case letters and digits without look-alikes (0/o, 1/l/i), with at least one digit.
+        alphabet = "abcdefghjkmnpqrstuvwxyz23456789"
+        while True:
+            word = "".join(secrets.choice(alphabet) for _ in range(length))
+            if any(c.isdigit() for c in word) and any(c.isalpha() for c in word):
+                return word
+
     def new_pin(self, digits: int) -> str:
         # Avoid PINs that are easy to guess on a shared lab screen.
         weak = {"0000", "1111", "1234", "4321", "1212", "2222", "9999", "0123"}

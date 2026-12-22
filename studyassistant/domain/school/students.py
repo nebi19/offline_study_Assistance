@@ -51,7 +51,8 @@ class Student:
     sex: Sex = Sex.UNKNOWN
     guardian_name: str = ""
     guardian_phone: str = ""
-    has_pin: bool = False
+    has_password: bool = False
+    login_id: str = ""           # the school-issued student ID, e.g. 100042
 
     def __post_init__(self) -> None:
         name = " ".join((self.full_name or "").split())
@@ -88,13 +89,23 @@ class EnrolledStudent:
     enrollment: Enrollment
 
 
-# A student PIN is short on purpose: young students type it on shared devices.
+# Students sign in with a school-issued ID (6 digits, so it can never be a staff
+# username, which must contain a letter) and a password. The school gives a
+# temporary password on a card; the student chooses their own at first sign-in.
 # Lock-out after repeated failures (application layer) keeps guessing slow.
-PIN_LENGTH = 4
+STUDENT_ID = re.compile(r"^\d{6}$")
+MIN_STUDENT_PASSWORD = 6
+MAX_STUDENT_PASSWORD = 64
+TEMPORARY_PASSWORD_LENGTH = 6
 
 
-def validate_pin(pin: str) -> str:
-    pin = (pin or "").strip()
-    if not re.fullmatch(rf"\d{{{PIN_LENGTH}}}", pin):
-        raise ValidationFailed(f"The PIN has {PIN_LENGTH} digits")
-    return pin
+def is_student_id(text: str) -> bool:
+    return bool(STUDENT_ID.match((text or "").strip()))
+
+
+def validate_student_password(password: str, login_id: str = "") -> str:
+    if not MIN_STUDENT_PASSWORD <= len(password or "") <= MAX_STUDENT_PASSWORD:
+        raise ValidationFailed(f"The password must be {MIN_STUDENT_PASSWORD}-{MAX_STUDENT_PASSWORD} characters")
+    if password == login_id or len(set(password)) < 3:
+        raise ValidationFailed("Choose a password that is harder to guess")
+    return password

@@ -41,7 +41,9 @@ class SetupService:
         ctx = self.ctx
         validate_password(admin.password)
         school = School(id=ctx.ids.new_id(), **profile.__dict__)
-        staff = Staff(id=ctx.ids.new_id(), full_name=admin.full_name, username=admin.username, roles=frozenset({Role.ADMIN}))
+        # A private tutor is director and teacher at once: directors alone may not enter marks.
+        roles = {Role.ADMIN, Role.TEACHER, Role.HOMEROOM} if profile.school_type == SchoolType.TUTOR else {Role.ADMIN}
+        staff = Staff(id=ctx.ids.new_id(), full_name=admin.full_name, username=admin.username, roles=frozenset(roles))
         with ctx.tx.transaction():
             if self.is_configured():
                 raise Conflict("This school is already set up")

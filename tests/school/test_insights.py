@@ -79,8 +79,9 @@ def test_student_report_and_live_class(svc, busy, clock):  # noqa: F811
     assert report.units[0].sections[0].read_by == 1 and report.quizzes[0][1].score == 1 and report.visits == 0
     assert report.units[0].sections[0].tally.questions == 1  # only Sara's own
 
-    [card] = svc.students.issue_pins(busy["teacher"], a.id, [sara.id])
-    token, _, _ = svc.student_auth.login(a.id, sara.id, card.pin)
+    [card] = svc.students.issue_cards(busy["teacher"], a.id, [sara.id])
+    token, _, _ = svc.student_auth.login(card.login_id, card.password)
+    svc.student_auth.change_password(token, card.password, "sara-secret")
     clock.t += 120
     svc.student_auth.learner(token)
     _, signed_in, rows, _ = svc.insights.live(busy["teacher"], a.id)

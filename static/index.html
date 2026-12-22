@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <title>Study Assistant</title>
-  <link rel="stylesheet" href="/static/styles.css?v=1797400000">
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/styles.css?v=1798300000">
 </head>
 <body>
   <div class="read-progress" id="readProgress" aria-hidden="true"></div>
@@ -26,7 +27,7 @@
       </div>
       <button type="button" class="ghost-btn mode-btn" id="modeBtn" aria-pressed="false"></button>
       <button type="button" class="icon-btn" id="themeBtn" aria-label="Dark mode"></button>
-      <button type="button" class="ghost-btn" id="classBtn" hidden onclick="location.hash='#class'"></button>
+      <button type="button" class="ghost-btn" id="classBtn" hidden></button>
       <a class="ghost-btn" href="#teacher" id="staffLink" data-icon="user"><span data-i18n="staff">Staff</span></a>
     </div>
   </header>
@@ -78,6 +79,9 @@
     <!-- Exercises the teacher chose -->
     <section id="view-work" class="view"><div id="exerciseWork"></div></section>
 
+    <!-- Live class quiz: answer on this computer, questions on the board -->
+    <section id="view-live" class="view"><div id="live"></div></section>
+
     <!-- Choose the class (and, in PIN mode, sign in) -->
     <section id="view-class" class="view">
       <div id="classPicker" class="picker"></div>
@@ -95,13 +99,20 @@
           <input id="pin" type="password" inputmode="numeric" data-i18n-placeholder="pin" placeholder="Teacher PIN">
           <button class="btn primary" type="submit">OK</button>
         </form>
+        <button id="staffSignOut" class="btn hidden" type="button" data-i18n="signOut">Sign out</button>
       </div>
+      <form id="staffForm" class="card staff-form hidden">
+        <label><span data-i18n="username">Username</span><input name="username" autocomplete="username" required></label>
+        <label><span data-i18n="password">Password</span><input name="password" type="password" autocomplete="current-password" required></label>
+        <p id="staffError" class="error" role="alert"></p>
+        <button class="btn primary" type="submit" data-i18n="signIn">Sign in</button>
+      </form>
       <div id="teacher"></div>
     </section>
   </main>
 
   <script src="/static/vendor/mermaid.min.js"></script>
   <script src="/static/textbook.js?v=1797300000"></script>
-  <script src="/static/app.js?v=1797300000"></script>
+  <script src="/static/app.js?v=1798300000"></script>
 </body>
 </html>

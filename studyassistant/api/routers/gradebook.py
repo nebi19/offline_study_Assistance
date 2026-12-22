@@ -144,3 +144,36 @@ def results(class_id: str, term_id: str, staff: Staff = Depends(current_staff), 
 def export_results(class_id: str, term_id: str, staff: Staff = Depends(current_staff), s: SchoolServices = Depends(services)) -> Response:
     name, sheet = s.gradebook.result_sheet(staff, class_id, term_id)
     return excel(name, [sheet])
+
+
+# ------------------------------------------------------------- report cards
+
+
+class RemarkIn(BaseModel):
+    conduct: str = Field(default="", max_length=2)
+    remark: str = Field(default="", max_length=400)
+
+
+@router.get("/classes/{class_id}/report-cards")
+def report_cards(class_id: str, staff: Staff = Depends(current_staff), s: SchoolServices = Depends(services)) -> dict:
+    r = s.report_cards.for_class(staff, class_id)
+    return {
+        "class": class_out(r.section), "year": {"id": r.year.id, "label": r.year.label},
+        "terms": [term_out(t) for t in r.terms], "subjects": [subject_out(x) for x in r.subjects],
+        "homeroom": r.homeroom.full_name if r.homeroom else None, "ranked": r.ranked,
+        "cards": [{
+            "student_id": c.entry.student.id, "roster_no": c.entry.enrollment.roster_no,
+            "full_name": c.entry.student.full_name, "sex": str(c.entry.student.sex),
+            "terms": [{"term_id": t.term.id, "totals": t.totals, "average": t.average, "rank": t.rank,
+                       "conduct": t.remark.conduct, "remark": t.remark.remark,
+                       "days": t.attendance.days, "absent": t.attendance.missed, "late": t.attendance.late} for t in c.terms],
+            "subject_averages": c.subject_averages, "average": c.average, "rank": c.rank, "below_pass": c.below_pass,
+        } for c in r.cards],
+    }
+
+
+@router.put("/classes/{class_id}/report-cards/{student_id}/{term_id}")
+def set_remark(class_id: str, student_id: str, term_id: str, body: RemarkIn, staff: Staff = Depends(current_staff),
+               s: SchoolServices = Depends(services)) -> dict:
+    r = s.report_cards.set_remark(staff, class_id, student_id, term_id, body.conduct, body.remark)
+    return {"conduct": r.conduct, "remark": r.remark}

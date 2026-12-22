@@ -12,6 +12,10 @@ from datetime import date
 from ..application.school.learning import AssignedWork, ClassUnit, WorkStatus
 from ..application.school.students import ImportReport
 from ..domain.school.learning import Assignment, CatalogUnit
+from ..domain.school.awards import Badge, Streak
+from ..domain.school.live_quiz import LiveGame, Standing
+from ..domain.school.live_quiz import Phase as LivePhase
+from ..domain.school.live_quiz import Player as LivePlayer
 from ..domain.school.students import EnrolledStudent, Student
 from pydantic import BaseModel, Field
 
@@ -76,6 +80,8 @@ class SchoolUpdateIn(BaseModel):
     student_mode: StudentMode | None = None
     show_question_text: bool | None = None
     retention_years: int | None = Field(default=None, ge=1, le=20)
+    tutoring_allowed: bool | None = None
+    tutoring_own_students: bool | None = None
     # Turning on student sign-in stores children's names: the school must confirm guardians agreed.
     guardian_consent_confirmed: bool = False
 
@@ -153,6 +159,8 @@ def school_out(s: School) -> dict:
             "student_mode": s.student_mode,
             "show_question_text": s.show_question_text,
             "retention_years": s.retention_years,
+            "tutoring_allowed": s.tutoring_allowed,
+            "tutoring_own_students": s.tutoring_own_students,
         },
     }
 
@@ -174,7 +182,7 @@ def subject_out(s: Subject) -> dict:
 
 def class_out(c: ClassSection) -> dict:
     return {"id": c.id, "academic_year_id": c.academic_year_id, "grade": c.grade, "name": c.name,
-            "label": c.label, "homeroom_staff_id": c.homeroom_staff_id}
+            "label": c.label, "homeroom_staff_id": c.homeroom_staff_id, "group": c.is_group}
 
 
 def staff_out(s: Staff, *, with_permissions: bool = False) -> dict:
@@ -208,20 +216,28 @@ class TransferIn(BaseModel):
     class_id: str
 
 
-class IssuePinsIn(BaseModel):
+class IssueCardsIn(BaseModel):
     address: str = Field(default="", max_length=80, pattern=r"^(https?://[A-Za-z0-9.\-]+(:\d{1,5})?)?$")  # for the QR code
     student_ids: list[str] | None = Field(default=None, max_length=1000)
 
 
 class StudentLoginIn(BaseModel):
-    class_id: str
-    student_id: str
-    pin: str = Field(max_length=10)
+    login_id: str = Field(max_length=20)
+    password: str = Field(max_length=128)
+
+
+class StudentPasswordIn(BaseModel):
+    current_password: str = Field(max_length=128)
+    new_password: str = Field(max_length=128)
+
+
+class SwitchClassIn(BaseModel):
+    class_id: str = Field(max_length=64)
 
 
 def student_out(s: Student) -> dict:
     return {"id": s.id, "full_name": s.full_name, "sex": str(s.sex), "guardian_name": s.guardian_name,
-            "guardian_phone": s.guardian_phone, "has_pin": s.has_pin}
+            "guardian_phone": s.guardian_phone, "login_id": s.login_id, "has_password": s.has_password}
 
 
 def enrolled_out(e: EnrolledStudent) -> dict:
@@ -336,3 +352,75 @@ def bank_unit_out(b) -> dict:
 def job_out(j) -> dict:
     return {"id": j.id, "kind": j.kind, "target": j.target, "state": j.state, "message": j.message,
             "created_at": j.created_at}
+
+
+# --------------------------------------------------------------- live quiz
+
+
+class LiveQuizIn(BaseModel):
+    class_id: str
+    unit_id: str
+    count: int = Field(default=10, ge=3, le=20)
+    seconds: int = Field(default=20, ge=10, le=120)
+
+
+class LiveJoinIn(BaseModel):
+    code: str = Field(min_length=4, max_length=12)
+    name: str = Field(default="", max_length=40)
+
+
+class LiveAnswerIn(BaseModel):
+    question: int = Field(ge=0)
+    choice: int = Field(ge=0, le=5)
+
+
+def _live_common(g: LiveGame) -> dict:
+    q = g.question
+    out = {"code": g.code, "phase": str(g.phase), "class_label": g.class_label, "unit_label": g.unit_label,
+           "seconds": g.seconds, "seconds_left": g.seconds_left(), "ms_left": int(g.time_left() * 1000), "index": g.index, "total": len(g.questions),
+           "players": len(g.players), "answered": g.answered() if q else 0}
+    if q and g.phase in (LivePhase.QUESTION, LivePhase.REVEAL):
+        out["question"] = {"text": q.question, "options": list(q.options)}
+    if q and g.phase == LivePhase.REVEAL:
+        out["question"].update(answer_index=q.answer_index, explanation=q.explanation, counts=g.choice_counts())
+    return out
+
+
+def _standing(s: Standing, total: int) -> dict:
+    return {"rank": s.rank, "name": s.player.name, "score": s.player.score, "correct": s.player.correct, "of": total}
+
+
+def live_host_out(g: LiveGame) -> dict:
+    """The board: everything the class may see, plus the names of who joined."""
+    out = {"id": g.id, **_live_common(g), "names": [p.name for p in g.player_list()]}
+    asked = g.index + 1
+    if g.phase == LivePhase.REVEAL:
+        out["leaders"] = [_standing(s, asked) for s in g.standings()[:5]]
+    if g.phase == LivePhase.FINISHED:
+        out["standings"] = [_standing(s, asked) for s in g.standings()]
+    return out
+
+
+def live_player_out(g: LiveGame, p: LivePlayer) -> dict:
+    """One student's screen. The right answer is only sent once the question is closed."""
+    out = {**_live_common(g), "name": p.name, "score": p.score}
+    mine = p.answers.get(g.index)
+    out["my_choice"] = mine.choice if mine else None
+    if g.phase == LivePhase.REVEAL:
+        out.update(correct=bool(mine and mine.correct), points=mine.points if mine else 0, rank=g.rank_of(p))
+    if g.phase == LivePhase.FINISHED:
+        out.update(rank=g.rank_of(p), correct_count=p.correct, asked=g.index + 1,
+                   podium=[_standing(s, g.index + 1) for s in g.standings()[:3]])
+    return out
+
+
+# ----------------------------------------------------------- streaks, badges
+
+
+def streak_out(s: Streak) -> dict:
+    return {"weeks": s.weeks, "this_week": s.this_week, "recent": list(s.recent)}
+
+
+def badge_out(b: Badge) -> dict:
+    return {"key": b.key, "kind": str(b.kind), "count": b.count, "unit": unit_brief(b.unit),
+            "earned": ec_date(date.fromtimestamp(b.earned_at))}

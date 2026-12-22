@@ -17,10 +17,11 @@ export async function currentYear() {
   return years.find((y) => y.is_current) || null;
 }
 
-/** Classes of the current year this staff member works with (all for admins). */
-export async function myClasses() {
+/** Classes of the current year this staff member works with (all for admins);
+ * with ``groups``, their own tutoring groups after them. */
+export async function myClasses({ groups = false } = {}) {
   try {
-    return (await api("/school/classes?mine=true")).classes;
+    return (await api(`/school/classes?mine=true${groups ? "&groups=true" : ""}`)).classes;
   } catch (err) {
     if (err.status === 404) return [];
     throw err;
@@ -88,4 +89,15 @@ export function ago(ts) {
 export function workMark(st, assignment) {
   if (st?.done) return st.total ? `${st.best_score}/${st.total}` : "✓";
   return st?.tried ? `${st.tried} of ${assignment.exercise_count}` : "–";
+}
+
+/** Print only ``pages`` (A4, ``orientation``), then put the screen back. */
+export function printPages(pages, orientation = "portrait") {
+  const style = h("style", {}, `@page { size: A4 ${orientation}; margin: 12mm; }`);
+  document.head.append(style);
+  document.body.append(pages);
+  document.body.classList.add("printing-pages");
+  const done = () => { pages.remove(); style.remove(); document.body.classList.remove("printing-pages"); };
+  window.addEventListener("afterprint", done, { once: true });
+  window.print();
 }

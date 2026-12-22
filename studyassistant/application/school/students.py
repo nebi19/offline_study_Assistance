@@ -1,4 +1,4 @@
-"""Students: roster import, class lists, transfers, PIN cards and student sign-in.
+"""Students: roster import, class lists, transfers, sign-in cards and student sign-in.
 
 Import works in two steps that run the same checks: a *preview* that writes
 nothing and marks every problem, then a *commit* that saves all rows or none.
@@ -11,21 +11,22 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from ...domain.errors import AuthenticationFailed, Conflict, NotFound, PermissionDenied, ValidationFailed
-from ...domain.school.entities import ClassSection, Staff, StudentMode, grade_order
+from ...domain.school.entities import ClassSection, Staff, grade_order
 from ...domain.school.roles import Permission, Role
 from ...domain.school.students import (
-    PIN_LENGTH,
+    TEMPORARY_PASSWORD_LENGTH,
     EnrolledStudent,
     Enrollment,
     EnrollmentStatus,
     Student,
-    validate_pin,
+    is_student_id,
+    validate_student_password,
 )
 from .context import SchoolContext, require
 
 MAX_IMPORT_ROWS = 3000
-MAX_FAILED_PINS = 5
-PIN_LOCKOUT_SECONDS = 5 * 60
+MAX_FAILED_LOGINS = 5
+LOCKOUT_SECONDS = 5 * 60
 STUDENT_SESSION_SECONDS = 6 * 60 * 60  # a school day in the lab
 
 # Roles that act on every class for the given permission.
@@ -75,10 +76,16 @@ class ImportReport:
 
 
 @dataclass(frozen=True)
-class IssuedPin:
+class IssuedCard:
+    """A sign-in card: the student's ID and a temporary password, shown once."""
+
     student: Student
     roster_no: int
-    pin: str
+    password: str
+
+    @property
+    def login_id(self) -> str:
+        return self.student.login_id
 
 
 @dataclass(frozen=True)
@@ -187,8 +194,7 @@ class StudentService:
             student, enrollment = self._current(student_id)
             self.ctx.require_class(actor, Permission.STUDENTS_MANAGE, enrollment.class_section_id)
             values = {**student.__dict__, **changes}
-            values.pop("has_pin")
-            updated = Student(**values, has_pin=student.has_pin)
+            updated = Student(**values)
             self.ctx.students.save(updated)
             changed = sorted(k for k in changes if getattr(updated, k) != getattr(student, k))
             self.ctx.log(actor, "student.updated", "student", student_id, fields=changed)
@@ -220,18 +226,21 @@ class StudentService:
             _, current = self._current(student_id)
             self.ctx.require_class(actor, Permission.STUDENTS_MANAGE, current.class_section_id)
             self.ctx.students.end_enrollment(current.id, EnrollmentStatus.LEFT, self.ctx.clock.now())
-            self.ctx.students.set_pin(student_id, None)
+            self.ctx.students.set_password(student_id, None, temporary=True)
             self.ctx.student_sessions.remove_for_student(student_id)
             self.ctx.log(actor, "student.left", "student", student_id)
 
-    # ------------------------------------------------------------- PIN cards
+    # ------------------------------------------------------------ sign-in cards
 
-    def issue_pins(self, actor: Staff, class_id: str, student_ids: list[str] | None = None) -> list[IssuedPin]:
-        """New PINs for printing on sign-in cards. Shown once: only hashes are kept.
+    def issue_cards(self, actor: Staff, class_id: str, student_ids: list[str] | None = None) -> list[IssuedCard]:
+        """Sign-in cards: each student's ID and a new temporary password. Shown once: only hashes are kept.
 
-        Printing cards again issues new PINs, so a lost card stops working.
+        Printing a card again resets that student's password (a forgotten or lost
+        one stops working); the student chooses their own at the next sign-in.
         """
         section = self._class_for(actor, class_id, Permission.STUDENT_CARDS_PRINT, roles=_CARD_ROLES)
+        if section.is_group:
+            raise Conflict("Give students from outside a new password from the tutoring group. School students use their school card.")
         enrolled = self.ctx.students.in_class(section.id)
         if student_ids is not None:
             wanted = set(student_ids)
@@ -241,11 +250,9 @@ class StudentService:
         issued = []
         with self.ctx.tx.transaction():
             for e in enrolled:
-                pin = self.ctx.tokens.new_pin(PIN_LENGTH)
-                self.ctx.students.set_pin(e.student.id, self.ctx.hasher.hash(pin))
-                self.ctx.student_sessions.remove_for_student(e.student.id)
-                issued.append(IssuedPin(e.student, e.enrollment.roster_no, pin))
-            self.ctx.log(actor, "students.pins_issued", "class_section", section.id, count=len(issued))
+                password = issue_temporary_password(self.ctx, e.student.id)
+                issued.append(IssuedCard(e.student, e.enrollment.roster_no, password))
+            self.ctx.log(actor, "students.cards_issued", "class_section", section.id, count=len(issued))
         return issued
 
     # --------------------------------------------------------------- helpers
@@ -268,7 +275,7 @@ class StudentService:
         if not any(actor.can(p) for p in permissions):
             raise PermissionDenied("You do not have permission to do this")
         section = self.ctx.class_section(class_id)
-        if actor.roles & roles:
+        if actor.roles & roles and not section.is_group:
             return section
         permission = next(p for p in permissions if actor.can(p))
         return self.ctx.require_class(actor, permission, class_id)
@@ -283,42 +290,77 @@ class StudentService:
 
 
 class StudentAuthService:
-    """Students sign in by choosing their class and name, then typing a PIN."""
+    """Students sign in with their school-issued ID and password, and choose their own password at first."""
 
     def __init__(self, ctx: SchoolContext) -> None:
         self.ctx = ctx
 
-    def sign_in_roster(self, class_id: str) -> tuple[ClassSection, list[EnrolledStudent]]:
-        """Names to choose from on the sign-in screen (signed-in mode only)."""
-        self._require_signed_in_mode()
-        section = self._current_class(class_id)
-        return section, [e for e in self.ctx.students.in_class(section.id) if e.student.has_pin]
-
-    def login(self, class_id: str, student_id: str, pin: str) -> tuple[str, Student, ClassSection]:
+    def login(self, login_id: str, password: str) -> tuple[str, Student, ClassSection]:
+        """A session in the student's class (or, for a student from outside, their first tutoring group)."""
         ctx = self.ctx
-        self._require_signed_in_mode()
-        refused = AuthenticationFailed("Wrong PIN")
-        pin = validate_pin(pin)
-        section = self._current_class(class_id)
-        enrolled = {e.student.id for e in ctx.students.in_class(section.id)}
-        creds = ctx.students.credentials(student_id) if student_id in enrolled else None
+        refused = AuthenticationFailed("Wrong student ID or password")
+        creds = ctx.students.by_login_id(login_id) if is_student_id(login_id) else None
         now = ctx.clock.now()
-        if creds is None or not creds.pin_hash:
+        if creds is None or not creds.password_hash:
             raise refused
         if creds.locked_until and creds.locked_until > now:
-            raise AuthenticationFailed("Too many wrong PINs. Ask your teacher, or try again in a few minutes.")
-        if not ctx.hasher.verify(pin, creds.pin_hash):
-            failures = creds.failed_pins + 1
-            locked = now + PIN_LOCKOUT_SECONDS if failures >= MAX_FAILED_PINS else None
+            raise AuthenticationFailed("Too many wrong passwords. Ask your teacher, or try again in a few minutes.")
+        if not ctx.hasher.verify(password or "", creds.password_hash):
+            failures = creds.failed_logins + 1
+            locked = now + LOCKOUT_SECONDS if failures >= MAX_FAILED_LOGINS else None
             with ctx.tx.transaction():
-                ctx.students.record_pin_attempt(student_id, success=False, locked_until=locked)
+                ctx.students.record_login_attempt(creds.student.id, success=False, locked_until=locked)
             raise refused
+        classes = self.classes_of(creds.student.id)
+        if not classes:
+            raise AuthenticationFailed("You are not in a class this year. Ask your teacher.")
+        with ctx.tx.transaction():
+            ctx.students.record_login_attempt(creds.student.id, success=True, locked_until=None)
+        return self.start_session(creds.student.id, classes[0]), creds.student, classes[0]
+
+    def must_change_password(self, student_id: str) -> bool:
+        creds = self.ctx.students.credentials(student_id)
+        return bool(creds and creds.must_change_password)
+
+    def change_password(self, token: str, current: str, new: str) -> None:
+        student, _ = self.authenticate(token)
+        creds = self.ctx.students.credentials(student.id)
+        if creds is None or not creds.password_hash or not self.ctx.hasher.verify(current or "", creds.password_hash):
+            raise AuthenticationFailed("Your current password is not right")
+        if new == current:
+            raise ValidationFailed("Choose a new password, not the one on your card")
+        validate_student_password(new, student.login_id)
+        with self.ctx.tx.transaction():
+            self.ctx.students.set_password(student.id, self.ctx.hasher.hash(new), temporary=False)
+            self.ctx.log(None, "student.password_changed", "student", student.id)
+
+    def classes_of(self, student_id: str) -> list[ClassSection]:
+        """Where the student learns this year: their school class first, then their tutoring groups."""
+        year = next((y for y in self.ctx.years.list() if y.is_current), None)
+        if year is None:
+            return []
+        enrollment = self.ctx.students.active_enrollment(student_id, year.id)
+        ids = ([enrollment.class_section_id] if enrollment else []) + self.ctx.students.memberships(student_id)
+        sections = [self.ctx.classes.get(i) for i in ids]
+        return [c for c in sections if c is not None and c.academic_year_id == year.id]
+
+    def switch_class(self, token: str, class_id: str) -> tuple[str, Student, ClassSection]:
+        """Move the session to another of the student's classes or groups."""
+        student, _ = self.authenticate(token)
+        section = next((c for c in self.classes_of(student.id) if c.id == class_id), None)
+        if section is None:
+            raise NotFound("You are not in this class or group")
+        new_token = self.start_session(student.id, section)
+        self.logout(token)
+        return new_token, student, section
+
+    def start_session(self, student_id: str, section: ClassSection) -> str:
+        ctx, now = self.ctx, self.ctx.clock.now()
         token = ctx.tokens.new_token()
         with ctx.tx.transaction():
-            ctx.students.record_pin_attempt(student_id, success=True, locked_until=None)
             ctx.student_sessions.add(ctx.tokens.digest(token), student_id, section.id, now, now + STUDENT_SESSION_SECONDS)
             ctx.activity.start_visit(student_id, section.id, now)
-        return token, creds.student, section
+        return token
 
     def authenticate(self, token: str) -> tuple[Student, ClassSection]:
         found = self.ctx.student_sessions.find(self.ctx.tokens.digest(token), self.ctx.clock.now()) if token else None
@@ -334,10 +376,12 @@ class StudentAuthService:
         """Who is using the student page: a signed-in student, a chosen class, or nobody."""
         if token:
             student, section = self.authenticate(token)
+            if self.must_change_password(student.id):
+                raise PermissionDenied("Choose your own password first")
             self.ctx.activity.touch_visit(student.id, self.ctx.clock.now())
             return Learner(section.id, student.id)
         if class_id:
-            return Learner(self._current_class(class_id).id)
+            return Learner(self.current_class(class_id).id)
         return None
 
     def current_classes(self) -> list[ClassSection]:
@@ -346,17 +390,22 @@ class StudentAuthService:
             return []
         return sorted(self.ctx.classes.list(year.id), key=lambda c: (grade_order(c.grade), c.name))
 
-    def _current_class(self, class_id: str) -> ClassSection:
+    def current_class(self, class_id: str) -> ClassSection:
+        """A school class of this year, for students who use the app without signing in."""
         section = self.ctx.classes.get(class_id)
         year = next((y for y in self.ctx.years.list() if y.is_current), None)
-        if section is None or year is None or section.academic_year_id != year.id:
+        if section is None or year is None or section.academic_year_id != year.id or section.is_group:
             raise NotFound("Class not found")
         return section
 
-    def _require_signed_in_mode(self) -> None:
-        school = self.ctx.schools.get()
-        if school is None or school.student_mode != StudentMode.SIGNED_IN:
-            raise Conflict("Student sign-in is turned off at this school")
+
+
+def issue_temporary_password(ctx: SchoolContext, student_id: str) -> str:
+    """A new temporary password (call inside a transaction). Ends the student's sessions."""
+    password = ctx.tokens.new_password(TEMPORARY_PASSWORD_LENGTH)
+    ctx.students.set_password(student_id, ctx.hasher.hash(password), temporary=True)
+    ctx.student_sessions.remove_for_student(student_id)
+    return password
 
 
 def _label_key(label: str) -> str:
@@ -365,7 +414,7 @@ def _label_key(label: str) -> str:
 
 def _without_guardian(e: EnrolledStudent) -> EnrolledStudent:
     s = e.student
-    return EnrolledStudent(Student(s.id, s.full_name, s.sex, has_pin=s.has_pin), e.enrollment)
+    return EnrolledStudent(Student(s.id, s.full_name, s.sex, has_password=s.has_password, login_id=s.login_id), e.enrollment)
 
 
 def _with_id(student: Student, student_id: str) -> Student:

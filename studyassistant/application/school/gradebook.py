@@ -156,7 +156,7 @@ class GradebookService:
 
     def subjects(self, actor: Staff, class_id: str) -> list[SubjectAccess]:
         """Subjects whose marks this staff member may see in a class."""
-        section = self.ctx.class_section(class_id)
+        section = self.ctx.school_class(class_id)
         teaches = {t.subject_id for t in self.ctx.teaching.list(staff_id=actor.id, class_section_id=section.id)}
         sees_all = actor.can(Permission.MARKS_LOCK) or (
             section.homeroom_staff_id == actor.id and actor.can(Permission.MARKS_ENTER))
@@ -171,6 +171,12 @@ class GradebookService:
         if access is None:
             raise PermissionDenied("You do not teach this subject in this class")
         return self._mark_list(actor, self.ctx.class_section(class_id), access, self._term(term_id))
+
+    def class_mark_lists(self, section: ClassSection, term: Term) -> list[MarkList]:
+        """Every planned subject's marks in a class. For use cases that check permission themselves."""
+        subjects = sorted((s for s in self.ctx.subjects.list() if s.active), key=lambda s: s.name_en)
+        lists = [self._mark_list(None, section, SubjectAccess(s, False), term) for s in subjects]
+        return [m for m in lists if m.components]
 
     def _mark_list(self, actor: Staff | None, section: ClassSection, access: SubjectAccess, term: Term) -> MarkList:
         if term.academic_year_id != section.academic_year_id:
@@ -290,7 +296,7 @@ class GradebookService:
 
     def results(self, actor: Staff, class_id: str, term_id: str) -> tuple[ClassSection, Term, list[Subject], list[ResultRow]]:
         """Every subject's total for a class: for the homeroom teacher, academic lead and director."""
-        section, term = self.ctx.class_section(class_id), self._term(term_id)
+        section, term = self.ctx.school_class(class_id), self._term(term_id)
         homeroom = section.homeroom_staff_id == actor.id and actor.can(Permission.MARKS_ENTER)
         if not (homeroom or actor.can(Permission.MARKS_LOCK)):
             raise PermissionDenied("Only the homeroom teacher and the school leadership see all subjects")

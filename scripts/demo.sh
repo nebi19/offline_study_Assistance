@@ -35,7 +35,7 @@ done
 
 if [ "$fresh" = 1 ]; then
   say "Filling the demo with a sample school…"
-  "$UV" run python scripts/sample_data.py "http://localhost:$PORT" "$DEMO/demo-logins.txt"
+  "$UV" run python scripts/sample_data.py "http://localhost:$PORT" "$DEMO/demo-logins.txt" "$DEMO/assistant.db"
 fi
 
 say "Demo school is running:"

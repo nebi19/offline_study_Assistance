@@ -21,7 +21,7 @@ from ...domain.school.roles import Permission, Role
 from .context import SchoolContext, require
 
 _PROFILE_FIELDS = {"name_en", "name_am", "national_id", "school_type", "region", "zone", "woreda", "phone"}
-_SETTING_FIELDS = {"student_mode", "show_question_text", "retention_years"}
+_SETTING_FIELDS = {"student_mode", "show_question_text", "retention_years", "tutoring_allowed", "tutoring_own_students"}
 
 
 @dataclass(frozen=True)
@@ -171,7 +171,7 @@ class AcademicService:
 
     def class_section(self, class_id: str) -> ClassSection:
         section = self.ctx.classes.get(class_id)
-        if section is None:
+        if section is None or section.is_group:  # groups are managed by their tutor (tutoring.py)
             raise NotFound("Class not found")
         return section
 

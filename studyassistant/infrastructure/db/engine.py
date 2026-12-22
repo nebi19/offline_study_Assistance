@@ -12,13 +12,18 @@ Repositories receive this object; nothing else opens the database file.
 
 from __future__ import annotations
 
+import os
 import sqlite3
 import threading
+import time
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from pathlib import Path
 
-from .migrations import apply_migrations
+from .migrations import apply_migrations, pending_migrations
+
+
+KEEP_UPGRADE_BACKUPS = 5
 
 
 class Result:
@@ -64,7 +69,29 @@ class SQLiteEngine:
             self._conn.execute("PRAGMA journal_mode = WAL")
             self._conn.execute("PRAGMA synchronous = NORMAL")
         with self._lock:
+            if not in_memory:
+                self._backup_before_upgrade()
             apply_migrations(self._conn)
+
+    def _backup_before_upgrade(self) -> None:
+        """A copy of the school's data before a software update changes its tables.
+
+        It goes with the other backups, so the System page lists it and can restore it.
+        """
+        pending, existing = pending_migrations(self._conn)
+        if not (pending and existing):
+            return
+        folder = Path(self.path).parent / "backups"
+        folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+        stamp = time.strftime("%Y%m%d-%H%M%S")
+        path = folder / f"school-{stamp}-before-upgrade.db"
+        part = path.with_suffix(".part")
+        with closing(sqlite3.connect(part)) as target:
+            self._conn.backup(target)
+        os.chmod(part, 0o600)
+        part.replace(path)
+        for old in sorted(folder.glob("school-*-before-upgrade.db"), reverse=True)[KEEP_UPGRADE_BACKUPS:]:
+            old.unlink(missing_ok=True)
 
     # --------------------------------------------------------------- queries
 

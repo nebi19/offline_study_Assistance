@@ -66,10 +66,26 @@ const TEXT = {
     readAgain: "Go through it again",
     chooseClass: "Which class are you in?", chooseClassHint: "Your teacher sees what your class works on.",
     noClass: "Continue without a class", changeClass: "Change class",
-    findName: "Find your name", enterPin: "Type your PIN", signIn: "Sign in", signOut: "Sign out",
-    skipSignIn: "Use without signing in", pinHint: "The 4 numbers on your card.", notYou: "Not you?",
+    joinGroup: "Join a tutoring group", groupCodeHint: "Type the code your tutor gave you.", groupCode: "Group code", find: "Find",
+    withTutor: (name) => `with ${name}`, join: "Join",
+    username: "Username", password: "Password", signIn: "Sign in", signOut: "Sign out", skipSignIn: "Use without signing in",
+    signInHint: "Type the student ID and password from your card. Teachers: your username.", idOrUsername: "Student ID or username",
+    forgotPassword: "Forgot your password? Ask your teacher for a new card.", studentId: "Student ID",
+    choosePassword: "Choose your own password", choosePasswordHint: "At least 6 characters, not your student ID. Only you should know it.",
+    currentPassword: "Password from your card", newPassword: "New password", repeatPassword: "New password again",
+    passwordsDiffer: "The two passwords are not the same.", savePassword: "Save password", changePassword: "Change password",
+    whereYouLearn: "Where you learn", groupLabel: "Tutoring group",
     signInAgain: "Please sign in again.", classGone: "Your class is not in this year's list. Choose it again.",
     yourWork: "Work from your teacher", workRead: "Read", workQuiz: "Quiz", workExercises: "Exercises", triedOf: (i, n) => `${i} of ${n} tried`, openLesson: "Open the lesson", allTried: "You tried them all. Well done!", due: (d) => `Due ${d}`, done: "Done",
+    againTitle: "Try again", againHint: (n) => `${n} ${n === 1 ? "exercise" : "exercises"} you got wrong. Answer them right to clear them.`, againUnit: (n) => `${n} to try again`, againGo: "Practise", againDone: "All cleared. Well done!", againNone: "Nothing to try again in this unit.",
+    liveJoin: "Join the live quiz", liveHint: "Your teacher shows the code on the board.", liveCode: "Code on the board", liveName: "Your name",
+    liveJoinBtn: "Join", liveIn: (n) => `You're in, ${n}!`, liveWait: "Look at the board. The quiz starts soon.", liveQ: (i, n) => `Question ${i} of ${n}`,
+    liveSent: "Answer sent. Wait for the others.", liveRight: "Right!", liveWrong: "Not this time", liveNone: "Time is up",
+    livePlace: (r, n) => `Place ${r} of ${n}`, livePoints: (p) => `${p} points`, liveOver: "The quiz is over!", liveRightCount: (c, n) => `${c} of ${n} right`,
+    liveBack: "Back to lessons", liveNow: (u) => `Live quiz now: ${u}`, liveLeft: "That quiz has ended. Join again with the code on the board.",
+    weeksRow: (who, n) => `${who}: ${n} ${n === 1 ? "week" : "weeks"} in a row`, weekDone: "This week counts already. Well done!", weekKeep: "Practise this week to keep it going.",
+    classStart: "Practise together this week to start a class streak.", you: "You", youStart: "Do a quiz or an exercise this week to start your streak.",
+    yourBadges: "Your badges", badgeMaster: (u) => `Master: ${u}`, badgeReader: (u) => `Read all: ${u}`, badgeSolver: (n) => `${n} exercises right`,
     staff: "Staff",
   },
   am: {
@@ -136,10 +152,26 @@ const TEXT = {
     readAgain: "እንደገና ይሂዱበት",
     chooseClass: "የየትኛው ክፍል ተማሪ ነዎት?", chooseClassHint: "መምህርዎ ክፍልዎ ምን እንደሚሠራ ያያሉ።",
     noClass: "ያለ ክፍል ይቀጥሉ", changeClass: "ክፍል ይቀይሩ",
-    findName: "ስምዎን ይፈልጉ", enterPin: "ፒን ቁጥርዎን ያስገቡ", signIn: "ይግቡ", signOut: "ይውጡ",
-    skipSignIn: "ሳይገቡ ይጠቀሙ", pinHint: "በካርድዎ ላይ ያሉት 4 ቁጥሮች።", notYou: "እርስዎ አይደሉም?",
+    joinGroup: "የማጠናከሪያ ቡድን ይቀላቀሉ", groupCodeHint: "አስጠኚዎ የሰጡዎትን ኮድ ይጻፉ።", groupCode: "የቡድን ኮድ", find: "ፈልግ",
+    withTutor: (name) => `ከ${name} ጋር`, join: "ተቀላቀል",
+    username: "የተጠቃሚ ስም", password: "የይለፍ ቃል", signIn: "ይግቡ", signOut: "ይውጡ", skipSignIn: "ሳይገቡ ይጠቀሙ",
+    signInHint: "በካርድዎ ላይ ያለውን የተማሪ መለያ ቁጥርና የይለፍ ቃል ይጻፉ። መምህራን፦ የተጠቃሚ ስምዎን።", idOrUsername: "የተማሪ መለያ ወይም የተጠቃሚ ስም",
+    forgotPassword: "የይለፍ ቃልዎን ረሱት? መምህርዎን አዲስ ካርድ ይጠይቁ።", studentId: "የተማሪ መለያ",
+    choosePassword: "የራስዎን የይለፍ ቃል ይምረጡ", choosePasswordHint: "ቢያንስ 6 ፊደላት፣ የተማሪ መለያዎ ያልሆነ። እርስዎ ብቻ ሊያውቁት ይገባል።",
+    currentPassword: "በካርድዎ ላይ ያለው የይለፍ ቃል", newPassword: "አዲስ የይለፍ ቃል", repeatPassword: "አዲሱን የይለፍ ቃል እንደገና",
+    passwordsDiffer: "ሁለቱ የይለፍ ቃሎች አንድ አይደሉም።", savePassword: "የይለፍ ቃል አስቀምጥ", changePassword: "የይለፍ ቃል ቀይር",
+    whereYouLearn: "የሚማሩበት", groupLabel: "የማጠናከሪያ ቡድን",
     signInAgain: "እባክዎ እንደገና ይግቡ።", classGone: "ክፍልዎ በዚህ ዓመት ዝርዝር ውስጥ የለም። እንደገና ይምረጡ።",
     yourWork: "ከመምህርዎ የተሰጠ ሥራ", workRead: "ንባብ", workQuiz: "ፈተና", workExercises: "መልመጃ", triedOf: (i, n) => `ከ${n} ${i} ተሞክሯል`, openLesson: "ትምህርቱን ክፈት", allTried: "ሁሉንም ሞክረዋል። ጎበዝ!", due: (d) => `እስከ ${d}`, done: "ተሠርቷል",
+    againTitle: "እንደገና ይሞክሩ", againHint: (n) => `የተሳሳቱባቸው ${n} መልመጃዎች። በትክክል ሲመልሱ ይጠፋሉ።`, againUnit: (n) => `${n} እንደገና የሚሞከሩ`, againGo: "ተለማመድ", againDone: "ሁሉም ተጠናቀቀ። ጎበዝ!", againNone: "በዚህ ምዕራፍ እንደገና የሚሞከር የለም።",
+    liveJoin: "የቀጥታ ውድድሩን ይቀላቀሉ", liveHint: "መምህርዎ ኮዱን በሰሌዳው ላይ ያሳያሉ።", liveCode: "በሰሌዳው ላይ ያለው ኮድ", liveName: "ስምዎ",
+    liveJoinBtn: "ተቀላቀል", liveIn: (n) => `ገብተዋል፣ ${n}!`, liveWait: "ሰሌዳውን ይመልከቱ። ውድድሩ በቅርቡ ይጀምራል።", liveQ: (i, n) => `ጥያቄ ${i} ከ${n}`,
+    liveSent: "መልስዎ ተልኳል። ሌሎችን ይጠብቁ።", liveRight: "ትክክል!", liveWrong: "በዚህ ጊዜ አልሆነም", liveNone: "ጊዜው አልቋል",
+    livePlace: (r, n) => `ከ${n} ${r}ኛ`, livePoints: (p) => `${p} ነጥብ`, liveOver: "ውድድሩ አልቋል!", liveRightCount: (c, n) => `ከ${n} ${c} ትክክል`,
+    liveBack: "ወደ ትምህርቶች ተመለስ", liveNow: (u) => `የቀጥታ ውድድር አሁን፦ ${u}`, liveLeft: "ያ ውድድር አልቋል። በሰሌዳው ላይ ባለው ኮድ እንደገና ይቀላቀሉ።",
+    weeksRow: (who, n) => `${who}፦ ${n} ${n === 1 ? "ሳምንት" : "ሳምንታት"} በተከታታይ`, weekDone: "ይህ ሳምንት ተቆጥሯል። ጎበዝ!", weekKeep: "እንዲቀጥል በዚህ ሳምንት ይለማመዱ።",
+    classStart: "የክፍል ተከታታይነት ለመጀመር በዚህ ሳምንት አብረው ይለማመዱ።", you: "እርስዎ", youStart: "ተከታታይነትዎን ለመጀመር በዚህ ሳምንት ፈተና ወይም መልመጃ ይሥሩ።",
+    yourBadges: "ባጆችዎ", badgeMaster: (u) => `ባለሙያ፦ ${u}`, badgeReader: (u) => `ሙሉ ንባብ፦ ${u}`, badgeSolver: (n) => `${n} መልመጃዎች በትክክል`,
     staff: "ሠራተኞች",
   },
 };
@@ -160,6 +192,7 @@ const state = {
   chat: [],                            // this unit's conversation: [{ question, answer }]
   keyMode: sessionStorageGet("keyMode") === "1", keys: new Map(),   // teacher marking the right answers
   pin: localStorageGet("pin") || "",
+  staffToken: sessionStorageGet("staffToken") || "",
   library: [], grade: null,
   view: "home", tab: "lessons", unitId: null,
   section: null,                       // the lesson being read
@@ -223,6 +256,7 @@ const ICONS = {
   target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
   game: '<path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z"/>',
   star: '<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>',
+  flame: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
   refresh: '<path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.5 9a9 9 0 0 1 14.9-3.4L23 10M1 14l4.6 4.4A9 9 0 0 0 20.5 15"/>',
 };
 function icon(name) {
@@ -262,8 +296,12 @@ function sourceBadge(src) {
 
 async function api(path, options = {}) {
   const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
-  if (state.pin) headers["X-Teacher-Pin"] = state.pin;
-  if (state.studentToken) headers["X-Student-Token"] = state.studentToken;
+  const asStaff = path.startsWith("/api/teacher/") || path.includes("refresh=true");
+  if (asStaff && state.staffToken) headers.Authorization = `Bearer ${state.staffToken}`;
+  if (asStaff && state.pin) headers["X-Teacher-Pin"] = state.pin;
+  const asPlayer = /^\/api\/live\/\d/.test(path);   // a live quiz player: the player key is enough
+  if (asStaff || asPlayer) { /* not the student's own request */ }
+  else if (state.studentToken) headers["X-Student-Token"] = state.studentToken;
   else if (state.classId) headers["X-Class-Id"] = state.classId;
   const res = await fetch(path, { ...options, headers });
   if (!res.ok) {
@@ -271,18 +309,28 @@ async function api(path, options = {}) {
     try { const body = await res.json(); detail = body.error?.message || body.detail || detail; } catch { /* not JSON */ }
     const err = new Error(detail);
     err.status = res.status;
+    if (res.status === 401 && asStaff) setStaffToken("");
     if (res.status === 401 && headers["X-Student-Token"]) {
       // The student's session ended (new card printed, or 6 hours passed).
-      setStudent(null, null);
-      setTimeout(() => go("#class"), 0);
+      setStudent(null);
+      setTimeout(() => go("#signin"), 0);
     }
+    if (res.status === 403 && headers["X-Student-Token"] && state.mustChange) setTimeout(() => go("#password"), 0);
     throw err;
   }
   return res;
 }
 
+/** The same session as /admin, so staff signed in there need not sign in again in this tab. */
+function setStaffToken(token) {
+  state.staffToken = token;
+  sessionStorageSet("staffToken", token);
+}
+
 function errorText(err) {
-  return err.status === 503 ? t("modelDown") : `${t("error")} ${err.message}`;
+  if (err.status === 503) return t("modelDown");
+  // The server's own words are clear for sign-in and permission answers; other failures get the general note.
+  return [400, 401, 403, 404, 409, 422].includes(err.status) ? err.message : `${t("error")} ${err.message}`;
 }
 
 /** A "please wait" box with a timer; `lines` rotate while waiting. */
@@ -400,9 +448,28 @@ function route() {
     loadTeacher();
     return;
   }
+  if (parts[0] === "live") {
+    openLive(parts[1] || "");
+    return;
+  }
   if (parts[0] === "class") {
     showView("class");
     renderClassPicker(parts[1] || null);
+    return;
+  }
+  if (parts[0] === "group") {
+    showView("class");
+    renderJoinGroup(parts[1] || "");
+    return;
+  }
+  if (parts[0] === "signin") {
+    showView("class");
+    renderSignIn();
+    return;
+  }
+  if (parts[0] === "password") {
+    showView("class");
+    renderPasswordChange();
     return;
   }
   const work = parts[0] === "work" && state.work.find((w) => w.id === parts[1] && w.kind === "exercises");
@@ -410,6 +477,12 @@ function route() {
     if (state.unitId !== work.unit.id) setUnit(work.unit.id);
     showView("work");
     renderExerciseWork(work);
+    return;
+  }
+  if (parts[0] === "again" && unitById(parts[1])) {
+    if (state.unitId !== parts[1]) setUnit(parts[1]);
+    showView("work");
+    renderAgain(parts[1]);
     return;
   }
   if (parts[0] === "unit" && unitById(parts[1])) {
@@ -504,7 +577,7 @@ async function loadLibrary() {
   state.library = data.grades;
   if (!state.library.some((g) => g.grade === state.grade)) {
     // A student's own grade first; then where they stopped last time.
-    const classGrade = Number(state.classes.find((c) => c.id === state.classId)?.grade);
+    const classGrade = Number(currentClass()?.grade);
     const own = state.library.some((g) => g.grade === classGrade) ? classGrade : null;
     state.grade = own ?? unitById(progress.last?.unitId)?.grade ?? state.library[0]?.grade ?? null;
   }
@@ -518,7 +591,10 @@ function renderHome() {
   const grade = state.library.find((g) => g.grade === state.grade) || state.library[0];
 
   fill(box,
+    renderLiveEntry(),
     renderWork(),
+    renderAwards(),
+    renderAgainCard(),
     lastSection
       ? el("button", { class: "continue accent", style: `--h:${unitHue(lastUnit)}`, onclick: () => go(unitHash(lastUnit.id, "lessons", lastSection.id)) },
           el("span", { class: "glyph" }, unitGlyph(lastUnit)),
@@ -747,6 +823,7 @@ const answers = new Map();
 function questionBox(q) {
   const unit = currentUnit();
   const id = `${q.sectionId || state.section?.id}|${q.label}|${q.context.slice(0, 30)}|${q.text.slice(0, 80)}`;
+  if (q.fresh) answers.delete(id);
   const st = answers.get(id) || { choice: null, text: "", result: null, revealed: false, busy: false, error: "" };
   answers.set(id, st);
   const box = el("div", { class: "qbox" });
@@ -758,13 +835,14 @@ function questionBox(q) {
     st.busy = true; st.error = ""; draw();
     try {
       const body = { unit_id: unit.id, question: q.text, context: q.context.slice(0, 600), section_id: sectionId, language: state.lang };
+      if (["choice", "tf", "open"].includes(q.type)) Object.assign(body, { type: q.type, label: (q.label || "").slice(0, 20), page: q.page ?? null });
       if (options.length) Object.assign(body, { options, choice: st.choice }); else body.answer = st.text;
       st.result = await (await api("/api/check", { method: "POST", body: JSON.stringify(body) })).json();
     } catch (err) {
       st.error = errorText(err);
     }
     st.busy = false; draw();
-    if (st.result && !st.error) q.onChecked?.();
+    if (st.result && !st.error) q.onChecked?.(st.result);
   };
 
   function draw() {
@@ -1384,6 +1462,250 @@ function drawResult(box) {
   ));
 }
 
+// ------------------------------------------------------------ live class quiz
+// The teacher runs the game on the board; this page shows the answer buttons.
+// It asks the server once a second what is happening.
+const LIVE_MARKS = ["▲", "◆", "●", "■"];
+const live = { code: sessionStorageGet("liveCode") || "", token: sessionStorageGet("liveToken") || "", data: null, timer: null, shown: "", sending: false, error: "", deadline: 0 };
+
+/** The clock and its bar, run here between the server's answers. */
+function liveClock() {
+  const d = live.data, timer = $("#live .lq-timer"), bar = $("#live .lq-bar i");
+  if (!d || !timer || state.view !== "live") return;
+  const ms = Math.max(0, live.deadline - performance.now()), seconds = Math.ceil(ms / 1000);
+  timer.textContent = seconds;
+  timer.classList.toggle("low", seconds <= 5);
+  if (bar) bar.style.width = `${(ms / 1000 / d.seconds) * 100}%`;
+}
+setInterval(liveClock, 200);
+
+function setLive(code, token) {
+  live.code = code; live.token = token; live.data = null; live.shown = ""; live.error = "";
+  sessionStorageSet("liveCode", code);
+  sessionStorageSet("liveToken", token);
+}
+
+async function liveCall(path, options = {}) {
+  return (await api(path, { ...options, headers: { "X-Player-Token": live.token } })).json();
+}
+
+function openLive(code) {
+  showView("live");
+  clearInterval(live.timer);
+  if (code && code !== live.code) setLive("", "");
+  if (!live.token) { renderLiveJoin(code); return; }
+  live.shown = "";
+  pollLive();
+  live.timer = setInterval(() => {
+    if (state.view !== "live") clearInterval(live.timer);
+    else pollLive();
+  }, 1000);
+}
+
+async function pollLive() {
+  try {
+    live.data = await liveCall(`/api/live/${encodeURIComponent(live.code)}`);
+    renderLive();
+  } catch (err) {
+    if (err.status === 401) {               // the game was ended long ago, or the server restarted
+      clearInterval(live.timer);
+      setLive("", "");
+      renderLiveJoin("", t("liveLeft"));
+    }
+  }
+}
+
+function renderLiveJoin(code, message = "") {
+  const error = el("p", { class: "error", role: "alert" });
+  const button = el("button", { class: "btn primary big", type: "submit" }, t("liveJoinBtn"));
+  const codeInput = el("input", { name: "code", inputmode: "numeric", autocomplete: "off", maxlength: 7, required: true, value: code || "", "aria-label": t("liveCode") });
+  const nameInput = state.studentToken ? null
+    : el("input", { name: "name", maxlength: 20, minlength: 2, required: true, autocomplete: "nickname", value: localStorageGet("liveName") || "", "aria-label": t("liveName") });
+  const form = el("form", { class: "card lq-join-form", onsubmit: async (e) => {
+    e.preventDefault();
+    error.textContent = "";
+    button.disabled = true;
+    try {
+      const name = nameInput ? nameInput.value.trim() : "";
+      const res = await (await api("/api/live/join", { method: "POST", body: JSON.stringify({ code: codeInput.value, name }) })).json();
+      if (nameInput) localStorageSet("liveName", name);
+      setLive(res.code, res.token);
+      const target = `#live/${res.code}`;
+      if (location.hash === target) openLive(res.code); else location.hash = target;
+    } catch (err) {
+      error.textContent = err.status === 503 ? t("modelDown") : err.message;
+    } finally {
+      button.disabled = false;
+    }
+  } },
+  el("label", {}, el("span", {}, t("liveCode")), codeInput),
+  nameInput ? el("label", {}, el("span", {}, t("liveName")), nameInput) : null,
+  error, button);
+  fill($("#live"),
+    el("a", { class: "back-link", href: "#" }, icon("left"), el("span", {}, t("allUnits"))),
+    el("div", { class: "page-head" }, el("div", {}, el("h1", {}, t("liveJoin")), el("p", { class: "muted" }, t("liveHint")))),
+    message ? el("p", { class: "q-feedback" }, message) : null,
+    form);
+  if (!code) {
+    api("/api/live/current").then((r) => r.json()).then((cur) => { if (cur.code && !codeInput.value) codeInput.value = cur.code; }).catch(() => {});
+  }
+  (code ? nameInput || button : codeInput).focus({ preventScroll: true });
+}
+
+async function liveAnswer(choice) {
+  if (live.sending || live.data?.my_choice !== null) return;
+  live.sending = true; live.error = "";
+  renderLive();
+  try {
+    live.data = await liveCall(`/api/live/${encodeURIComponent(live.code)}/answer`, { method: "POST", body: JSON.stringify({ question: live.data.index, choice }) });
+  } catch (err) {
+    live.error = err.message;               // e.g. too late
+  }
+  live.sending = false;
+  renderLive();
+}
+
+function renderLive() {
+  const d = live.data;
+  if (!d) return;
+  live.deadline = performance.now() + (d.ms_left || 0);
+  const key = [d.phase, d.index, d.my_choice, live.sending, live.error, d.score, state.lang].join("|");
+  if (key === live.shown) { liveClock(); return; }   // only the clock moved
+  live.shown = key;
+  const top = el("div", { class: "lq-top" },
+    el("span", {}, `${d.name} · ${t("livePoints")(d.score)}`),
+    d.index >= 0 && d.phase !== "finished" ? el("span", {}, t("liveQ")(d.index + 1, d.total)) : null);
+  const options = (reveal) => el("div", { class: "lq-options" }, d.question.options.map((text, i) => {
+    const mark = [el("span", { class: "lq-mark", "aria-hidden": "true" }, LIVE_MARKS[i]), el("span", {}, inline(text))];
+    if (reveal) {
+      return el("div", { class: `lq-option lq-opt-${i} ${i === d.question.answer_index ? "right" : "dim"}` }, mark);
+    }
+    const chosen = d.my_choice !== null;
+    return el("button", { class: `lq-option lq-opt-${i}${chosen ? (i === d.my_choice ? " picked" : " dim") : ""}`, type: "button",
+      disabled: chosen || live.sending, onclick: () => liveAnswer(i) }, mark);
+  }));
+  const views = {
+    lobby: () => [el("div", { class: "lq-result" }, el("div", { class: "lq-big" }, t("liveIn")(d.name)), el("p", {}, t("liveWait")))],
+    question: () => [
+      el("div", { class: "lq-head" }, el("div", { class: "lq-question" }, inline(d.question.text)), el("div", { class: "lq-timer" }, d.seconds_left)),
+      el("div", { class: "lq-bar" }, el("i", { style: `width:${(d.ms_left / 1000 / d.seconds) * 100}%` })),
+      options(false),
+      d.my_choice !== null ? el("p", { class: "q-feedback ok", role: "status" }, el("strong", {}, icon("check"), t("liveSent"))) : null,
+      live.error ? el("p", { class: "error", role: "alert" }, live.error) : null,
+    ],
+    reveal: () => [
+      el("div", { class: `lq-result ${d.correct ? "ok" : "no"}`, role: "status" },
+        el("div", { class: "lq-big" }, d.correct ? t("liveRight") : d.my_choice === null ? t("liveNone") : t("liveWrong")),
+        d.correct ? el("strong", {}, `+${d.points}`) : null,
+        el("span", {}, t("livePlace")(d.rank, d.players))),
+      el("div", { class: "lq-question" }, inline(d.question.text)),
+      options(true),
+      d.question.explanation ? el("p", { class: "lq-explain" }, inline(d.question.explanation)) : null,
+    ],
+    finished: () => [
+      el("div", { class: "lq-result", role: "status" },
+        el("div", { class: "lq-big" }, t("liveOver")),
+        d.rank ? el("strong", {}, t("livePlace")(d.rank, d.players)) : null,
+        el("span", {}, `${t("liveRightCount")(d.correct_count, d.asked)} · ${t("livePoints")(d.score)}`)),
+      el("div", { class: "lq-podium" }, (d.podium || []).map((s, i) =>
+        el("div", { class: `lq-step p${i + 1}` }, el("span", { class: "lq-place" }, s.rank), el("strong", {}, s.name), el("span", {}, t("livePoints")(s.score))))),
+      el("div", { class: "actions" }, el("button", { class: "btn primary big", type: "button", onclick: () => { clearInterval(live.timer); setLive("", ""); go("#"); } }, t("liveBack"))),
+    ],
+  };
+  fill($("#live"), el("div", { class: "lq-play" }, top, views[d.phase]()));
+}
+
+/** Streaks and badges on the home page: the class's practice streak; for a signed-in student, theirs and their badges. */
+function renderAwards() {
+  const box = el("div", {});
+  if (!state.classId && !state.studentToken) return box;
+  api("/api/student/awards").then((r) => r.json()).then((a) => {
+    if (!a.class_streak) return;
+    const line = (s, title, start) => el("div", { class: `streak-line${s.weeks ? "" : " off"}` },
+      el("span", { class: "flame" }, icon("flame")),
+      el("span", {}, s.weeks ? t("weeksRow")(title, s.weeks) : title,
+        el("small", {}, s.weeks ? (s.this_week ? t("weekDone") : t("weekKeep")) : start)));
+    const seen = new Set(JSON.parse(localStorageGet("seenBadges") || "[]"));
+    const badges = a.badges.map((b) => el("span", { class: `badge ${b.kind}${seen.has(b.key) ? "" : " new"}`, title: state.lang === "am" ? b.earned.label_am : b.earned.label_en },
+      icon("star"), b.kind === "solver" ? t("badgeSolver")(b.count) : t(b.kind === "master" ? "badgeMaster" : "badgeReader")(b.unit.title)));
+    localStorageSet("seenBadges", JSON.stringify(a.badges.map((b) => b.key)));
+    fill(box, el("section", { class: "awards card" },
+      el("div", { class: "awards-row" },
+        line(a.class_streak, a.class.label, t("classStart")),
+        a.streak ? line(a.streak, t("you"), t("youStart")) : null),
+      badges.length ? el("div", { class: "badges", "aria-label": t("yourBadges") }, badges) : null));
+  }).catch(() => {});
+  return box;
+}
+
+/** "Try again" on the home page: a signed-in student's wrong answers, per unit. */
+function renderAgainCard() {
+  const box = el("div", {});
+  if (!state.studentToken) return box;
+  api("/api/student/mistakes").then((r) => r.json()).then(({ mistakes }) => {
+    if (!mistakes.length) return;
+    const byUnit = new Map();
+    mistakes.forEach((m) => byUnit.set(m.unit_id, (byUnit.get(m.unit_id) || 0) + 1));
+    fill(box, el("section", { class: "again card" },
+      el("h2", {}, icon("refresh"), t("againTitle")),
+      el("p", { class: "muted" }, t("againHint")(mistakes.length)),
+      el("div", { class: "again-units" }, [...byUnit].filter(([id]) => unitById(id)).map(([id, n]) => {
+        const unit = unitById(id);
+        return el("button", { class: "again-unit accent", style: `--h:${unitHue(unit)}`, onclick: () => go(`#again/${id}`) },
+          el("span", { class: "glyph" }, unitGlyph(unit)),
+          el("span", { class: "grow" }, el("strong", {}, `${t("unit")} ${unit.number}: ${unit.title}`), el("small", {}, t("againUnit")(n))),
+          el("span", { class: "go" }, icon("right")));
+      }))));
+  }).catch(() => {});
+  return box;
+}
+
+/** The exercises of one unit to try again; a right answer clears one. */
+async function renderAgain(unitId) {
+  const unit = unitById(unitId);
+  const target = $("#exerciseWork");
+  fill(target, el("div", { class: "loader" }, el("i"), el("i"), el("i")));
+  let mistakes = [];
+  try {
+    mistakes = (await (await api("/api/student/mistakes")).json()).mistakes.filter((m) => m.unit_id === unitId);
+  } catch (err) {
+    fill(target, el("p", { class: "error" }, errorText(err)));
+    return;
+  }
+  const left = new Set(mistakes.map((m) => m.key));
+  const count = el("span", {}), bar = el("i");
+  const finished = el("p", { class: "q-feedback ok", hidden: true }, el("strong", {}, icon("check"), t("againDone")));
+  const progressNow = () => {
+    count.textContent = t("againUnit")(left.size);
+    bar.style.width = `${mistakes.length ? ((mistakes.length - left.size) / mistakes.length) * 100 : 100}%`;
+    finished.hidden = left.size > 0;
+  };
+  const cards = mistakes.map((m) => {
+    const q = { kind: "q", label: m.label, text: m.question, options: m.options, type: m.type, context: m.context, page: m.page,
+      sectionId: m.section_id, fresh: true, onChecked: (r) => { if (r.correct) { left.delete(m.key); progressNow(); } } };
+    return el("div", {}, m.context ? el("p", { class: "q-instruction" }, inline(m.context)) : null, questionBox(q));
+  });
+  progressNow();
+  fill(target,
+    el("a", { class: "back-link", href: "#" }, icon("left"), el("span", {}, t("allUnits"))),
+    el("div", { class: "page-head" }, el("div", {}, el("h1", {}, t("againTitle")), el("p", { class: "muted" }, `${t("unit")} ${unit.number}: ${unit.title}`))),
+    mistakes.length ? el("div", { class: "quiz-top" }, count, el("div", { class: "bar" }, bar)) : null,
+    mistakes.length ? el("div", { class: "blk exercise content" }, cards) : el("p", { class: "muted" }, t("againNone")),
+    finished);
+}
+
+/** On the home page: a button to join, made prominent when the class has a game running. */
+function renderLiveEntry() {
+  const box = el("div", { class: "lq-entry" }, el("a", { class: "btn", href: "#live" }, icon("game"), t("liveJoin")));
+  api("/api/live/current").then((r) => r.json()).then((cur) => {
+    if (!cur.code) return;
+    fill(box, el("div", { class: "lq-banner" },
+      el("strong", {}, t("liveNow")(cur.unit_label)),
+      el("button", { class: "btn big", type: "button", onclick: () => go(`#live/${cur.code}`) }, t("liveJoinBtn"))));
+  }).catch(() => {});
+  return box;
+}
+
 // ------------------------------------------------------------------ teacher
 $("#pinForm").addEventListener("submit", (e) => {
   e.preventDefault();
@@ -1392,8 +1714,44 @@ $("#pinForm").addEventListener("submit", (e) => {
   loadTeacher();
 });
 
+$("#staffForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const form = e.currentTarget, error = $("#staffError"), button = form.querySelector("button");
+  error.textContent = "";
+  button.disabled = true;
+  try {
+    const body = { username: form.elements.username.value, password: form.elements.password.value };
+    const res = await (await api("/api/auth/login", { method: "POST", body: JSON.stringify(body) })).json();
+    setStaffToken(res.token);
+    form.reset();
+    if (res.staff.must_change_password) { location.href = "/admin"; return; }   // a new password comes first
+    await loadTeacher();
+  } catch (err) {
+    error.textContent = err.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+$("#staffSignOut").addEventListener("click", async () => {
+  const token = state.staffToken;
+  setStaffToken("");
+  setKeyMode(false);
+  try { await fetch("/api/auth/logout", { method: "POST", headers: { Authorization: `Bearer ${token}` } }); } catch { /* signed out here anyway */ }
+  loadTeacher();
+});
+
+/** Asks for a staff sign-in, or for the shared PIN while the school has no staff accounts. */
+async function askWhoTeaches() {
+  state.health ||= await (await api("/api/health")).json();
+  $(state.health.school_configured ? "#staffForm" : "#pinForm").classList.remove("hidden");
+  $("#teacher").replaceChildren();
+}
+
 async function loadTeacher() {
   const box = $("#teacher");
+  $("#staffForm").classList.add("hidden");
+  $("#staffSignOut").classList.toggle("hidden", !state.staffToken);
   if (!box.children.length) box.replaceChildren(el("div", { class: "loader" }, el("i"), el("i"), el("i")));
   try {
     const data = await (await api("/api/teacher/overview")).json();
@@ -1442,8 +1800,13 @@ async function loadTeacher() {
                     el("input", {
                       type: "checkbox", checked: !u.hidden, "aria-label": `${t("visible")}: ${u.title}`,
                       onchange: async (e) => {
-                        await api("/api/teacher/visibility", { method: "POST", body: JSON.stringify({ unit_id: u.id, hidden: !e.target.checked }) });
-                        await loadLibrary();
+                        try {
+                          await api("/api/teacher/visibility", { method: "POST", body: JSON.stringify({ unit_id: u.id, hidden: !e.target.checked }) });
+                          await loadLibrary();
+                        } catch (err) {
+                          alert(errorText(err));
+                          loadTeacher();                        // show the real setting again
+                        }
                       },
                     }),
                     el("i"))),
@@ -1468,8 +1831,8 @@ async function loadTeacher() {
     );
   } catch (err) {
     if (err.status === 401) {
-      $("#pinForm").classList.remove("hidden");
-      box.replaceChildren();
+      $("#staffSignOut").classList.add("hidden");
+      await askWhoTeaches();
     } else {
       box.replaceChildren(el("p", { class: "error" }, errorText(err)));
     }
@@ -1478,28 +1841,49 @@ async function loadTeacher() {
 
 
 // ------------------------------------------------------------ class and sign-in
+// Students sign in with the student ID and password the school gives them on a card,
+// and choose their own password at first. Teachers use the same form (with their
+// username) and go on to /admin. Schools without sign-in let students pick their class.
 async function loadClasses() {
   try {
     const data = await (await api("/api/student/classes", { headers: {} })).json();
     state.classes = data.classes;
     state.studentMode = data.student_mode;
+    state.tutoring = !!data.tutoring;
   } catch { state.classes = []; }
-  if (state.classId && !state.classes.some((c) => c.id === state.classId)) setClass("");
+  if (!state.studentToken && state.classId && !state.classes.some((c) => c.id === state.classId)) setClass("");
+}
+
+/** The class or group the student is learning in now. */
+function currentClass() {
+  return [...(state.myClasses || []), ...state.classes].find((c) => c.id === state.classId) || null;
 }
 
 function setClass(id) {
   if (id !== state.classId) state.grade = null;
   state.classId = id;
   localStorageSet("classId", id);
-  if (!id) setStudent(null, null);
 }
 
-function setStudent(token, student) {
-  state.studentToken = token || "";
-  state.student = student;
+/** A signed-in student (``session`` as /api/login and /api/student/me give it), or nobody. */
+function setStudent(session) {
+  state.studentToken = session?.token || (session ? state.studentToken : "");
+  state.student = session ? { name: session.student.full_name.split(" ")[0], login_id: session.student.login_id } : null;
+  state.myClasses = session?.classes || [];
+  state.mustChange = !!session?.must_change_password;
   sessionStorageSet("studentToken", state.studentToken);
-  localStorageSet("student", JSON.stringify(student));
+  localStorageSet("student", JSON.stringify(state.student));
+  if (session) setClass(session.class.id);
+  else if (!state.classes.some((c) => c.id === state.classId)) setClass("");   // a group is only for its members
   renderWho();
+}
+
+/** Who is signed in, from the server (the token may have ended). */
+async function loadMe() {
+  if (!state.studentToken) return;
+  try {
+    setStudent(await (await api("/api/student/me")).json());
+  } catch { /* a 401 already signed the student out */ }
 }
 
 async function loadWork() {
@@ -1514,100 +1898,177 @@ async function loadWork() {
   } catch { /* the page still works without class work */ }
 }
 
-/** The top-bar chip: class and student, opens the class picker. */
+/** The top-bar chip: class and student; opens the student's page of classes (or sign-in). */
 function renderWho() {
   const btn = $("#classBtn");
-  const cls = state.classes.find((c) => c.id === state.classId);
-  btn.hidden = !state.classes.length;
-  fill(btn, icon("user"), el("span", {}, cls ? (state.student ? `${cls.label} · ${state.student.name}` : cls.label) : t("changeClass")));
+  btn.onclick = () => { location.hash = state.studentToken || state.studentMode !== "signed_in" ? "#class" : "#signin"; };
+  const cls = currentClass();
+  btn.hidden = !state.classes.length && !state.studentToken;
+  const label = state.student ? [cls?.label, state.student.name].filter(Boolean).join(" · ") : cls ? cls.label : t("signIn");
+  fill(btn, icon("user"), el("span", {}, label));
 }
 
 async function signOutStudent() {
   await api("/api/student/logout", { method: "POST" }).catch(() => {});
-  setStudent(null, null);
+  setStudent(null);
 }
 
-/** Choose a class; in PIN mode then a name and the PIN. */
-async function renderClassPicker(classId) {
+/** After signing in, joining or switching: the new session, then the student's page. */
+async function startSession(session, password = "") {
+  setStudent(session);
+  sessionStorageSet("noClass", "");
+  state.cardPassword = password;            // so the first password change does not ask for it again
+  if (state.mustChange) { go("#password"); return; }
+  await loadLibrary();
+  go("#");
+}
+
+function renderSignIn() {
   const box = $("#classPicker");
-  const signIn = state.studentMode === "signed_in";
-  if (!classId || !state.classes.some((c) => c.id === classId)) {
+  const error = el("p", { class: "error", role: "alert" });
+  const id = el("input", { name: "username", autocomplete: "username", required: true, autocapitalize: "off", spellcheck: "false" });
+  const password = el("input", { name: "password", type: "password", autocomplete: "current-password", required: true });
+  const form = el("form", { class: "signin-form", onsubmit: async (e) => {
+    e.preventDefault();
+    error.textContent = "";
+    const button = form.querySelector("button");
+    button.disabled = true;
+    try {
+      const res = await (await api("/api/login", { method: "POST", headers: {},
+        body: JSON.stringify({ username: id.value.trim(), password: password.value }) })).json();
+      if (res.kind === "staff") {             // a teacher: the staff pages
+        sessionStorageSet("staffToken", res.token);
+        location.href = "/admin";
+        return;
+      }
+      await startSession(res, password.value);
+    } catch (err) {
+      error.textContent = errorText(err);
+      password.value = "";
+      password.focus();
+    } finally { button.disabled = false; }
+  } },
+    el("label", { class: "field" }, el("span", {}, t("idOrUsername")), id),
+    el("label", { class: "field" }, el("span", {}, t("password")), password),
+    error,
+    el("button", { class: "btn primary big", type: "submit" }, t("signIn")));
+  const skip = el("button", { class: "link muted-link", onclick: async () => {
+    sessionStorageSet("noClass", "1");
+    if (state.studentMode !== "signed_in") { go("#class"); return; }
+    renderWho();
+    await loadLibrary();
+    go("#");
+  } }, state.studentMode === "signed_in" ? t("skipSignIn") : t("chooseClass"));
+  fill(box,
+    el("div", { class: "picker-head" }, el("h1", {}, t("signIn")), el("p", { class: "muted" }, t("signInHint"))),
+    form, el("p", { class: "muted small" }, t("forgotPassword")), skip);
+  id.focus();
+}
+
+function renderPasswordChange() {
+  const box = $("#classPicker");
+  if (!state.studentToken) { go("#signin"); return; }
+  const error = el("p", { class: "error", role: "alert" });
+  const field = (label, name, auto, value = "") => el("label", { class: "field", hidden: !!value }, el("span", {}, label),
+    el("input", { name, type: "password", autocomplete: auto, required: true, value }));
+  const form = el("form", { class: "signin-form", onsubmit: async (e) => {
+    e.preventDefault();
+    const [current, fresh, again] = ["current", "fresh", "again"].map((n) => form.elements[n].value);
+    if (fresh !== again) { error.textContent = t("passwordsDiffer"); return; }
+    try {
+      await api("/api/student/password", { method: "POST", body: JSON.stringify({ current_password: current, new_password: fresh }) });
+      state.cardPassword = "";
+      await loadMe();
+      await loadLibrary();
+      go("#");
+    } catch (err) { error.textContent = errorText(err); }
+  } },
+    field(t("currentPassword"), "current", "current-password", state.mustChange ? state.cardPassword : ""),
+    field(t("newPassword"), "fresh", "new-password"),
+    field(t("repeatPassword"), "again", "new-password"),
+    error,
+    el("button", { class: "btn primary big", type: "submit" }, t("savePassword")));
+  fill(box,
+    state.mustChange ? null : el("a", { class: "back-link", href: "#class" }, icon("left"), el("span", {}, t("whereYouLearn"))),
+    el("div", { class: "picker-head" }, el("h1", {}, t("choosePassword")), el("p", { class: "muted" }, t("choosePasswordHint"))),
+    form,
+    state.mustChange ? el("button", { class: "link muted-link", onclick: async () => { await signOutStudent(); go("#signin"); } }, t("signOut")) : null);
+  form.querySelector("input:not([type=hidden])" + (state.mustChange && state.cardPassword ? "[name=fresh]" : "")).focus();
+}
+
+/** Signed in: where the student learns (their class and groups), joining a group, password, sign out.
+ * Without sign-in: the classes to choose from. */
+async function renderClassPicker() {
+  const box = $("#classPicker");
+  if (state.studentToken) {
+    const tile = (c) => el("button", { class: `class-tile${c.id === state.classId ? " current" : ""}`, onclick: async () => {
+      if (c.id === state.classId) { go("#"); return; }
+      try {
+        await startSession(await (await api("/api/student/switch", { method: "POST", body: JSON.stringify({ class_id: c.id }) })).json());
+      } catch (err) { box.append(el("p", { class: "error", role: "alert" }, errorText(err))); }
+    } }, el("span", {}, c.label), c.group ? el("small", {}, t("groupLabel")) : null);
     fill(box,
-      el("div", { class: "picker-head" }, el("h1", {}, t("chooseClass")), el("p", { class: "muted" }, t("chooseClassHint"))),
-      el("div", { class: "class-grid" }, state.classes.map((c) =>
-        el("button", { class: `class-tile${c.id === state.classId ? " current" : ""}`, onclick: async () => {
-          if (state.studentToken) await signOutStudent();
-          setClass(c.id);
-          sessionStorageSet("noClass", "");
-          if (signIn) { go(`#class/${c.id}`); return; }
-          renderWho();
-          await loadLibrary();
-          go("#");
-        } }, c.label))),
-      state.studentToken ? el("button", { class: "link", onclick: async () => { await signOutStudent(); await loadLibrary(); renderClassPicker(); } }, t("signOut")) : null,
-      el("button", { class: "link muted-link", onclick: async () => {
-        if (state.studentToken) await signOutStudent();
-        setClass("");
-        sessionStorageSet("noClass", "1");
+      el("div", { class: "picker-head" }, el("h1", {}, state.student?.name || ""),
+        el("p", { class: "muted" }, `${t("studentId")} ${state.student?.login_id || ""}`)),
+      el("h2", { class: "picker-sub" }, t("whereYouLearn")),
+      el("div", { class: "class-grid" }, (state.myClasses || []).map(tile)),
+      el("div", { class: "picker-actions" },
+        state.tutoring ? el("a", { class: "btn", href: "#group" }, icon("user"), el("span", {}, t("joinGroup"))) : null,
+        el("a", { class: "btn", href: "#password" }, el("span", {}, t("changePassword"))),
+        el("button", { class: "btn", onclick: async () => { await signOutStudent(); await loadLibrary(); go("#signin"); } }, t("signOut"))));
+    return;
+  }
+  if (state.studentMode === "signed_in" && !sessionStorageGet("noClass")) { go("#signin"); return; }
+  fill(box,
+    el("div", { class: "picker-head" }, el("h1", {}, t("chooseClass")), el("p", { class: "muted" }, t("chooseClassHint"))),
+    el("div", { class: "class-grid" }, state.classes.map((c) =>
+      el("button", { class: `class-tile${c.id === state.classId ? " current" : ""}`, onclick: async () => {
+        setClass(c.id);
+        sessionStorageSet("noClass", "");
         renderWho();
         await loadLibrary();
         go("#");
-      } }, t("noClass")));
-    return;
-  }
-  const cls = state.classes.find((c) => c.id === classId);
-  let roster = [];
-  try {
-    roster = (await (await api(`/api/student/classes/${classId}/roster`)).json()).students;
-  } catch (err) {
-    fill(box, el("p", { class: "error" }, errorText(err)));
-    return;
-  }
-  const skip = el("button", { class: "link muted-link", onclick: async () => { renderWho(); await loadLibrary(); go("#"); } }, t("skipSignIn"));
-  fill(box,
-    el("a", { class: "back-link", href: "#class" }, icon("left"), el("span", {}, t("changeClass"))),
-    el("div", { class: "picker-head" }, el("h1", {}, `${cls.label} · ${t("findName")}`)),
-    el("div", { class: "name-list" }, roster.map((s) =>
-      el("button", { class: "name-btn", onclick: () => pinPad(box, cls, s) },
-        el("span", { class: "num" }, s.roster_no), el("span", {}, s.full_name)))),
-    skip);
-}
-
-function pinPad(box, cls, student) {
-  let pin = "";
-  const dots = el("div", { class: "pin-dots", "aria-live": "polite" });
-  const error = el("p", { class: "error", role: "alert" });
-  const draw = () => fill(dots, [0, 1, 2, 3].map((i) => el("i", { class: i < pin.length ? "on" : "" })));
-  const submit = async () => {
-    try {
-      const res = await (await api("/api/student/login", { method: "POST", headers: {},
-        body: JSON.stringify({ class_id: cls.id, student_id: student.id, pin }) })).json();
-      setStudent(res.token, { name: res.student.full_name.split(" ")[0], classLabel: cls.label });
+      } }, c.label))),
+    el("a", { class: "btn", href: "#signin" }, t("signIn")),
+    el("button", { class: "link muted-link", onclick: async () => {
+      setClass("");
+      sessionStorageSet("noClass", "1");
+      renderWho();
       await loadLibrary();
       go("#");
-    } catch (err) {
-      pin = ""; draw();
-      error.textContent = err.message;
-    }
-  };
-  const press = (d) => {
-    error.textContent = "";
-    if (d === "⌫") pin = pin.slice(0, -1); else if (pin.length < 4) pin += d;
-    draw();
-    if (pin.length === 4) submit();
-  };
-  const onKey = (e) => {
-    if (!box.contains(dots)) { document.removeEventListener("keydown", onKey); return; }
-    if (/^[0-9]$/.test(e.key)) press(e.key); else if (e.key === "Backspace") press("⌫");
-  };
-  document.addEventListener("keydown", onKey);
-  draw();
-  fill(box,
-    el("button", { class: "back-link", onclick: () => renderClassPicker(cls.id) }, icon("left"), el("span", {}, t("notYou"))),
-    el("div", { class: "picker-head" }, el("h1", {}, student.full_name), el("p", { class: "muted" }, `${t("enterPin")} · ${t("pinHint")}`)),
-    dots, error,
-    el("div", { class: "pin-pad" }, ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫"].map((d) =>
-      d ? el("button", { type: "button", "aria-label": d === "⌫" ? "Delete" : d, onclick: () => press(d) }, d) : el("span"))));
+    } }, t("noClass")));
+}
+
+/** Join a tutoring group with the code the tutor gave. Only for signed-in students. */
+async function renderJoinGroup(code) {
+  const box = $("#classPicker");
+  if (!state.studentToken) { go("#signin"); return; }
+  const back = el("a", { class: "back-link", href: "#class" }, icon("left"), el("span", {}, t("whereYouLearn")));
+  if (!code) {
+    const field = el("input", { class: "code-input", inputmode: "numeric", maxlength: "6", autocomplete: "off", "aria-label": t("groupCode"), placeholder: "000000" });
+    const form = el("form", { class: "join-form", onsubmit: (e) => { e.preventDefault(); go(`#group/${field.value.trim()}`); } },
+      field, el("button", { class: "btn primary", type: "submit" }, t("find")));
+    fill(box, back, el("div", { class: "picker-head" }, el("h1", {}, t("joinGroup")), el("p", { class: "muted" }, t("groupCodeHint"))), form);
+    field.focus();
+    return;
+  }
+  const again = el("a", { class: "back-link", href: "#group" }, icon("left"), el("span", {}, t("joinGroup")));
+  let found;
+  try {
+    found = await (await api(`/api/student/groups/${encodeURIComponent(code)}`)).json();
+  } catch (err) {
+    fill(box, again, el("p", { class: "error" }, errorText(err)));
+    return;
+  }
+  const error = el("p", { class: "error", role: "alert" });
+  fill(box, again,
+    el("div", { class: "picker-head" }, el("h1", {}, found.group.label), el("p", { class: "muted" }, t("withTutor")(found.tutor))),
+    el("button", { class: "btn primary big", onclick: async () => {
+      try {
+        await startSession(await (await api(`/api/student/groups/${encodeURIComponent(code)}/join`, { method: "POST" })).json());
+      } catch (err) { error.textContent = errorText(err); }
+    } }, t("join")),
+    error);
 }
 
 const WORK_LABEL = { section: "workRead", quiz: "workQuiz", exercises: "workExercises" };
@@ -1668,19 +2129,17 @@ function renderStatus() {
   pill.title = `${health.units} units · ${health.passages} passages${health.model ? ` · ${health.model.chat_model}` : ""}`;
 }
 
-/** A scanned sign-in card opens "#card=class.student.pin". */
+/** A scanned sign-in card opens "#card=<student ID>.<temporary password>". */
 async function signInWithCard() {
-  const [classId, studentId, pin] = location.hash.startsWith("#card=") ? location.hash.slice(6).split(".") : [];
-  if (!pin) return;
-  history.replaceState(null, "", location.pathname);           // the PIN does not stay in the address bar
-  const cls = state.classes.find((c) => c.id === classId);
+  const [loginId, password] = location.hash.startsWith("#card=") ? location.hash.slice(6).split(".") : [];
+  if (!password) return;
+  history.replaceState(null, "", location.pathname);           // the password does not stay in the address bar
   try {
     if (state.studentToken) await signOutStudent();
-    const res = await (await api("/api/student/login", { method: "POST", body: JSON.stringify({ class_id: classId, student_id: studentId, pin }) })).json();
-    setClass(classId);
-    sessionStorageSet("noClass", "");
-    setStudent(res.token, { name: res.student.full_name.split(" ")[0], classLabel: cls?.label || "" });
-  } catch { location.hash = "#class"; }                         // an old card: choose the name and type the PIN
+    const res = await (await api("/api/login", { method: "POST", headers: {}, body: JSON.stringify({ username: loginId, password }) })).json();
+    setStudent(res);
+    state.cardPassword = password;
+  } catch { location.hash = "#signin"; }                       // an old card: type the ID and password
 }
 window.addEventListener("hashchange", () => { if (location.hash.startsWith("#card=")) location.reload(); });
 
@@ -1693,10 +2152,15 @@ async function boot() {
   try {
     await loadClasses();
     await signInWithCard();
+    await loadMe();
     renderWho();
-    const choosing = state.classes.length && !state.classId && !sessionStorageGet("noClass");
-    if (choosing && !location.hash.startsWith("#teacher")) location.hash = "#class";
-    await loadLibrary();
+    const free = /^#(teacher|live|signin)/.test(location.hash);   // a live quiz needs only its code
+    if (state.mustChange) location.hash = "#password";
+    else if (!state.studentToken && !free && !sessionStorageGet("noClass")) {
+      if (state.studentMode === "signed_in") location.hash = "#signin";
+      else if (state.classes.length && !state.classId) location.hash = "#class";
+    }
+    if (!state.mustChange) await loadLibrary();
     route();
     state.health = await (await api("/api/health")).json();
     renderStatus();

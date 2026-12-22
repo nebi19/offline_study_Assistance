@@ -29,6 +29,13 @@ def migration_files() -> list[tuple[int, Path]]:
     return found
 
 
+def pending_migrations(conn: sqlite3.Connection) -> tuple[list[int], bool]:
+    """Versions not applied yet, and whether the database already had a schema (an upgrade, not a new install)."""
+    has_table = conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'").fetchone()
+    done = {row[0] for row in conn.execute("SELECT version FROM schema_migrations")} if has_table else set()
+    return [v for v, _ in migration_files() if v not in done], bool(done)
+
+
 def apply_migrations(conn: sqlite3.Connection) -> list[int]:
     """Bring the schema up to date. Returns the versions that were applied."""
     conn.execute(

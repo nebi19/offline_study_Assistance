@@ -6,7 +6,7 @@ const KIND = { section: ["", "Read"], quiz: ["accent-chip", "Quiz"], exercises: 
 const MIN_READY = 3, MAX_EXERCISES = 40; // match the server
 
 export async function renderLearning(classId) {
-  const classes = await myClasses();
+  const classes = await myClasses({ groups: true });
   if (!classes.length) return h("div", {}, pageHead("Class work"), empty("There are no classes for you yet."));
   classId = classes.some((c) => c.id === classId) ? classId : (classes.find((c) => c.id === recall("classId"))?.id || classes[0].id);
   remember("classId", classId);
@@ -143,7 +143,7 @@ function assignmentForm(classId, units, year, refresh, bank = []) {
 }
 
 /** Tick the textbook exercises of a section that the app can check. */
-function exercisePicker() {
+export function exercisePicker() {
   const node = h("div", { class: "exercise-picker", hidden: true });
   let items = [], loaded = null;
   const count = h("p", { class: "muted small", role: "status" });

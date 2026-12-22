@@ -92,6 +92,7 @@ def create_subject(body: SubjectIn, staff: Staff = MANAGE, s: SchoolServices = D
 def list_classes(
     year_id: str | None = None,
     mine: bool = False,
+    groups: bool = False,
     staff: Staff = Depends(current_staff),
     s: SchoolServices = Depends(services),
 ) -> dict:
@@ -101,6 +102,8 @@ def list_classes(
             raise NotFound("No current academic year. Create one first.")
         year_id = current.id
     classes = s.academic.my_classes(staff, year_id) if mine else s.academic.classes(year_id)
+    if mine and groups:  # the teacher's own tutoring groups after their school classes
+        classes += [g for g in s.tutoring.my_groups(staff) if g.academic_year_id == year_id]
     return {"academic_year_id": year_id, "classes": [class_out(c) for c in classes]}
 
 

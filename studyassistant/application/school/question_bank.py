@@ -17,6 +17,10 @@ from ...domain.school.learning import CatalogUnit
 from ...domain.school.question_bank import (
     BANK_QUIZ_SIZE,
     MIN_BANK_QUIZ,
+    PACK_FORMAT,
+    PACK_VERSION,
+    pack_entry,
+    pack_questions,
     BankQuestion,
     CheckedBy,
     QuestionStatus,
@@ -42,6 +46,15 @@ class QuestionInput:
     answer_index: int
     explanation: str = ""
     section_id: str | None = None
+
+
+@dataclass(frozen=True)
+class PackReport:
+    added: int
+    duplicates: int
+    unknown_units: int     # units this computer does not have
+    unusable: int
+    approved: bool
 
 
 @dataclass(frozen=True)
@@ -214,6 +227,54 @@ class QuestionBankService:
             self.ctx.log(actor, f"question_bank.{'approve' if approve else 'reject'}", "question", question.id,
                          unit_id=question.unit_id)
         return question
+
+    # ---------------------------------------------------------- question packs
+
+    def export_pack(self, actor: Staff, unit_id: str | None = None) -> dict:
+        """The approved questions (of one unit, or all), as a file another school can import."""
+        self._may_read(actor)
+        units = [self._unit(unit_id)] if unit_id else self.ctx.catalog.units()
+        questions = [pack_entry(q) for u in units for q in self.ctx.bank.list(u.id, QuestionStatus.APPROVED)]
+        self.ctx.log(actor, "question_bank.export", "unit", unit_id or "", questions=len(questions))
+        return {"format": PACK_FORMAT, "version": PACK_VERSION, "exported_at": self.ctx.clock.now(),
+                "questions": questions}
+
+    def import_pack(self, actor: Staff, data: object, approve: bool = False) -> PackReport:
+        """Add a pack's questions. They wait for review here, unless a reviewer approves them at once."""
+        self._may_write(actor)
+        if approve:
+            require(actor, Permission.QUESTION_BANK_APPROVE)
+        entries = pack_questions(data)
+        units = {u.id: u for u in self.ctx.catalog.units()}
+        added = duplicates = unknown = unusable = 0
+        now = self.ctx.clock.now()
+        with self.ctx.tx.transaction():
+            for raw in entries:
+                unit = units.get(str(raw.get("unit_id")))
+                if unit is None:
+                    unknown += 1
+                    continue
+                try:
+                    section_id = raw.get("section_id") if unit.section(str(raw.get("section_id"))) else None
+                    question = BankQuestion(
+                        id=self.ctx.ids.new_id(), unit_id=unit.id, question=str(raw["question"]),
+                        options=tuple(str(o) for o in raw["options"]), answer_index=int(raw["answer_index"]),
+                        explanation=str(raw.get("explanation") or ""), section_id=section_id,
+                        source=_public_source(raw.get("source") if isinstance(raw.get("source"), dict) else {}),
+                        status=QuestionStatus.APPROVED if approve else QuestionStatus.DRAFT,
+                        checked_by=CheckedBy(raw.get("checked_by", "teacher")), created_by=actor.id,
+                        reviewed_by=actor.id if approve else None,
+                    )
+                except (ValidationFailed, KeyError, TypeError, ValueError):
+                    unusable += 1
+                    continue
+                if self.ctx.bank.add(question, now):
+                    added += 1
+                else:
+                    duplicates += 1
+            self.ctx.log(actor, "question_bank.import", "", "", added=added, duplicates=duplicates,
+                         unknown_units=unknown, unusable=unusable, approved=approve)
+        return PackReport(added, duplicates, unknown, unusable, approve)
 
     # --------------------------------------------------------- building quizzes
 

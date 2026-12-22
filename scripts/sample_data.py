@@ -2,23 +2,33 @@
 
 Everything goes through the HTTP API, exactly as the admin page does it, so the
 same rules and checks apply. Run it against an app whose school is not set up
-yet, on the same computer (setup only runs from the lab PC itself):
+yet; setup needs the one-time code the server printed (read from SETUP_CODE, or
+from setup-code.txt next to the database or the sign-in file):
 
     scripts/demo.sh                     # starts a separate demo copy on port 8001
     python scripts/sample_data.py http://localhost:8001 data/demo/demo-logins.txt
 
-The sign-in details (staff passwords, student PINs) are written to the file
-given as the second argument.
+The sign-in details (staff passwords, student IDs and passwords) are written to
+the file given as the second argument. With the database file as a third argument, a
+few earlier weeks of practice are added too, so streaks and badges have
+something to show (demo only: it writes to the file directly).
 """
 
 from __future__ import annotations
 
 import json
+import os
+import random
+import sqlite3
 import sys
+import time
 import urllib.error
 import urllib.request
+from datetime import date, timedelta
+from pathlib import Path
 
 PASSWORD = "demo-pass1"
+STUDENT_PASSWORD = "maths-2019"   # for the students the script signs in (they had to choose their own)
 
 STAFF = [
     # full name, username, roles, classes they teach
@@ -67,6 +77,8 @@ class Api:
         self.base = base.rstrip("/")
         self.token = ""
         self.student_token = ""
+        self.setup_code = ""
+        self.changed: set[str] = set()   # students who chose their own password (STUDENT_PASSWORD)
 
     def call(self, method: str, path: str, body=None, *, raw: bytes | None = None):
         data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
@@ -76,6 +88,8 @@ class Api:
             req.add_header("Authorization", f"Bearer {self.token}")
         if self.student_token:
             req.add_header("X-Student-Token", self.student_token)
+        if path == "/api/setup":
+            req.add_header("X-Setup-Code", self.setup_code)
         try:
             with urllib.request.urlopen(req, timeout=60) as res:
                 text = res.read().decode()
@@ -89,13 +103,53 @@ class Api:
         self.token = res["token"]
         return res["staff"]
 
+    def student(self, card: dict) -> None:
+        """Sign a student in with their card; the first time they choose their own password."""
+        if card["login_id"] in self.changed:
+            self.student_token = self.call("POST", "/api/login", {"username": card["login_id"], "password": STUDENT_PASSWORD})["token"]
+            return
+        self.student_token = self.call("POST", "/api/login", {"username": card["login_id"], "password": card["password"]})["token"]
+        self.call("POST", "/api/student/password", {"current_password": card["password"], "new_password": STUDENT_PASSWORD})
+        self.changed.add(card["login_id"])
 
-def main(base: str, logins_file: str) -> None:
+
+def staff_logins(base: str) -> str:
+    """The staff half of the sign-in file: teachers first, then everyone else."""
+    def row(username: str, name: str, note: str) -> str:
+        return f"  {username:<10} {PASSWORD:<12} {name:<16} {note}\n"
+
+    teachers = [row(user, name, "teaches " + ", ".join(teaches)) for name, user, _, teaches in STAFF if teaches]
+    others = [row("director", "Almaz Tesfaye", "administrator")] + [
+        row(user, name, ", ".join(roles).replace("_", " ")) for name, user, roles, teaches in STAFF if not teaches]
+    head = f"  {'Username':<10} {'Password':<12} {'Name':<16} "
+    return (
+        f"Sample school sign-in details ({base})\n"
+        "Demo only: made-up people. Do not use these passwords in a real school.\n\n"
+        f"TEACHERS\n  Classes, work and marks: {base}/admin\n  Answer keys:             {base}/#teacher\n\n"
+        f"{head}Classes\n{''.join(teachers)}\n"
+        f"OTHER STAFF\n  Sign in at {base}/admin\n\n"
+        f"{head}Role\n{''.join(others)}"
+    )
+
+
+def setup_code(*places: str) -> str:
+    """The one-time setup code: from SETUP_CODE, or the setup-code.txt the server wrote."""
+    if os.getenv("SETUP_CODE"):
+        return os.environ["SETUP_CODE"]
+    for place in places:
+        path = Path(place).parent / "setup-code.txt"
+        if path.is_file():
+            return path.read_text(encoding="utf-8").strip()
+    raise SystemExit("No setup code: set SETUP_CODE (the server prints it when it starts).")
+
+
+def main(base: str, logins_file: str, code: str) -> None:
     api = Api(base)
     if api.call("GET", "/api/setup/status")["configured"]:
         raise SystemExit("This app's school is already set up. Use a fresh database (scripts/demo.sh --reset).")
 
     print("School and administrator…")
+    api.setup_code = code
     api.token = api.call("POST", "/api/setup", {
         "school": {"name_en": "Bole Primary School (demo)", "name_am": "ቦሌ የመጀመሪያ ደረጃ ትምህርት ቤት",
                    "school_type": "government", "region": "Addis Ababa", "zone": "Bole", "woreda": "03"},
@@ -130,9 +184,9 @@ def main(base: str, logins_file: str) -> None:
     report = api.call("POST", "/api/school/students/import?commit=true", raw="\n".join(lines).encode("utf-8"))
     print(f"  {report['created']} students")
 
-    print("PIN sign-in (guardians' consent confirmed for the demo) and cards…")
+    print("Student sign-in (guardians' consent confirmed for the demo) and sign-in cards…")
     api.call("PATCH", "/api/school", {"student_mode": "signed_in", "guardian_consent_confirmed": True})
-    cards = {label: api.call("POST", f"/api/school/classes/{c['id']}/pins")["cards"] for label, c in classes.items()}
+    cards = {label: api.call("POST", f"/api/school/classes/{c['id']}/cards")["cards"] for label, c in classes.items()}
 
     print("Checked quiz questions for unit 1 of both grades…")
     # The AI also writes questions by itself when nobody uses the app; not in the middle of a demo.
@@ -186,8 +240,7 @@ def main(base: str, logins_file: str) -> None:
     for label, class_cards in cards.items():
         reading = [w for w in work.get(label, []) if w["kind"] == "section"]
         for i, card in enumerate(class_cards[:6]):
-            api.student_token = api.call("POST", "/api/student/login", {
-                "class_id": classes[label]["id"], "student_id": card["student_id"], "pin": card["pin"]})["token"]
+            api.student(card)
             for w in reading[: 2 if i < 3 else 1]:
                 api.call("POST", f"/api/student/sections/{w['section']['id']}/done")
             api.call("POST", "/api/student/logout")
@@ -197,8 +250,7 @@ def main(base: str, logins_file: str) -> None:
     quiz_work = next(w for w in work["8A"] if w["kind"] == "quiz")
     right = {text: options[0] for text, options, _, _ in QUESTIONS}
     for card, score in zip(cards["8A"], QUIZ_RIGHT):
-        api.student_token = api.call("POST", "/api/student/login", {
-            "class_id": classes["8A"]["id"], "student_id": card["student_id"], "pin": card["pin"]})["token"]
+        api.student(card)
         quiz = api.call("POST", "/api/quizzes", {"unit_id": unit8["id"]})
         answers = []
         for q in quiz["questions"]:
@@ -225,20 +277,87 @@ def main(base: str, logins_file: str) -> None:
     api.token = ""
 
     with open(logins_file, "w", encoding="utf-8") as out:
-        out.write(f"Sample school sign-in details ({base})\n\n")
-        out.write(f"Staff (all passwords: {PASSWORD}) at {base}/admin\n")
-        out.write("  director  administrator (Almaz Tesfaye)\n")
-        for name, username, roles, teaches in STAFF:
-            out.write(f"  {username:<9} {', '.join(roles)} ({name}){'; teaches ' + ', '.join(teaches) if teaches else ''}\n")
-        out.write(f"\nStudents at {base}: choose the class, then the name, then the PIN\n")
+        out.write(staff_logins(base))
+        out.write(f"\nSTUDENTS\n  Sign in at {base} with the student ID and password.\n"
+                  "  'card' passwords are the temporary ones printed on the card: the first sign-in asks the\n"
+                  "  student to choose their own. The others have already chosen theirs.\n")
         for label, class_cards in cards.items():
             out.write(f"\n  {label}\n")
             for card in class_cards:
-                out.write(f"    {card['roster_no']:>2}. {card['full_name']:<22} PIN {card['pin']}\n")
+                chosen = card["login_id"] in api.changed
+                password = STUDENT_PASSWORD if chosen else f"{card['password']:<10} (card)"
+                out.write(f"    {card['roster_no']:>2}. {card['full_name']:<22} ID {card['login_id']}  password {password}\n")
     print(f"Done. Sign-in details: {logins_file}")
 
 
+# Earlier weeks of practice per class: 8A has the longest streak, 7B none.
+HISTORY_WEEKS = {"8A": 5, "7A": 3, "8B": 1}
+
+
+def add_history(db_path: str, weeks: dict[str, int] = HISTORY_WEEKS) -> None:
+    """Six students per class check three textbook exercises a week; two of them aced a quiz."""
+    rng, now, week = random.Random(7), time.time(), 7 * 86400
+    con = sqlite3.connect(db_path)
+    with con:
+        classes = {f"{g}{n}": cid for cid, g, n in con.execute("SELECT id, grade, name FROM class_sections")}
+        for label, count in weeks.items():
+            cid, unit = classes[label], f"g{label[0]}-math:u1"
+            students = [r[0] for r in con.execute(
+                "SELECT student_id FROM enrollments WHERE class_section_id = ? AND status = 'active' ORDER BY roster_no", (cid,))]
+            section = f"{unit}:s1.1"
+            quiz = con.execute("SELECT id FROM quizzes WHERE unit_id = ? LIMIT 1", (unit,)).fetchone()
+            if quiz is None:
+                con.execute("INSERT INTO quizzes (id, created_at, unit_id, language, questions_json) VALUES (?, ?, ?, 'en', '[]')",
+                            (f"history-{unit}", now - count * week, unit))
+                quiz = (f"history-{unit}",)
+            for w in range(1, count + 1):
+                for i, sid in enumerate(students[:6]):
+                    for k in range(3):
+                        con.execute(
+                            """INSERT INTO exercise_attempts (checked_at, unit_id, section_id, class_section_id, student_id, correct, exercise_key)
+                               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                            (now - w * week + 60 * i + k, unit, section, cid, sid, int(rng.random() < .8), f"history-{sid}-{w}-{k}"))
+            for sid in students[:2]:
+                con.execute("""INSERT INTO quiz_attempts (quiz_id, submitted_at, score, total, class_section_id, student_id)
+                               VALUES (?, ?, 5, 5, ?, ?)""", (quiz[0], now - min(3, count) * week, cid, sid))
+    con.close()
+    print("Earlier weeks of practice added (streaks and badges)")
+
+
+def add_attendance(db_path: str, days: int = 20) -> None:
+    """The last four weeks of registers. Most students come every day; in each class one
+    misses about one day in five (chronic) and one about one in ten (close to chronic)."""
+    rng, today = random.Random(11), date.today()
+    con = sqlite3.connect(db_path)
+    with con:
+        start = con.execute("SELECT starts_on FROM academic_years WHERE is_current = 1").fetchone()
+        first = date.fromisoformat(start[0]) if start else today - timedelta(days=60)
+        school_days, d = [], today - timedelta(days=1)
+        while len(school_days) < days and d >= first:
+            if d.weekday() < 5:
+                school_days.append(d)
+            d -= timedelta(days=1)
+        for (cid,) in con.execute("SELECT id FROM class_sections").fetchall():
+            students = [r[0] for r in con.execute(
+                "SELECT student_id FROM enrollments WHERE class_section_id = ? AND status = 'active' ORDER BY roster_no", (cid,))]
+            for day in school_days:
+                for i, sid in enumerate(students):
+                    away = {len(students) - 1: .22, len(students) - 2: .12}.get(i, .02)
+                    roll = rng.random()
+                    mark = "absent" if roll < away else "late" if roll > .97 else "present"
+                    if mark == "absent" and rng.random() < .3:
+                        mark = "excused"
+                    con.execute("""INSERT OR IGNORE INTO attendance (class_section_id, student_id, day, status, note, recorded_at)
+                                   VALUES (?, ?, ?, ?, ?, ?)""",
+                                (cid, sid, day.isoformat(), mark, "sick" if mark == "excused" else "", time.time()))
+    con.close()
+    print(f"Attendance registers added for {len(school_days)} school days")
+
+
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
+    if len(sys.argv) not in (3, 4):
         raise SystemExit(__doc__)
-    main(sys.argv[1], sys.argv[2])
+    main(sys.argv[1], sys.argv[2], setup_code(*sys.argv[2:]))
+    if len(sys.argv) == 4:
+        add_history(sys.argv[3])
+        add_attendance(sys.argv[3])

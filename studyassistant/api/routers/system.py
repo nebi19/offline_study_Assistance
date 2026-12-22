@@ -16,7 +16,7 @@ from ...container import SchoolServices
 from ...domain.errors import ValidationFailed
 from ...domain.school.entities import Staff
 from ...domain.school.insights import Period
-from ..dependencies import current_staff, services, setup_allowed
+from ..dependencies import current_staff, services, setup_allowed, setup_done
 from ..downloads import csv_file, excel
 from .insights import period
 
@@ -86,7 +86,9 @@ async def restore_file(request: Request, staff: Staff = Depends(current_staff), 
 async def restore_on_new_computer(request: Request, s: SchoolServices = Depends(services)) -> dict:
     """Instead of setup: bring a school back on a new computer. Same rule as setup for who may."""
     async with _uploaded(request) as path:
-        return {"school": await run_in_threadpool(s.system.restore_on_new_computer, path)}
+        school = await run_in_threadpool(s.system.restore_on_new_computer, path)
+    setup_done(request)
+    return {"school": school}
 
 
 # ------------------------------------------------------------ data of the school

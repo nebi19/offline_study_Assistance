@@ -4,7 +4,7 @@ import { api, can, session } from "../api.js";
 import { busy, confirmDialog, h, pageHead, select, toast, when } from "../ui.js";
 import { ago, currentYear, download, periodPicker, periodQuery } from "./shared.js";
 
-const KIND = { daily: "Daily", manual: "Made by hand", "before-restore": "Before a restore" };
+const KIND = { daily: "Daily", manual: "Made by hand", "before-restore": "Before a restore", "before-upgrade": "Before an update" };
 const size = (n) => (n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.ceil(n / 1000)} kB`);
 const WARN = "Everything entered after this backup was made will be replaced, and everyone signs in again. A backup of the present data is made first, so you can go back.";
 

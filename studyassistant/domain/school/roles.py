@@ -30,6 +30,7 @@ class Permission(StrEnum):
     INSIGHTS_VIEW = "insights.view"
     QUESTION_TEXT_READ = "questions.read_text"
     MARKS_ENTER = "marks.enter"
+    ATTENDANCE_TAKE = "attendance.take"        # the daily register of a class they teach
     MARKS_LOCK = "marks.lock"
     OVERVIEW_VIEW = "overview.view"            # school-wide overview
     DATA_EXPORT = "data.export"
@@ -40,7 +41,7 @@ class Permission(StrEnum):
 P = Permission
 _TEACHING = {
     P.UNITS_MANAGE, P.ANSWER_KEYS_MANAGE, P.INSIGHTS_VIEW, P.QUESTION_TEXT_READ,
-    P.MARKS_ENTER, P.DATA_EXPORT, P.STUDENT_CARDS_PRINT,
+    P.MARKS_ENTER, P.DATA_EXPORT, P.STUDENT_CARDS_PRINT, P.ATTENDANCE_TAKE,
 }
 
 ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {

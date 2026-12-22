@@ -1,7 +1,8 @@
 import { api, session } from "../api.js";
 import { busy, confirmDialog, field, h, input, pageHead } from "../ui.js";
 
-// Sign-in cards, 8 per A4 page. PINs exist only in this page: the server keeps hashes.
+// Sign-in cards, 8 per A4 page: each student's ID and a temporary password.
+// The passwords exist only in this page (the server keeps hashes); students choose their own at first sign-in.
 export async function renderCards(classId) {
   const [{ class: section, students }, { addresses }] = await Promise.all([api(`/school/classes/${classId}/students`), api("/school/addresses")]);
   const sheet = h("div", { class: "cards-sheet" });
@@ -11,22 +12,24 @@ export async function renderCards(classId) {
   const address = input("address", { value: local ? addresses[0] || "" : location.origin, placeholder: "http://192.168.1.10:8000", type: "url" });
 
   const issue = (button) => busy(button, async () => {
-    const already = students.some((s) => s.has_pin);
-    if (already && !(await confirmDialog("New cards replace the old ones: old PINs stop working. Continue?", "Make new cards"))) return;
-    const { cards } = await api(`/school/classes/${classId}/pins`, { method: "POST", body: { address: address.value.trim().replace(/\/+$/, "") } });
+    const already = students.some((s) => s.has_password);
+    if (already && !(await confirmDialog("New cards reset the students' passwords: the passwords they use now stop working. Continue?", "Make new cards"))) return;
+    const { cards } = await api(`/school/classes/${classId}/cards`, { method: "POST", body: { address: address.value.trim().replace(/\/+$/, "") } });
     sheet.replaceChildren(...cards.map((c) => h("article", { class: "pin-card" },
       h("header", {}, h("span", {}, school), h("strong", {}, section.label)),
       h("p", { class: "pin-name" }, c.full_name),
       h("p", { class: "pin-no" }, `Roster no. ${c.roster_no}`),
-      h("div", { class: "pin-row" }, h("p", { class: "pin" }, h("small", {}, "PIN"), h("span", {}, c.pin)), c.qr ? qrImage(c.qr) : null),
-      h("footer", {}, `${c.qr ? "Scan the code, or open " : "Open "}${address.value.replace(/^https?:\/\//, "") || location.host} → ${section.label} → your name → PIN`))));
+      h("div", { class: "pin-row" }, h("div", {},
+        h("p", { class: "pin" }, h("small", {}, "Student ID"), h("span", {}, c.login_id)),
+        h("p", { class: "pin temp" }, h("small", {}, "Password"), h("span", {}, c.password))), c.qr ? qrImage(c.qr) : null),
+      h("footer", {}, `${c.qr ? "Scan the code, or open " : "Open "}${address.value.replace(/^https?:\/\//, "") || location.host} and sign in. You then choose your own password; this one stops working.`))));
     printBtn.hidden = false;
-    note.textContent = "Print now: these PINs are not shown again. Cut along the lines and give each student their card.";
+    note.textContent = "Print now: these passwords are not shown again. Cut along the lines and give each student their card.";
   });
 
   const printBtn = h("button", { class: "btn primary", hidden: true, onclick: () => window.print() }, "Print");
   const note = h("p", { class: "muted" }, students.length
-    ? `Makes a new 4-digit PIN for each of the ${students.length} students in ${section.label}.`
+    ? `Makes a card for each of the ${students.length} students in ${section.label}: their student ID and a new temporary password.`
     : "This class has no students yet.");
   return h("div", {},
     h("div", { class: "no-print" },

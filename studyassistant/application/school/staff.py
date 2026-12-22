@@ -89,7 +89,8 @@ class StaffService:
             staff = self._get(staff_id)
             if not staff.active:
                 raise ValidationFailed("This account is deactivated")
-            if ctx.classes.get(class_section_id) is None:
+            section = ctx.classes.get(class_section_id)
+            if section is None or section.is_group:
                 raise NotFound("Class not found")
             if ctx.subjects.get(subject_id) is None:
                 raise NotFound("Subject not found")

@@ -14,7 +14,6 @@ from ..domain.errors import AuthenticationFailed, PermissionDenied
 from ..domain.school.entities import Staff
 from ..domain.school.roles import Permission
 
-_LOOPBACK = {"127.0.0.1", "::1", "localhost"}
 
 
 def services(request: Request) -> SchoolServices:
@@ -60,20 +59,21 @@ def legacy_pin_ok(pin: str) -> bool:
     return not expected or hmac.compare_digest(pin.encode(), expected.encode())
 
 
-def setup_allowed(request: Request, x_teacher_pin: str = Header(default="")) -> None:
-    """First-run setup creates the first admin, so not just anyone on the network may run it.
+def setup_allowed(request: Request, x_setup_code: str = Header(default=""), s: SchoolServices = Depends(services)) -> None:
+    """First-run setup creates the first admin: only with the one-time setup code.
 
-    Allowed from the lab PC itself, or from another device with the TEACHER_PIN
-    (when one is set).
+    The code is shown in the server's console and saved next to the database,
+    so only whoever runs the server can use it. There is no other way in.
     """
-    host = request.client.host if request.client else ""
-    pin_set = bool(os.getenv("TEACHER_PIN", ""))
-    if host in _LOOPBACK or (pin_set and legacy_pin_ok(x_teacher_pin)):
-        return
-    raise PermissionDenied(
-        "Run the first-time setup on the lab computer itself"
-        + (" or give the teacher PIN" if pin_set else "")
-    )
+    if s.setup.is_configured():
+        raise PermissionDenied("This school is already set up")
+    if not request.app.state.setup_code.check(x_setup_code):
+        raise PermissionDenied("Wrong setup code. It is shown in the server window and in setup-code.txt next to the database.")
+
+
+def setup_done(request: Request) -> None:
+    """The setup code is used up once the school has its admin."""
+    request.app.state.setup_code.discard()
 
 
 def current_learner(

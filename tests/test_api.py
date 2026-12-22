@@ -86,6 +86,18 @@ def test_home_page_is_served(client):
     assert client.get("/static/vendor/mermaid.min.js").status_code == 200
 
 
+def test_security_headers(client):
+    page = client.get("/")
+    assert "script-src 'self'" in page.headers["content-security-policy"]
+    assert page.headers["x-frame-options"] == "SAMEORIGIN" and page.headers["x-content-type-options"] == "nosniff"
+    api = client.get("/api/health")
+    assert api.headers["referrer-policy"] == "no-referrer" and "content-security-policy" not in api.headers
+    assert client.get("/api/docs").status_code == 404 and client.get("/openapi.json").status_code == 404
+    script = client.get("/static/app.js")
+    assert script.headers["cache-control"] == "no-cache" and "etag" in script.headers
+    assert client.get("/static/app.js", headers={"If-None-Match": script.headers["etag"]}).status_code == 304
+
+
 def test_textbook_pdf_is_served_when_present(assistant, monkeypatch, tmp_path):
     (tmp_path / "book.pdf").write_bytes(b"%PDF-1.4 test")
     (tmp_path / "books.json").write_text(

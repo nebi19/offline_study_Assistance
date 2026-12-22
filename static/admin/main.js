@@ -12,9 +12,16 @@ import { renderStudents } from "./views/students.js";
 import { renderCards } from "./views/cards.js";
 import { renderLearning } from "./views/learning.js";
 import { renderBank } from "./views/bank.js";
+import { renderAwards } from "./views/awards.js";
+import { renderWorksheets } from "./views/worksheets.js";
+import { renderLiveQuiz } from "./views/livequiz.js";
 import { renderAudit } from "./views/audit.js";
 import { renderInsights, renderLive, renderStudent } from "./views/insights.js";
 import { renderMarks } from "./views/marks.js";
+import { renderReports } from "./views/reports.js";
+import { renderAttendance } from "./views/attendance.js";
+import { renderAtRisk } from "./views/atrisk.js";
+import { renderTutoring } from "./views/tutoring.js";
 import { renderData, renderSystem } from "./views/system.js";
 import { language, setLanguage } from "./i18n.js";
 
@@ -23,7 +30,13 @@ const ROUTES = [
   { path: "overview", label: "Overview", render: renderOverview, show: () => true },
   { path: "learning", label: "Class work", render: renderLearning, show: () => can("units.manage") || can("insights.view") },
   { path: "insights", label: "Insights", render: renderInsights, show: () => can("insights.view") },
+  { path: "awards", label: "Badges & certificates", render: renderAwards, show: () => can("insights.view") },
+  { path: "attendance", label: "Attendance", render: renderAttendance, show: () => can("attendance.take") || can("insights.view") },
+  { path: "atrisk", label: "Students at risk", render: renderAtRisk, show: () => can("insights.view") || can("overview.view") },
   { path: "marks", label: "Marks", render: renderMarks, show: () => can("marks.enter") || can("marks.lock") },
+  { path: "worksheets", label: "Worksheets", render: renderWorksheets, show: () => can("units.manage") },
+  { path: "play", label: "Live quiz", render: renderLiveQuiz, show: () => can("units.manage") },
+  { path: "tutoring", label: "Tutoring groups", render: renderTutoring, show: () => can("units.manage") && !!session.school?.settings?.tutoring_allowed },
   { path: "bank", label: "Question bank", render: renderBank, show: () => can("units.manage") || can("question_bank.approve") },
   { path: "students", label: "Students", render: renderStudents, show: () => can("students.manage") || can("insights.view") || can("students.print_cards") },
   { path: "classes", label: "Classes & subjects", render: renderClasses, show: () => can("school.manage") },
@@ -39,6 +52,7 @@ const HIDDEN_ROUTES = [
   { path: "cards", menu: "students", render: renderCards, show: () => can("students.print_cards") },
   { path: "student", menu: "students", render: renderStudent, show: () => can("insights.view") },
   { path: "live", menu: "insights", render: renderLive, show: () => can("insights.view") },
+  { path: "reports", menu: "marks", render: renderReports, show: () => can("marks.enter") || can("marks.lock") },
 ];
 
 const app = document.getElementById("app");

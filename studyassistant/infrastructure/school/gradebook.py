@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from ...domain.school.gradebook import Cell, Component, MarkSource, SheetStatus
+from ...domain.school.report_cards import Remark
 from ..db.engine import SQLiteEngine
 
 
@@ -81,3 +82,21 @@ class SqlGradebookRepository:
                ON CONFLICT (class_section_id, subject_id, term_id) DO UPDATE SET status = excluded.status,
                    changed_by = excluded.changed_by, changed_at = excluded.changed_at""",
             (class_id, subject_id, term_id, str(status), by, at))
+
+    # ------------------------------------------------------- report cards
+
+    def remarks(self, class_id: str) -> dict[tuple[str, str], Remark]:
+        rows = self.db.fetch_all("SELECT * FROM report_remarks WHERE class_section_id = ?", (class_id,))
+        return {(r["student_id"], r["term_id"]): Remark(r["conduct"], r["remark"]) for r in rows}
+
+    def set_remark(self, class_id: str, student_id: str, term_id: str, remark: Remark, by: str, at: float) -> None:
+        if remark.empty:
+            self.db.execute("DELETE FROM report_remarks WHERE class_section_id = ? AND student_id = ? AND term_id = ?",
+                            (class_id, student_id, term_id))
+            return
+        self.db.execute(
+            """INSERT INTO report_remarks (class_section_id, student_id, term_id, conduct, remark, updated_by, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT (class_section_id, student_id, term_id) DO UPDATE SET conduct = excluded.conduct,
+                   remark = excluded.remark, updated_by = excluded.updated_by, updated_at = excluded.updated_at""",
+            (class_id, student_id, term_id, remark.conduct, remark.remark, by, at))

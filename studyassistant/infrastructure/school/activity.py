@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
+import json
+from datetime import date
+
 from ...application.ports import AskedQuestion, ClassTotals
+from ...domain.errors import ValidationFailed
 from ...domain.school.insights import Tally
+from ...domain.school.learning import Exercise, Mistake
 from ..db.engine import SQLiteEngine
 
 TOUCH_EVERY = 60  # seconds: "last seen" does not need a write per request
@@ -150,6 +155,49 @@ class SqlActivityRepository:
                WHERE class_section_id = ? AND last_seen_at >= ? GROUP BY student_id""", (class_id, since))
         return {r["student_id"]: (r["first"], r["last"]) for r in rows}
 
+    _PRACTICE = (("quiz_attempts", "submitted_at"), ("exercise_attempts", "checked_at"), ("section_progress", "completed_at"))
+
+    def _practice(self, low, high, class_id, student_id):
+        union = " UNION ALL ".join(
+            f"""SELECT student_id, date({at}, 'unixepoch', 'localtime') AS day FROM {table}
+                WHERE {at} >= ? AND {at} < ? AND (? IS NULL OR class_section_id = ?) AND (? IS NULL OR student_id = ?)"""
+            for table, at in self._PRACTICE)
+        params = (low, high, class_id, class_id, student_id, student_id) * len(self._PRACTICE)
+        return union, params
+
+    def practice_days(self, low, high, class_id=None, student_id=None) -> dict[date, int]:
+        union, params = self._practice(low, high, class_id, student_id)
+        rows = self.db.fetch_all(f"SELECT day, COUNT(*) AS n FROM ({union}) GROUP BY day", params)
+        return {date.fromisoformat(r["day"]): r["n"] for r in rows}
+
+    def practice_days_by_student(self, low, high, class_id) -> dict[str, dict[date, int]]:
+        union, params = self._practice(low, high, class_id, None)
+        out: dict[str, dict[date, int]] = {}
+        for r in self.db.fetch_all(
+            f"SELECT student_id, day, COUNT(*) AS n FROM ({union}) WHERE student_id IS NOT NULL GROUP BY student_id, day", params
+        ):
+            out.setdefault(r["student_id"], {})[date.fromisoformat(r["day"])] = r["n"]
+        return out
+
     def visit_count(self, student_id, low, high) -> int:
         return self.db.fetch_one(
             "SELECT COUNT(*) FROM lab_visits WHERE student_id = ? AND last_seen_at >= ? AND started_at < ?", (student_id, low, high))[0]
+
+    def mistakes(self, student_id: str, limit: int) -> list[Mistake]:
+        rows = self.db.fetch_all(
+            """SELECT a.exercise_key, a.unit_id, a.section_id, a.exercise_json, MAX(a.checked_at) AS at
+               FROM exercise_attempts a
+               WHERE a.student_id = ? AND a.correct = 0 AND a.exercise_json IS NOT NULL
+                 AND NOT EXISTS (SELECT 1 FROM exercise_attempts b WHERE b.student_id = a.student_id
+                                 AND b.exercise_key = a.exercise_key AND b.correct = 1 AND b.checked_at > a.checked_at)
+               GROUP BY a.exercise_key ORDER BY at DESC LIMIT ?""", (student_id, limit))
+        found = []
+        for r in rows:
+            try:
+                e = json.loads(r["exercise_json"])
+                exercise = Exercise(e["question"], e.get("label", ""), "", e.get("context", ""), e.get("type", "open"),
+                                    tuple(e.get("options", ())), e.get("page"))
+            except (ValueError, KeyError, TypeError, ValidationFailed):
+                continue  # written by an older version, or damaged: leave it out
+            found.append(Mistake(r["exercise_key"], r["unit_id"], r["section_id"], exercise, r["at"]))
+        return found

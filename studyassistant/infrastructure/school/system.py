@@ -46,7 +46,7 @@ class SqlPrivacyRepository:
 
     def without_class(self, year_id: str) -> list[Student]:
         rows = self.db.fetch_all(
-            """SELECT * FROM students s WHERE NOT EXISTS (
+            """SELECT * FROM students s WHERE s.guest_of IS NULL AND NOT EXISTS (
                    SELECT 1 FROM enrollments e WHERE e.student_id = s.id AND e.academic_year_id = ? AND e.status = 'active')
                ORDER BY full_name""", (year_id,))
         return [Student(r["id"], r["full_name"], r["sex"]) for r in rows]

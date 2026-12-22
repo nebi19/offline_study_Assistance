@@ -33,6 +33,25 @@ def test_a_database_from_before_migrations_is_upgraded_in_place(tmp_path):
     assert again.fetch_one("SELECT COUNT(*) FROM schema_migrations")[0] == len(versions)
 
 
+def test_an_update_backs_up_the_database_before_changing_it(tmp_path, monkeypatch):
+    from studyassistant.infrastructure.db import migrations
+
+    path = tmp_path / "assistant.db"
+    every = migrations.migration_files()
+    monkeypatch.setattr(migrations, "migration_files", lambda: every[:-1])   # the version the school had
+    SQLiteEngine(path).close()
+    assert not (tmp_path / "backups").exists()                                # a new install has nothing to keep
+    monkeypatch.setattr(migrations, "migration_files", lambda: every)         # the update
+    db = SQLiteEngine(path)
+    [copy] = list((tmp_path / "backups").glob("school-*-before-upgrade.db"))
+    with sqlite3.connect(copy) as old:
+        assert old.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0] == every[-2][0]
+    assert db.fetch_one("SELECT MAX(version) FROM schema_migrations")[0] == every[-1][0]
+    db.close()
+    SQLiteEngine(path).close()                                                # nothing new: no new copy
+    assert len(list((tmp_path / "backups").glob("*.db"))) == 1
+
+
 def test_transactions_roll_back_together():
     db = SQLiteEngine(":memory:")
     with pytest.raises(RuntimeError):

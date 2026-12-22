@@ -1,6 +1,6 @@
 // How a class is learning, section by section; and one student's page.
 
-import { api } from "../api.js";
+import { api, can } from "../api.js";
 import { busy, empty, h, pageHead, when } from "../ui.js";
 import { ago, classTabs, currentYear, download, myClasses, percent, periodPicker, periodQuery, pickClass, workMark } from "./shared.js";
 
@@ -12,7 +12,7 @@ export async function renderInsights(classId) {
   const box = h("div", {});
   const refresh = async () => box.replaceWith(await renderInsights(section.id));
   const active = data.units.filter((u) => used(u) || u.sections.some((s) => s.read_by));
-  const weak = active.flatMap((u) => u.sections.filter((s) => s.weak).map((s) => ({ ...s, unit: u.label })));
+  const weak = active.flatMap((u) => u.sections.filter((s) => s.weak).map((s) => ({ ...s, unit: u.label, unit_id: u.id })));
 
   box.append(...[
     pageHead("Insights", `${section.label} · ${data.students} students`,
@@ -24,7 +24,9 @@ export async function renderInsights(classId) {
     weak.length ? h("section", { class: "card notice bad" }, h("h2", {}, "Needs attention"),
       h("p", { class: "muted small" }, "Sections with the lowest share of right answers (at least 5 answers, below 60%)."),
       h("ul", { class: "work-list" }, weak.map((s) => h("li", {}, h("span", { class: "chip bad-chip" }, percent(s.score)),
-        h("div", { class: "grow" }, h("strong", {}, s.title), h("small", { class: "muted" }, s.unit)))))) : null,
+        h("div", { class: "grow" }, h("strong", {}, s.title), h("small", { class: "muted" }, s.unit)),
+        can("units.manage") && s.id ? h("a", { class: "btn small no-print", href: `#/worksheets/${encodeURIComponent(s.unit_id)}/${encodeURIComponent(s.id)}`,
+          title: "A worksheet with this section's exercises" }, "Print practice") : null)))) : null,
     data.signed_in && data.inactive.length ? h("section", { class: "card" }, h("h2", {}, `Not active for two weeks (${data.inactive.length})`),
       h("ul", { class: "chips" }, data.inactive.map((s) => h("li", { class: "chip" },
         h("a", { href: `#/student/${s.id}` }, `${s.roster_no}. ${s.full_name}`), h("small", { class: "muted" }, ` ${ago(s.last_seen)}`))))) : null,

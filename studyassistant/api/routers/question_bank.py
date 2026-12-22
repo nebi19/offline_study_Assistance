@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+import json
+from datetime import date
+
+from fastapi import APIRouter, Depends, Query, Request, Response
 
 from ...application.school.question_bank import QuestionInput
 from ...container import SchoolServices
+from ...domain.errors import ValidationFailed
 from ...domain.school.entities import Staff
+from ..downloads import json_file
 from ..dependencies import current_staff, services
 from ..schemas import BankQuestionIn, GenerateIn, WriteAheadIn, ReviewIn, bank_question_out, bank_unit_out, job_out, unit_brief
 
@@ -26,6 +31,32 @@ def units(staff: Staff = Depends(current_staff), s: SchoolServices = Depends(ser
 def set_write_ahead(body: WriteAheadIn, staff: Staff = Depends(current_staff), s: SchoolServices = Depends(services)) -> dict:
     s.question_bank.set_write_ahead(staff, body.on)
     return {"write_ahead": body.on}
+
+
+MAX_PACK_BYTES = 10 * 1024 * 1024
+
+
+@router.get("/export")
+def export_pack(unit_id: str | None = None, staff: Staff = Depends(current_staff), s: SchoolServices = Depends(services)) -> Response:
+    pack = s.question_bank.export_pack(staff, unit_id)
+    name = f"question-pack-{unit_id.replace(':', '-') if unit_id else 'all'}-{date.today().isoformat()}"
+    return json_file(name, pack)
+
+
+@router.post("/import")
+async def import_pack(request: Request, approve: bool = Query(default=False), staff: Staff = Depends(current_staff),
+                      s: SchoolServices = Depends(services)) -> dict:
+    """Send the pack file as the request body."""
+    data = await request.body()
+    if len(data) > MAX_PACK_BYTES:
+        raise ValidationFailed("The file is too large (10 MB at most)")
+    try:
+        pack = json.loads(data.decode("utf-8-sig"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        raise ValidationFailed("This is not a question pack file") from None
+    r = s.question_bank.import_pack(staff, pack, approve)
+    return {"added": r.added, "duplicates": r.duplicates, "unknown_units": r.unknown_units, "unusable": r.unusable,
+            "approved": r.approved}
 
 
 @router.get("/units/{unit_id}/questions")

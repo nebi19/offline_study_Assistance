@@ -46,24 +46,29 @@ class SqlSchoolRepository:
             id=row["id"], name_en=row["name_en"], name_am=row["name_am"], national_id=row["national_id"],
             school_type=row["school_type"], region=row["region"], zone=row["zone"], woreda=row["woreda"],
             phone=row["phone"], student_mode=row["student_mode"], show_question_text=bool(row["show_question_text"]),
-            retention_years=row["retention_years"],
+            retention_years=row["retention_years"], tutoring_allowed=bool(row["tutoring_allowed"]),
+            tutoring_own_students=bool(row["tutoring_own_students"]),
         )
 
     def save(self, school: School) -> None:
         now = time.time()
         self.db.execute(
             """INSERT INTO school (id, name_en, name_am, national_id, school_type, region, zone, woreda, phone,
-                                   student_mode, show_question_text, retention_years, created_at, updated_at)
+                                   student_mode, show_question_text, retention_years, tutoring_allowed,
+                                   tutoring_own_students, created_at, updated_at)
                VALUES (:id, :name_en, :name_am, :national_id, :school_type, :region, :zone, :woreda, :phone,
-                       :student_mode, :show_question_text, :retention_years, :now, :now)
+                       :student_mode, :show_question_text, :retention_years, :tutoring_allowed,
+                       :tutoring_own_students, :now, :now)
                ON CONFLICT(id) DO UPDATE SET
                    name_en = excluded.name_en, name_am = excluded.name_am, national_id = excluded.national_id,
                    school_type = excluded.school_type, region = excluded.region, zone = excluded.zone,
                    woreda = excluded.woreda, phone = excluded.phone, student_mode = excluded.student_mode,
                    show_question_text = excluded.show_question_text, retention_years = excluded.retention_years,
+                   tutoring_allowed = excluded.tutoring_allowed, tutoring_own_students = excluded.tutoring_own_students,
                    updated_at = excluded.updated_at""",
             {**school.__dict__, "school_type": str(school.school_type), "student_mode": str(school.student_mode),
-             "show_question_text": int(school.show_question_text), "now": now},
+             "show_question_text": int(school.show_question_text), "tutoring_allowed": int(school.tutoring_allowed),
+             "tutoring_own_students": int(school.tutoring_own_students), "now": now},
         )
 
 
@@ -135,13 +140,17 @@ class SqlSubjectRepository:
 
 
 class SqlClassSectionRepository:
+    """School classes and teachers' tutoring groups (one table; see migration 0013)."""
+
     def __init__(self, db: SQLiteEngine) -> None:
         self.db = db
 
     def add(self, section: ClassSection) -> None:
         self.db.execute(
-            "INSERT INTO class_sections (id, academic_year_id, grade, name, homeroom_staff_id, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-            (section.id, section.academic_year_id, section.grade, section.name, section.homeroom_staff_id, time.time()),
+            """INSERT INTO class_sections (id, academic_year_id, grade, name, homeroom_staff_id, created_at,
+                                           kind, owner_staff_id, title, join_code) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (section.id, section.academic_year_id, section.grade, section.name, section.homeroom_staff_id, time.time(),
+             section.kind, section.owner_staff_id, section.title, section.join_code),
         )
 
     def get(self, section_id: str) -> ClassSection | None:
@@ -150,19 +159,50 @@ class SqlClassSectionRepository:
 
     def find(self, year_id: str, grade: str, name: str) -> ClassSection | None:
         row = self.db.fetch_one(
-            "SELECT * FROM class_sections WHERE academic_year_id = ? AND grade = ? AND name = ?", (year_id, grade, name)
-        )
+            "SELECT * FROM class_sections WHERE academic_year_id = ? AND grade = ? AND name = ? AND kind = 'class'",
+            (year_id, grade, name))
         return self._section(row) if row else None
 
     def list(self, year_id: str) -> list[ClassSection]:
-        return [self._section(r) for r in self.db.fetch_all("SELECT * FROM class_sections WHERE academic_year_id = ?", (year_id,))]
+        """The school's classes. Tutoring groups are never among them."""
+        rows = self.db.fetch_all("SELECT * FROM class_sections WHERE academic_year_id = ? AND kind = 'class'", (year_id,))
+        return [self._section(r) for r in rows]
+
+    def groups(self, year_id: str, owner_staff_id: str | None = None) -> list[ClassSection]:
+        rows = self.db.fetch_all(
+            """SELECT * FROM class_sections WHERE academic_year_id = ? AND kind = 'tutoring'
+               AND (? IS NULL OR owner_staff_id = ?) ORDER BY created_at""", (year_id, owner_staff_id, owner_staff_id))
+        return [self._section(r) for r in rows]
+
+    def by_code(self, code: str) -> ClassSection | None:
+        row = self.db.fetch_one("SELECT * FROM class_sections WHERE join_code = ? AND kind = 'tutoring'", (code,))
+        return self._section(row) if row else None
+
+    def group_names(self, year_id: str) -> set[str]:
+        return {r[0] for r in self.db.fetch_all(
+            "SELECT name FROM class_sections WHERE academic_year_id = ? AND kind = 'tutoring'", (year_id,))}
 
     def save(self, section: ClassSection) -> None:
-        self.db.execute("UPDATE class_sections SET homeroom_staff_id = ? WHERE id = ?", (section.homeroom_staff_id, section.id))
+        self.db.execute("UPDATE class_sections SET homeroom_staff_id = ?, title = ?, join_code = ? WHERE id = ?",
+                        (section.homeroom_staff_id, section.title, section.join_code, section.id))
+
+    def remove(self, section_id: str) -> None:
+        with self.db.transaction():
+            # Reading progress made in the group stays with the student: it moves to their school class.
+            self.db.execute(
+                """UPDATE section_progress SET class_section_id = (
+                       SELECT e.class_section_id FROM enrollments e WHERE e.student_id = section_progress.student_id
+                       AND e.status = 'active' LIMIT 1)
+                   WHERE class_section_id = ? AND EXISTS (
+                       SELECT 1 FROM enrollments e WHERE e.student_id = section_progress.student_id AND e.status = 'active')""",
+                (section_id,))
+            self.db.execute("DELETE FROM section_progress WHERE class_section_id = ?", (section_id,))
+            self.db.execute("DELETE FROM class_sections WHERE id = ? AND kind = 'tutoring'", (section_id,))
 
     @staticmethod
     def _section(row: sqlite3.Row) -> ClassSection:
-        return ClassSection(row["id"], row["academic_year_id"], row["grade"], row["name"], row["homeroom_staff_id"])
+        return ClassSection(row["id"], row["academic_year_id"], row["grade"], row["name"], row["homeroom_staff_id"],
+                            row["kind"], row["owner_staff_id"], row["title"], row["join_code"])
 
 
 class SqlStaffRepository:
@@ -325,8 +365,8 @@ class SqlStudentRepository:
     def add(self, s: Student) -> None:
         now = time.time()
         self.db.execute(
-            """INSERT INTO students (id, full_name, sex, guardian_name, guardian_phone, created_at, updated_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            f"""INSERT INTO students (id, full_name, sex, guardian_name, guardian_phone, login_id, created_at, updated_at)
+               VALUES (?, ?, ?, ?, ?, {_NEXT_LOGIN_ID}, ?, ?)""",
             (s.id, s.full_name, str(s.sex), s.guardian_name, s.guardian_phone, now, now),
         )
 
@@ -358,41 +398,88 @@ class SqlStudentRepository:
         return _enrollment(row) if row else None
 
     def in_class(self, class_section_id: str) -> list[EnrolledStudent]:
+        """A class's students by roster number; for a tutoring group, its members."""
         rows = self.db.fetch_all(
             """SELECT s.*, e.id AS e_id, e.student_id, e.class_section_id, e.academic_year_id, e.roster_no, e.status
                FROM enrollments e JOIN students s ON s.id = e.student_id
-               WHERE e.class_section_id = ? AND e.status = 'active' ORDER BY e.roster_no""",
-            (class_section_id,),
+               WHERE e.class_section_id = ? AND e.status = 'active'
+               UNION ALL
+               SELECT s.*, 'member:' || m.group_id || ':' || s.id AS e_id, s.id AS student_id, m.group_id AS class_section_id,
+                      c.academic_year_id, m.roster_no, 'active' AS status
+               FROM tutoring_members m JOIN students s ON s.id = m.student_id JOIN class_sections c ON c.id = m.group_id
+               WHERE m.group_id = ?
+               ORDER BY roster_no""",
+            (class_section_id, class_section_id),
         )
         return [EnrolledStudent(_student(r), _enrollment(r, id_column="e_id")) for r in rows]
+
+    # ------------------------------------------------------- tutoring groups
+
+    def add_member(self, group_id: str, student_id: str, at: float) -> None:
+        with self.db.transaction():
+            top = self.db.fetch_one("SELECT COALESCE(MAX(roster_no), 0) FROM tutoring_members WHERE group_id = ?", (group_id,))[0]
+            self.db.execute("INSERT OR IGNORE INTO tutoring_members (group_id, student_id, roster_no, joined_at) VALUES (?, ?, ?, ?)",
+                            (group_id, student_id, top + 1, at))
+
+    def remove_member(self, group_id: str, student_id: str) -> None:
+        self.db.execute("DELETE FROM tutoring_members WHERE group_id = ? AND student_id = ?", (group_id, student_id))
+        self.db.execute("DELETE FROM student_sessions WHERE student_id = ? AND class_section_id = ?", (student_id, group_id))
+
+    def add_guest(self, student: Student, tutor_id: str) -> None:
+        now = time.time()
+        self.db.execute(
+            f"""INSERT INTO students (id, full_name, sex, guardian_name, guardian_phone, guest_of, login_id, created_at, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, {_NEXT_LOGIN_ID}, ?, ?)""",
+            (student.id, student.full_name, str(student.sex), student.guardian_name, student.guardian_phone, tutor_id, now, now))
+
+    def guest_of(self, student_id: str) -> str | None:
+        row = self.db.fetch_one("SELECT guest_of FROM students WHERE id = ?", (student_id,))
+        return row[0] if row else None
+
+    def remove_guest_if_alone(self, student_id: str) -> bool:
+        """A guest learner in no group any more is deleted with their activity."""
+        if self.db.fetch_one("SELECT 1 FROM tutoring_members WHERE student_id = ?", (student_id,)):
+            return False
+        with self.db.transaction():
+            for table in ("questions", "quiz_attempts", "exercise_attempts"):
+                self.db.execute(f"DELETE FROM {table} WHERE student_id = ?", (student_id,))
+            self.db.execute("DELETE FROM students WHERE id = ? AND guest_of IS NOT NULL", (student_id,))
+        return True
+
 
     def by_roster_no(self, class_section_id: str, roster_no: int) -> EnrolledStudent | None:
         return next((e for e in self.in_class(class_section_id) if e.enrollment.roster_no == roster_no), None)
 
     def credentials(self, student_id: str) -> StudentCredentials | None:
-        row = self.db.fetch_one("SELECT * FROM students WHERE id = ?", (student_id,))
-        if row is None:
-            return None
-        return StudentCredentials(_student(row), row["pin_hash"], row["failed_pins"], row["locked_until"])
+        return _credentials(self.db.fetch_one("SELECT * FROM students WHERE id = ?", (student_id,)))
 
-    def set_pin(self, student_id: str, pin_hash: str | None) -> None:
+    def by_login_id(self, login_id: str) -> StudentCredentials | None:
+        return _credentials(self.db.fetch_one("SELECT * FROM students WHERE login_id = ?", ((login_id or "").strip(),)))
+
+    def set_password(self, student_id: str, password_hash: str | None, *, temporary: bool) -> None:
         self.db.execute(
-            "UPDATE students SET pin_hash = ?, failed_pins = 0, locked_until = NULL, updated_at = ? WHERE id = ?",
-            (pin_hash, time.time(), student_id),
+            """UPDATE students SET password_hash = ?, must_change_password = ?, failed_logins = 0, locked_until = NULL,
+                      updated_at = ? WHERE id = ?""",
+            (password_hash, int(temporary), time.time(), student_id),
         )
 
-    def record_pin_attempt(self, student_id: str, *, success: bool, locked_until: float | None) -> None:
+    def record_login_attempt(self, student_id: str, *, success: bool, locked_until: float | None) -> None:
         if success:
-            self.db.execute("UPDATE students SET failed_pins = 0, locked_until = NULL WHERE id = ?", (student_id,))
+            self.db.execute("UPDATE students SET failed_logins = 0, locked_until = NULL WHERE id = ?", (student_id,))
         else:
             self.db.execute(
-                "UPDATE students SET failed_pins = CASE WHEN ? IS NULL THEN failed_pins + 1 ELSE 0 END, locked_until = ? WHERE id = ?",
+                "UPDATE students SET failed_logins = CASE WHEN ? IS NULL THEN failed_logins + 1 ELSE 0 END, locked_until = ? WHERE id = ?",
                 (locked_until, locked_until, student_id),
             )
 
+    def memberships(self, student_id: str) -> list[str]:
+        return [r[0] for r in self.db.fetch_all(
+            "SELECT group_id FROM tutoring_members WHERE student_id = ? ORDER BY joined_at", (student_id,))]
+
     def count_in_class(self, class_section_id: str) -> int:
         return self.db.fetch_one(
-            "SELECT COUNT(*) FROM enrollments WHERE class_section_id = ? AND status = 'active'", (class_section_id,)
+            """SELECT (SELECT COUNT(*) FROM enrollments WHERE class_section_id = ? AND status = 'active')
+                    + (SELECT COUNT(*) FROM tutoring_members WHERE group_id = ?)""", (class_section_id, class_section_id)
         )[0]
 
 
@@ -421,8 +508,20 @@ class SqlStudentSessionRepository:
         self.db.execute("DELETE FROM student_sessions WHERE student_id = ?", (student_id,))
 
 
+# The next free 6-digit student ID; runs inside the INSERT, so two at once cannot get the same one.
+_NEXT_LOGIN_ID = "(SELECT printf('%06d', COALESCE(MAX(CAST(login_id AS INTEGER)), 100000) + 1) FROM students)"
+
+
 def _student(row: sqlite3.Row) -> Student:
-    return Student(row["id"], row["full_name"], row["sex"], row["guardian_name"], row["guardian_phone"], bool(row["pin_hash"]))
+    return Student(row["id"], row["full_name"], row["sex"], row["guardian_name"], row["guardian_phone"],
+                   bool(row["password_hash"]), row["login_id"] or "")
+
+
+def _credentials(row: sqlite3.Row | None) -> StudentCredentials | None:
+    if row is None:
+        return None
+    return StudentCredentials(_student(row), row["password_hash"], row["failed_logins"], row["locked_until"],
+                              bool(row["must_change_password"]))
 
 
 def _enrollment(row: sqlite3.Row, id_column: str = "id") -> Enrollment:

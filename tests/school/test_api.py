@@ -10,9 +10,24 @@ PIN = "4321"
 
 @pytest.fixture
 def client(assistant, monkeypatch):
-    # TestClient is not "the lab PC itself", so setup needs the PIN, like a remote device.
-    monkeypatch.setenv("TEACHER_PIN", PIN)
+    monkeypatch.setenv("TEACHER_PIN", PIN)   # the old shared PIN, for the answer-key routes before setup
     return TestClient(create_app(assistant, status=lambda: {"running": True}))
+
+
+def setup_code(client) -> dict:
+    """The one-time code the server printed when it started."""
+    return {"X-Setup-Code": client.app.state.setup_code.issue()}
+
+
+def student_session(client, card: dict, password: str = "my-secret-7") -> str:
+    """Sign a student in with their card and choose their own password, as the first sign-in asks."""
+    first = client.post("/api/login", json={"username": card["login_id"], "password": card["password"]})
+    assert first.status_code == 200 and first.json()["must_change_password"], first.text
+    token = first.json()["token"]
+    changed = client.post("/api/student/password", headers={"X-Student-Token": token},
+                          json={"current_password": card["password"], "new_password": password})
+    assert changed.status_code == 204, changed.text
+    return token
 
 
 SETUP = {
@@ -27,20 +42,40 @@ def auth(token: str) -> dict:
 
 @pytest.fixture
 def admin_token(client) -> str:
-    res = client.post("/api/setup", json=SETUP, headers={"X-Teacher-Pin": PIN})
+    res = client.post("/api/setup", json=SETUP, headers=setup_code(client))
     assert res.status_code == 201, res.text
     return res.json()["token"]
 
 
-def test_setup_needs_the_lab_pc_or_the_pin_and_runs_once(client):
+def test_a_private_tutor_sets_up_without_ministry_details(client):
+    tutor = {"school": {"name_en": "Hana's maths class", "school_type": "tutor"},
+             "admin": {"full_name": "Hana Girma", "username": "hana", "password": "tutor-pass1"}}
+    res = client.post("/api/setup", json=tutor, headers=setup_code(client))
+    assert res.status_code == 201, res.text
+    school = client.get("/api/school", headers={"Authorization": f"Bearer {res.json()['token']}"}).json()
+    assert (school["school_type"], school["name_en"], school["woreda"]) == ("tutor", "Hana's maths class", "")
+    assert set(res.json()["staff"]["roles"]) == {"admin", "teacher", "homeroom"}       # director and teacher at once
+
+
+def test_setup_needs_the_one_time_code_and_runs_once(client):
     assert client.get("/api/setup/status").json() == {"configured": False}
-    res = client.post("/api/setup", json=SETUP)
-    assert res.status_code == 403
-    assert res.json()["error"]["code"] == "permission_denied"
-    assert client.post("/api/setup", json=SETUP, headers={"X-Teacher-Pin": PIN}).status_code == 201
+    code = setup_code(client)
+    for headers in ({}, {"X-Setup-Code": "AAAA-BBBB-CCCC"}, {"X-Teacher-Pin": PIN}):   # no code, a wrong one, the old PIN
+        res = client.post("/api/setup", json=SETUP, headers=headers)
+        assert res.status_code == 403 and res.json()["error"]["code"] == "permission_denied"
+    typed = {"X-Setup-Code": code["X-Setup-Code"].lower().replace("-", " ")}         # typed loosely still works
+    assert client.post("/api/setup", json=SETUP, headers=typed).status_code == 201
     assert client.get("/api/setup/status").json() == {"configured": True}
-    again = client.post("/api/setup", json=SETUP, headers={"X-Teacher-Pin": PIN})
-    assert again.status_code == 409
+    again = client.post("/api/setup", json=SETUP, headers=code)                    # used up
+    assert again.status_code == 403
+
+
+def test_too_many_wrong_setup_codes_replace_the_code(client):
+    code = setup_code(client)
+    for _ in range(10):
+        client.post("/api/setup", json=SETUP, headers={"X-Setup-Code": "WRONG"})
+    assert client.post("/api/setup", json=SETUP, headers=code).status_code == 403
+    assert client.post("/api/setup", json=SETUP, headers=setup_code(client)).status_code == 201
 
 
 def test_sign_in_and_me(client, admin_token):
@@ -113,10 +148,10 @@ def test_school_settings_update(client, admin_token):
     assert res.json()["settings"]["student_mode"] == "signed_in" and res.json()["woreda"] == "03"
 
 
-def test_teacher_routes_accept_staff_accounts_and_the_legacy_pin(client, admin_token):
+def test_teacher_routes_need_a_staff_account_once_the_school_is_set_up(client, admin_token):
     h = auth(admin_token)
     assert client.get("/api/teacher/overview", headers=h).status_code == 200
-    assert client.get("/api/teacher/overview", headers={"X-Teacher-Pin": PIN}).status_code == 200
+    assert client.get("/api/teacher/overview", headers={"X-Teacher-Pin": PIN}).status_code == 401
     assert client.get("/api/teacher/overview").status_code == 401
     lab = client.post("/api/school/staff", headers=h, json={
         "full_name": "Lab Assistant", "username": "lab", "password": "temporary1", "roles": ["lab_coordinator"],
@@ -166,38 +201,41 @@ def test_roster_import_preview_commit_and_class_list(client, admin_token):
     assert client.post(f"/api/school/students/{abebe}/withdraw", headers=h).status_code == 204
 
 
-def test_pin_cards_and_student_sign_in_over_http(client, admin_token):
+def test_one_sign_in_for_students_and_staff_over_http(client, admin_token):
     h = auth(admin_token)
     classes = _school_with_classes(client, h)
     client.post("/api/school/students/import?commit=true", headers=h,
                 content="roster_no,full_name,class\n1,Abebe Kebede,8A\n".encode())
-
-    assert client.get("/api/student/classes").json()["student_mode"] == "anonymous"
-    cards = client.post(f"/api/school/classes/{classes['8A']}/pins", headers=h)
+    cards = client.post(f"/api/school/classes/{classes['8A']}/cards", headers=h)
     assert cards.headers["cache-control"] == "no-store"
     [card] = cards.json()["cards"]
-    assert client.get(f"/api/student/classes/{classes['8A']}/roster").status_code == 409
+    assert card["login_id"] == "100001" and len(card["password"]) == 6
+    assert client.get(f"/api/student/classes/{classes['8A']}/roster").status_code == 404   # no list of names to pick from
 
-    client.patch("/api/school", headers=h, json={"student_mode": "signed_in", "guardian_consent_confirmed": True})
-    listing = client.get("/api/student/classes").json()
-    assert listing["student_mode"] == "signed_in" and [c["label"] for c in listing["classes"]] == ["8A", "8B"]
-    roster = client.get(f"/api/student/classes/{classes['8A']}/roster").json()["students"]
-    assert roster == [{"id": card["student_id"], "roster_no": 1, "full_name": "Abebe Kebede"}]  # no guardian data
-
-    login = {"class_id": classes["8A"], "student_id": card["student_id"], "pin": card["pin"]}
-    wrong = client.post("/api/student/login", json={**login, "pin": "0000" if card["pin"] != "0000" else "1111"})
+    wrong = client.post("/api/login", json={"username": "100001", "password": "nope-nope"})
     assert wrong.status_code == 401
-    token = client.post("/api/student/login", json=login).json()["token"]
-    me = client.get("/api/student/me", headers={"X-Student-Token": token}).json()
-    assert me["student"]["full_name"] == "Abebe Kebede" and me["class"]["label"] == "8A"
+    first = client.post("/api/login", json={"username": "100001", "password": card["password"]}).json()
+    assert first["kind"] == "student" and first["must_change_password"] and first["class"]["label"] == "8A"
+    me = {"X-Student-Token": first["token"]}
+    assert client.get("/api/student/home", headers=me).status_code == 403              # choose a password first
+    assert client.post("/api/student/password", headers=me,
+                       json={"current_password": card["password"], "new_password": "abebe-2019"}).status_code == 204
+    assert client.get("/api/student/home", headers=me).status_code == 200
+    profile = client.get("/api/student/me", headers=me).json()
+    assert profile["student"] == {"id": card["student_id"], "full_name": "Abebe Kebede", "login_id": "100001"}
+    assert not profile["must_change_password"] and [c["label"] for c in profile["classes"]] == ["8A"]
+
+    staff = client.post("/api/login", json={"username": "almaz", "password": "director-pass"}).json()
+    assert staff["kind"] == "staff" and staff["staff"]["username"] == "almaz"
     # A student token is not a staff token.
-    assert client.get("/api/school/audit", headers=auth(token)).status_code == 401
-    assert client.post("/api/student/logout", headers={"X-Student-Token": token}).status_code == 204
-    assert client.get("/api/student/me", headers={"X-Student-Token": token}).status_code == 401
+    assert client.get("/api/school/audit", headers=auth(first["token"])).status_code == 401
+    assert client.post("/api/student/logout", headers=me).status_code == 204
+    assert client.get("/api/student/me", headers=me).status_code == 401
+    assert client.post("/api/login", json={"username": "100001", "password": "abebe-2019"}).status_code == 200
 
 
 def test_student_classes_before_setup(client):
-    assert client.get("/api/student/classes").json() == {"student_mode": "anonymous", "classes": []}
+    assert client.get("/api/student/classes").json() == {"student_mode": "anonymous", "classes": [], "tutoring": False}
 
 
 # ------------------------------------------------------------ class learning
@@ -211,7 +249,7 @@ def test_class_learning_from_teacher_to_student(client, admin_token, model, assi
     b = client.post("/api/school/classes", headers=h, json={"academic_year_id": year, "grade": "7", "name": "B"}).json()["id"]
     client.post("/api/school/students/import?commit=true", headers=h, content="roster_no,full_name,class\n1,Abebe,7A\n".encode())
     client.patch("/api/school", headers=h, json={"student_mode": "signed_in", "guardian_consent_confirmed": True})
-    [card] = client.post(f"/api/school/classes/{a}/pins", headers=h).json()["cards"]
+    [card] = client.post(f"/api/school/classes/{a}/cards", headers=h).json()["cards"]
 
     # The teacher hides Integers for 7A only, and sets work.
     units = client.get(f"/api/school/classes/{a}/units", headers=h).json()["units"]
@@ -240,7 +278,7 @@ def test_class_learning_from_teacher_to_student(client, admin_token, model, assi
     assert client.get("/api/library", headers={"X-Class-Id": "nope"}).status_code == 404
 
     # A signed-in student does the work.
-    token = client.post("/api/student/login", json={"class_id": a, "student_id": card["student_id"], "pin": card["pin"]}).json()["token"]
+    token = student_session(client, card)
     me = {"X-Student-Token": token}
     home = client.get("/api/student/home", headers=me).json()
     assert home["signed_in"] and [w["status"]["done"] for w in home["assignments"]] == [False, False]
@@ -276,6 +314,16 @@ def test_class_learning_from_teacher_to_student(client, admin_token, model, assi
     assert client.post("/api/check", headers=me, json=answer).json()["correct"]
     work = next(w for w in client.get("/api/student/home", headers=me).json()["assignments"] if w["kind"] == "exercises")
     assert work["status"]["done"] and work["status"]["right"] == 1 and work["exercises"][0]["tried"]
+
+    # A surely wrong answer comes back under "Try again" until it is answered right.
+    wrong_answer = {**answer, "answer": "41", "label": "1.", "type": "open"}
+    checked = client.post("/api/check", headers=me, json=wrong_answer).json()
+    assert checked["correct"] is False and checked["checked_by"] == "calculator"
+    [again] = client.get("/api/student/mistakes", headers=me).json()["mistakes"]
+    assert (again["question"], again["label"], again["type"], again["unit_id"]) == ("What is 6 × 7?", "1.", "open", "g7-math:u1")
+    assert client.get("/api/student/mistakes", headers=class_a).json()["mistakes"] == []          # not signed in: nothing kept
+    client.post("/api/check", headers=me, json={**wrong_answer, "answer": "42"})
+    assert client.get("/api/student/mistakes", headers=me).json()["mistakes"] == []
 
     # Too few approved questions left: the quiz waits for the teacher; the AI does not fill in.
     client.post(f"/api/school/question-bank/questions/{bank[0]}/review", headers=h, json={"approve": False})
@@ -369,11 +417,25 @@ def test_marks_insights_and_system_over_http(client, admin_token):
     assert client.post("/api/system/restore-file", headers=h, content=b"junk").status_code == 422
     assert client.post("/api/system/restore-first", content=b"junk").status_code == 403
 
-    cards = client.post(f"/api/school/classes/{a}/pins", headers=h, json={"address": "http://192.168.1.10:8000", "student_ids": [sara["student_id"]]})
+    cards = client.post(f"/api/school/classes/{a}/cards", headers=h, json={"address": "http://192.168.1.10:8000", "student_ids": [sara["student_id"]]})
     assert len(cards.json()["cards"]) == 1 and cards.json()["cards"][0]["qr"][0].startswith("1111111")
-    assert client.post(f"/api/school/classes/{a}/pins", headers=h, json={"address": "javascript:alert(1)"}).status_code == 422
+    assert client.post(f"/api/school/classes/{a}/cards", headers=h, json={"address": "javascript:alert(1)"}).status_code == 422
     assert client.delete(f"/api/school/students/{sara['student_id']}", headers=t).status_code == 403
     assert client.delete(f"/api/school/students/{sara['student_id']}", headers=h).status_code == 204
+
+
+def test_teacher_routes_are_closed_after_setup_without_a_pin(client, admin_token, monkeypatch):
+    """No TEACHER_PIN used to mean "open to everyone", staff accounts or not."""
+    from tests.test_practice import OPTIONS, QUESTION, UNIT
+
+    monkeypatch.delenv("TEACHER_PIN")
+    key = {"unit_id": UNIT, "question": QUESTION, "options": OPTIONS, "answer_index": 1}
+    assert client.get("/api/teacher/overview").status_code == 401
+    assert client.get(f"/api/teacher/answer-keys/{UNIT}").status_code == 401
+    assert client.put("/api/teacher/answer-keys", json=key).status_code == 401
+    assert client.post("/api/teacher/visibility", json={"unit_id": UNIT, "hidden": True}).status_code == 401
+    assert client.get(f"/api/units/{UNIT}/summary?refresh=true").status_code == 401
+    assert client.get("/api/teacher/overview", headers=auth(admin_token)).status_code == 200
 
 
 def test_answer_keys_record_who_set_them(client, admin_token):
@@ -384,3 +446,17 @@ def test_answer_keys_record_who_set_them(client, admin_token):
     [key] = client.get(f"/api/teacher/answer-keys/{UNIT}", headers=h).json()["keys"]
     assert key["set_by"] == "Almaz Tesfaye" and key["updated_at"] > 0
     assert client.get("/api/school/audit", headers=h).json()["entries"][0]["action"] == "answer_key.set"
+
+
+def test_question_pack_download_and_upload(client, admin_token):
+    h = auth(admin_token)
+    unit = "g7-math:u1"
+    q = client.post(f"/api/school/question-bank/units/{unit}/questions", headers=h, json={
+        "question": "What is 2 + 2?", "options": ["4", "5", "6", "7"], "answer_index": 0}).json()
+    client.post(f"/api/school/question-bank/questions/{q['id']}/review", headers=h, json={"approve": True})
+    res = client.get(f"/api/school/question-bank/export?unit_id={unit}", headers=h)
+    assert res.status_code == 200 and "attachment" in res.headers["content-disposition"]
+    assert res.json()["questions"][0]["question"] == "What is 2 + 2?"
+    up = client.post("/api/school/question-bank/import", headers=h, content=res.content)
+    assert up.json() == {"added": 0, "duplicates": 1, "unknown_units": 0, "unusable": 0, "approved": False}
+    assert client.post("/api/school/question-bank/import", headers=h, content=b"not json").status_code == 422

@@ -3,7 +3,7 @@
 
 import { api, can } from "../api.js";
 import { busy, empty, field, formData, h, input, pageHead, select, toast } from "../ui.js";
-import { recall, remember } from "./shared.js";
+import { download, recall, remember } from "./shared.js";
 
 const MIN_READY = 3; // matches MIN_BANK_QUIZ on the server
 const STATUS = [["draft", "To review"], ["approved", "Approved"], ["rejected", "Rejected"]];
@@ -86,7 +86,8 @@ export async function renderBank(unitId, status) {
             await api(`/school/question-bank/units/${encodeURIComponent(unitId)}/questions`, { method: "POST", body });
             toast("Question added; it waits for review");
             await refresh("draft");
-          }))))));
+          }))),
+      sharing(unit, reviewer, () => refresh()))));
   return box;
 }
 
@@ -159,4 +160,29 @@ function poll(box, unitId, refresh) {
       }
     } catch { clearInterval(timer); }
   }, 4000);
+}
+
+/** Question packs: approved questions in a file, to carry to another school on a USB stick. */
+function sharing(unit, reviewer, refresh) {
+  const file = h("input", { type: "file", accept: ".json,application/json", "aria-label": "Question pack file" });
+  const approve = h("input", { type: "checkbox" });
+  const result = h("p", { class: "small", role: "status" });
+  return h("section", { class: "card" }, h("h2", {}, "Share with another school"),
+    h("p", { class: "muted small" }, "Save the approved questions to a file, copy it to a USB stick, and import it in the other school's app. Names of staff are not included."),
+    h("div", { class: "actions", style: "justify-content:flex-start" },
+      h("button", { class: "btn", type: "button", onclick: (e) => busy(e.target, () => download(`/school/question-bank/export?unit_id=${encodeURIComponent(unit.id)}`)) }, `Save ${unit.label.split(":")[0]}`),
+      h("button", { class: "btn", type: "button", onclick: (e) => busy(e.target, () => download("/school/question-bank/export")) }, "Save all units")),
+    h("div", { class: "inline-form" }, field("Import a question pack", file),
+      reviewer ? h("label", { class: "check" }, approve, h("span", {}, "Approve them at once", h("small", { class: "muted" }, "Otherwise they wait here for review."))) : null,
+      h("button", { class: "btn primary", type: "button", onclick: (e) => busy(e.target, async () => {
+        if (!file.files[0]) { toast("Choose the file first", "bad"); return; }
+        const r = await api(`/school/question-bank/import?approve=${reviewer && approve.checked}`, { method: "POST", body: file.files[0] });
+        const extra = [r.duplicates && `${r.duplicates} already here`, r.unknown_units && `${r.unknown_units} for units not on this computer`,
+          r.unusable && `${r.unusable} unusable`].filter(Boolean);
+        result.textContent = `${r.added} ${r.added === 1 ? "question" : "questions"} added${r.approved ? " and approved" : ", waiting for review"}${extra.length ? ` (${extra.join(", ")})` : ""}.`;
+        toast(result.textContent);
+        file.value = "";
+        if (r.added) setTimeout(refresh, 1500);
+      }) }, "Import")),
+    result);
 }

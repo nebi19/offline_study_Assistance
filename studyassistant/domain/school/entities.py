@@ -21,6 +21,7 @@ class SchoolType(StrEnum):
     PRIVATE = "private"
     COMMUNITY = "community"
     FAITH_BASED = "faith_based"
+    TUTOR = "tutor"            # a private tutor or study group running its own copy (no ministry details)
 
 
 class StudentMode(StrEnum):
@@ -62,6 +63,8 @@ class School:
     student_mode: StudentMode = StudentMode.ANONYMOUS
     show_question_text: bool = True
     retention_years: int = 2
+    tutoring_allowed: bool = False         # teachers may run their own tutoring groups
+    tutoring_own_students: bool = False    # ... with students from classes they teach
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "name_en", _text(self.name_en, "School name"))
@@ -156,8 +159,20 @@ class ClassSection:
     grade: str
     name: str
     homeroom_staff_id: str | None = None
+    # A teacher's tutoring group rather than a school class (see application/school/tutoring.py).
+    kind: str = "class"                 # class | tutoring
+    owner_staff_id: str | None = None   # the tutor, for a group
+    title: str = ""                     # a group's own name, e.g. "Saturday maths"
+    join_code: str | None = None        # students type it to find the group
 
     def __post_init__(self) -> None:
+        if self.kind not in ("class", "tutoring"):
+            raise ValidationFailed("Unknown kind of class")
+        if self.kind == "tutoring":
+            title = " ".join((self.title or "").split())
+            if not 2 <= len(title) <= 60:
+                raise ValidationFailed("A group's name must be 2-60 characters")
+            object.__setattr__(self, "title", title)
         grade = str(self.grade).strip().upper()
         if grade not in GRADE_LEVELS:
             raise ValidationFailed(f"Grade must be one of {', '.join(GRADE_LEVELS)}")
@@ -168,8 +183,12 @@ class ClassSection:
         object.__setattr__(self, "name", name)
 
     @property
+    def is_group(self) -> bool:
+        return self.kind == "tutoring"
+
+    @property
     def label(self) -> str:
-        return f"{self.grade}{self.name}"
+        return self.title if self.is_group else f"{self.grade}{self.name}"
 
 
 # ------------------------------------------------------------------- staff
@@ -197,8 +216,9 @@ class Staff:
     def __post_init__(self) -> None:
         object.__setattr__(self, "full_name", _text(self.full_name, "Full name", max_len=100))
         username = (self.username or "").strip().lower()
-        if not USERNAME.match(username):
-            raise ValidationFailed("Username must be 3-32 characters: letters, digits, '.', '_' or '-'")
+        if not USERNAME.match(username) or not any(c.isalpha() for c in username):
+            # At least one letter: 6-digit names are student IDs on the shared sign-in page.
+            raise ValidationFailed("Username must be 3-32 characters with at least one letter: letters, digits, '.', '_' or '-'")
         object.__setattr__(self, "username", username)
         object.__setattr__(self, "roles", frozenset(Role(r) for r in self.roles))
 

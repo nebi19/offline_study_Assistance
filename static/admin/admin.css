@@ -226,3 +226,152 @@ textarea { background: var(--surface); border: 1px solid var(--line-strong); bor
   .card { box-shadow: none; break-inside: avoid; }
   .marks input.mark-input { border: 0; padding: 0; }
 }
+
+/* Streaks, badges and certificates */
+.streak-card { display: flex; gap: 22px; align-items: center; }
+.streak-big { flex: none; display: grid; justify-items: center; width: 120px; padding: 14px 8px; border-radius: var(--radius); background: var(--primary-soft); color: var(--primary); text-align: center; }
+.streak-big strong { font-size: 2.6rem; line-height: 1; }
+.streak-big span { font-size: .8rem; font-weight: 600; }
+.badge-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.badge-chip.master { background: var(--warn-soft); color: var(--warn); border-color: var(--warn-line); }
+.badge-chip.reader { background: var(--primary-soft); color: var(--primary); }
+.badge-chip.solver { background: var(--good-soft); color: var(--good); border-color: var(--good-line); }
+.print-pages { display: none; }
+@media print {
+  body.printing-pages > *:not(.print-pages) { display: none !important; }
+  body.printing-pages .print-pages { display: block; }
+  .certificate { break-after: page; height: 186mm; display: grid; color: #000; }
+  .certificate:last-child { break-after: auto; }
+  .cert-frame { border: 3px double #6b5a1e; outline: 1px solid #6b5a1e; outline-offset: -9px; padding: 12mm 18mm; display: grid; align-content: center; justify-items: center; gap: 3.5mm; text-align: center; }
+  .cert-school { font-weight: 700; font-size: 13pt; letter-spacing: .04em; text-transform: uppercase; }
+  .cert-school span, .certificate h1 span, .cert-for span { display: block; text-transform: none; letter-spacing: 0; font-weight: 600; }
+  .cert-star { font-size: 30pt; color: #b8860b; line-height: 1; }
+  .certificate h1 { font-size: 28pt; letter-spacing: .02em; margin: 0; }
+  .certificate h1 span { font-size: 16pt; margin-top: 1mm; }
+  .cert-small { font-size: 11pt; color: #333; margin: 0; }
+  .cert-name { font-size: 30pt; font-weight: 700; border-bottom: 1px solid #999; padding: 0 12mm 1mm; margin: 0; }
+  .cert-for { font-size: 14pt; font-weight: 600; max-width: 200mm; margin: 0; }
+  .cert-for span { font-size: 12.5pt; margin-top: 1mm; }
+  .cert-signs { display: flex; gap: 40mm; margin-top: 8mm; font-size: 10.5pt; }
+  .cert-signs div { display: grid; gap: 2mm; justify-items: center; }
+  .cert-signs i { display: block; width: 60mm; border-top: 1px solid #000; }
+}
+
+/* Worksheets (printed) */
+@media print {
+  .worksheet { color: #000; font-size: 11.5pt; line-height: 1.45; }
+  .ws-head { border-bottom: 1.5px solid #000; padding-bottom: 3mm; margin-bottom: 5mm; }
+  .ws-school { font-size: 9.5pt; text-transform: uppercase; letter-spacing: .04em; margin: 0; }
+  .worksheet h1 { font-size: 17pt; margin: 1mm 0 0; }
+  .ws-sub { margin: 0; color: #333; }
+  .ws-lines { display: flex; justify-content: space-between; gap: 8mm; margin-top: 4mm; }
+  .ws-items { padding-left: 7mm; margin: 0; }
+  .ws-items > li { break-inside: avoid; margin-bottom: 4.5mm; }
+  .ws-items p { margin: 0; }
+  .ws-context { font-style: italic; margin-bottom: 1.5mm !important; }
+  .ws-label { font-weight: 700; }
+  .ws-options { list-style: none; padding: 0; margin: 1.5mm 0 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 1mm 8mm; }
+  .ws-answer-space { height: 14mm; border-bottom: 1px dotted #888; }
+  .ws-key { break-before: page; }
+  .ws-key h2 { font-size: 14pt; margin: 0 0 4mm; }
+  .ws-key ol { columns: 2; column-gap: 12mm; padding-left: 7mm; }
+  .ws-key li { break-inside: avoid; margin-bottom: 1.5mm; }
+  .ws-blank { color: #777; }
+  .ws-items.labelled, .ws-key ol.labelled { list-style: none; padding-left: 0; }
+}
+
+/* This week (Overview) */
+.week-card h2 { margin: 0; }
+.week-card .push { margin-left: auto; }
+.week-card .stats { margin: 14px 0 6px; }
+.delta { font-size: .75rem; font-weight: 600; }
+.delta.up { color: var(--good); }
+.delta.down { color: var(--bad); }
+.delta.same { color: var(--muted); font-weight: 500; }
+.week-news { display: grid; gap: 4px 28px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.week-news h3 { margin: 8px 0 4px; font-size: .95rem; }
+.week-news ul { margin: 0; padding-left: 20px; }
+@media print {
+  .week-print { color: #000; font-size: 11pt; line-height: 1.45; }
+  .week-print h1 { font-size: 18pt; margin: 1mm 0 0; }
+  .week-print h2 { font-size: 13pt; margin: 6mm 0 2mm; }
+  .week-print table { width: 100%; border-collapse: collapse; margin-top: 4mm; }
+  .week-print th, .week-print td { border-bottom: 1px solid #999; padding: 1.5mm 2mm; text-align: left; }
+  .week-print .num { text-align: right; }
+  .week-print ul { margin: 0; padding-left: 7mm; }
+  .week-print .ws-school { font-size: 9.5pt; text-transform: uppercase; letter-spacing: .04em; margin: 0; }
+  .week-print .ws-sub { margin: 0; color: #333; }
+  .week-signs { margin-top: 18mm; justify-content: flex-end; font-size: 10.5pt; }
+  .week-signs div { display: grid; gap: 2mm; justify-items: center; }
+  .week-signs i { display: block; width: 60mm; border-top: 1px solid #000; }
+}
+
+/* Report cards */
+.remark-input { width: 100%; min-width: 220px; }
+@media print {
+  .report-card { break-after: page; color: #000; font-size: 10.5pt; line-height: 1.4; }
+  .report-card:last-child { break-after: auto; }
+  .report-card header { text-align: center; border-bottom: 2px solid #000; padding-bottom: 3mm; margin-bottom: 4mm; }
+  .rc-school { font-weight: 700; font-size: 12pt; letter-spacing: .04em; text-transform: uppercase; margin: 0; }
+  .rc-school span { display: block; text-transform: none; letter-spacing: 0; }
+  .report-card h1 { font-size: 18pt; margin: 2mm 0 0; }
+  .report-card h1 span { display: block; font-size: 13pt; }
+  .rc-year { margin: 1mm 0 0; }
+  .rc-who { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 1.5mm 4mm; margin: 0 0 5mm; }
+  .rc-who dt { font-weight: 600; }
+  .rc-who dd { margin: 0; border-bottom: 1px dotted #888; }
+  .rc-marks { width: 100%; border-collapse: collapse; }
+  .rc-marks th, .rc-marks td { border: 1px solid #000; padding: 1.4mm 2mm; text-align: left; }
+  .rc-marks .num { text-align: center; width: 22mm; }
+  .rc-marks th { background: #eee; }
+  .rc-sum td { font-weight: 700; background: #f5f5f5; }
+  .rc-remarks h2 { font-size: 11.5pt; margin: 5mm 0 2mm; }
+  .rc-remarks p { margin: 0 0 2.5mm; }
+  .rc-line { display: inline-block; width: 140mm; border-bottom: 1px solid #888; }
+  .rc-decision { margin: 5mm 0 0; }
+  .rc-signs { margin-top: 14mm; gap: 10mm; justify-content: space-between; display: flex; font-size: 9.5pt; }
+  .rc-signs div { display: grid; gap: 2mm; justify-items: center; }
+  .rc-signs i { display: block; width: 52mm; border-top: 1px solid #000; }
+}
+.chip.bad { background: var(--bad-soft, #fdecec); color: var(--bad); border-color: var(--bad-line, transparent); }
+.chip.warn { background: var(--warn-soft); color: var(--warn); border-color: var(--warn-line); }
+
+/* Attendance */
+.att-tabs { display: inline-flex; gap: 4px; padding: 3px; border-radius: 8px; background: var(--surface-2); margin-bottom: 14px; }
+.att-tabs a { padding: 5px 14px; border-radius: 6px; font-weight: 600; font-size: .88rem; color: var(--muted); text-decoration: none; }
+.att-tabs a.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(15, 17, 23, .08); }
+.att-day { gap: 10px; margin-bottom: 12px; }
+.att-btns { display: inline-flex; gap: 4px; }
+.att-btn { width: 36px; height: 34px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); font-weight: 700; color: var(--muted); cursor: pointer; }
+.att-btn[aria-pressed="true"].present { background: var(--good-soft); color: var(--good); border-color: var(--good-line); }
+.att-btn[aria-pressed="true"].absent { background: var(--bad-soft); color: var(--bad); border-color: var(--bad-line); }
+.att-btn[aria-pressed="true"].late { background: var(--warn-soft); color: var(--warn); border-color: var(--warn-line); }
+.att-btn[aria-pressed="true"].excused { background: var(--primary-soft); color: var(--primary); border-color: var(--primary); }
+.att-table tr.off td:nth-child(2) { font-weight: 600; }
+.att-note { width: 100%; min-width: 160px; }
+.att-table tr:not(.off) .att-note { opacity: .45; }
+@media (max-width: 640px) {
+  .att-table th:first-child, .att-table td:first-child, .att-table th:nth-child(4), .att-table td:nth-child(4) { display: none; }
+  .att-btn { width: 32px; }
+}
+
+/* Students at risk */
+.risk-reasons { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.risk-table td { vertical-align: top; }
+
+/* Setup: a school or a private tutor */
+.setup-kind { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin: 4px 0 16px; }
+.setup-option { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+.setup-option:has(input:checked) { border-color: var(--primary); background: var(--primary-soft); }
+.setup-option span { display: grid; gap: 2px; }
+
+/* ---------------------------------------------------------- tutoring groups */
+.group-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.group-card { display: grid; gap: 6px; color: inherit; text-decoration: none; }
+.group-card:hover { border-color: var(--line-strong); }
+.group-code { font-weight: 700; letter-spacing: .15em; font-variant-numeric: tabular-nums; }
+.group-code.big { font-size: 2.4rem; letter-spacing: .25em; }
+.code-card { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+.pin.temp span { font-size: 1.6rem; letter-spacing: .18em; font-family: ui-monospace, monospace; }
+.setup-code { font-family: ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; }
+.mono { font-family: ui-monospace, monospace; letter-spacing: .04em; }

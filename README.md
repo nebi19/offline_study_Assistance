@@ -119,9 +119,16 @@ exercise question.
 
 ### School administration (`/admin`)
 
-Staff sign in at `http://<lab-pc>:8000/admin`. The first visit, on the lab PC
-itself, runs a one-time setup that creates the school and the administrator.
-From there the school:
+Everyone signs in on one form, on the student page or at `/admin`: staff with
+their username, students with the 6-digit **student ID** on their card. Nobody
+can register themselves: the school creates staff accounts and students.
+
+The very first visit runs a one-time setup that creates the school and its
+administrator. It asks for a **setup code** that the server shows when it
+starts (in its window and log, and in `setup-code.txt` next to the database,
+readable only by the computer's owner). The code works once, is deleted after
+setup, and is replaced after ten wrong tries, so only whoever runs the server
+can become the administrator. From there the school:
 
 - creates the **academic year** (Ethiopian calendar; two semesters by default),
   subjects and **classes** (e.g. 7A, 8B) with their homeroom teachers;
@@ -129,8 +136,11 @@ From there the school:
   homeroom teacher, lab coordinator) and assigns teachers to classes;
 - **imports class lists** from Excel (*Save As → CSV UTF-8*; Amharic names and
   headers work). Every row is checked and shown before anything is saved;
-- optionally turns on **PIN sign-in** (needs the school to confirm guardians'
-  consent) and prints **sign-in cards**, 8 per A4 page;
+- turns on **student sign-in** (needs the school to confirm guardians'
+  consent) and prints **sign-in cards**, 8 per A4 page: each student's ID and a
+  temporary password. At the first sign-in the student chooses their own
+  password (at least 6 characters). A forgotten password: print that student a
+  new card (*Students → New password*);
 - per class, chooses which **units** students can open, **sets work** (read a
   section, chosen textbook exercises, or a quiz, with an optional due date) and sees **who has
   done it** and how the class uses each unit;
@@ -138,21 +148,81 @@ From there the school:
   edit or write their own, and quizzes then open at once. A quiz set as work
   uses only approved questions (at least 3 per unit). While nobody uses the
   app, the AI writes more drafts by itself, up to 10 per unit; reviewers can
-  turn that off;
+  turn that off. Approved questions can be saved to a **question pack** (a
+  file) and loaded at another school, e.g. by USB stick; they arrive as
+  drafts unless a reviewer loads them;
+- prints **worksheets** (A4, with a separate answer-key page) from chosen
+  textbook exercises, from bank questions of a unit, or as a **mock exam**
+  across a whole grade. Weak sections under Insights have a *Print practice*
+  button that opens a worksheet for that section;
+- runs a **live class quiz**: a quiz game on the projector from approved
+  questions. Students join on the lab computers with a 6-digit code, each
+  question closes when time is up or everyone has answered, and faster right
+  answers score more. The class sees the right answer and the top five after
+  each question, and the winners at the end. Results can be printed;
+- shows **streaks and badges**: a class keeps a weekly practice streak (5
+  quizzes, exercises or lessons a week; weeks when the whole school is closed
+  do not break it). Signed-in students also get their own streak and badges
+  (unit master for 80% in a quiz, a whole unit read, 10/25/50/100 exercises
+  right), shown on their home page. Teachers print **certificates** (A4,
+  English and Amharic, with signature lines) for the badges of the last week,
+  month or all;
+- shows the director **this week** on the Overview page: active students,
+  quizzes, quiz average and exercises against last week, the classes that met
+  their practice goal, badges earned, live quizzes, classes with no practice
+  and the hardest unit. It prints as one A4 page for staff meetings;
 - sees **insights** per textbook section (weak sections, what students ask,
   who has not been active), a page per student, and the **live class**;
 - keeps **marks**: the academic lead sets the assessment plan (weights add up
   to 100%), the subject teacher types marks or uses app quizzes, submits, and
   the lead locks. Results print or export to Excel;
+- prints **report cards**: one A4 card per student (English and Amharic) with
+  every subject's total per term and for the year, the average, the class
+  rank, days absent, conduct (A–D) and the homeroom teacher's remark, plus
+  lines for the promotion decision and signatures. The homeroom teacher (or
+  the leadership) types conduct and remarks under *Marks → Report cards*. The
+  layout is a general one: check it against your school's or woreda's format;
+- takes **attendance**: a daily register per class (present, absent, late,
+  excused, with a reason), everyone present to start with, so a teacher only
+  taps the exceptions. Totals per term show each student's share of days
+  missed and flag early, close-to-chronic (10%) and chronic (15%) absence.
+  Totals print or export to Excel;
+- lists **students at risk**: students missing 10% of school days or more,
+  below 50% in a subject (once 30% of its marks are in), or (where students
+  sign in) not practising for three weeks, with the reason in plain words and
+  the guardian's phone. Teachers see their classes, the leadership the whole
+  school; the Overview counts them;
 - looks after itself under **System**: health checks, a backup every day,
-  copying to a USB stick, and restoring.
+  a backup before every software update, copying to a USB stick, and restoring.
 
 The administration pages have an Amharic menu and labels (the wording still
 needs checking by a native speaker; long explanations are in English).
 
-Students choose their class when they open the app (and, in PIN mode, find
-their name and type their PIN). Work from the teacher appears at the top of
-their page. Without a school set up, the app works as before.
+**Private tutors and study groups** can run their own copy, for example on a
+laptop whose Wi-Fi hotspot the students join. At setup, choose *A private tutor
+or study group*: no ministry details are asked, and the one account is both
+director and teacher (it can take attendance and enter marks). Such a copy is
+completely separate from any school's; question packs can still move
+questions between them.
+
+**Tutoring groups** let a school's teachers also run their own groups (extra
+lessons, revision, students from outside the school). The director turns them
+on in *School settings*; teachers then see *Tutoring groups* in the menu. Each
+group has a 6-digit join code: students of the school sign in, choose *Join a
+tutoring group* and type the code; students from outside are added by the
+teacher, who gets a sign-in card (student ID and temporary password) for them.
+A student in a group switches between their class and their groups on their
+own page. Class work and live quizzes work for a group as for a class. A group is
+private to its teacher (the director sees only which groups exist and their
+size) and never appears in marks, report cards, attendance or the school's
+lists. By default a teacher cannot take students from the classes they teach;
+the director can allow it. See `docs/requirements/teacher_and_tutoring.md`.
+
+Students sign in with their student ID and password (schools that keep no
+names can instead let students just choose their class). Work from the teacher appears at the top of
+their page. A signed-in student also gets **Try again**: the textbook
+exercises they got wrong (only those the calculator or the teacher's answer
+key marked wrong), to answer again until they are right. Without a school set up, the app works as before.
 
 ### 11. Dark mode and phones
 
@@ -170,7 +240,15 @@ their page. Without a school set up, the app works as before.
 4. Open the Summary tab and flip a flashcard.
 5. Switch on game mode and go through two cards.
 6. Open the Teacher view and turn on answer-key mode.
-7. Finish by unplugging the network cable: everything keeps working.
+7. Show the streak and badges on a signed-in student's home page, then print a
+   certificate under **Badges & certificates**.
+8. Sign in to `/admin` as a teacher, open **Live quiz**, start a game and join
+   it from two other browser windows (one of them a phone-sized window).
+9. Sign in as the director: show **This week** on the Overview page and print
+   it, open **Students at risk**, then print a mock exam under **Worksheets**.
+   As a teacher, take today's **Attendance** and print a **report card**
+   (*Marks → All subjects → Report cards*).
+10. Finish by unplugging the network cable: everything keeps working.
 
 ## How it works
 
@@ -294,7 +372,8 @@ The app then starts when the lab PC turns on and again after a crash
 ### Backups
 
 The app saves a copy of its database every day in `data/backups/` and keeps
-two weeks. That does not help if the PC breaks, so **copy one to a USB stick
+two weeks. Before a software update changes the database it saves one more
+copy (*Before an update*, the last five are kept). That does not help if the PC breaks, so **copy one to a USB stick
 every week** (*System → Copy to a USB stick*). On a new computer, install the
 app, open `/admin` and choose to restore a backup instead of setting up a school.
 Backups hold students' names and marks: keep the stick locked away. A deleted
@@ -303,14 +382,15 @@ student stays in older backups until those are replaced.
 ### Try it with a sample school
 
 `scripts/demo.sh` starts a separate copy on port 8001 with invented staff,
-students, quiz results and marks. It never touches the real school's data.
+students, quiz results, marks and five earlier weeks of practice (so streaks
+and badges have something to show). It never touches the real school's data.
 
 Options (environment variables):
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `PORT` | `8000` | Port of the web app |
-| `TEACHER_PIN` | not set | If set, the old teacher view (`#teacher`) asks for this PIN, and `/admin` setup can be run from another computer with it |
+| `TEACHER_PIN` | not set | Before the school is set up, the teacher view (`#teacher`) asks for this PIN. After setup it needs a staff sign-in and the PIN no longer opens it. (Setup itself needs the one-time setup code, never this PIN.) |
 | `CHAT_MODEL` | `qwen2.5:3b` | Any Ollama chat model |
 | `NUM_GPU` | `0` | `0` = CPU only. `auto` lets Ollama use a GPU |
 | `MIN_SCORE` | `0.62` | How close a passage must be to count as "in the textbook" |
@@ -402,12 +482,24 @@ starts, so the first student does not wait for it.
   why the teacher's answer key always wins.
 - **Grade 8** is from the earlier curriculum; no new-curriculum copy was found.
 - **One model at a time.** Ten students asking at once will queue.
+- **Live quiz results are not saved.** A game lives in the server's memory for
+  the lesson: restarting the app ends it, and scores do not go into marks or
+  progress (the activity log keeps the number of players and the average).
+  Print the results page to keep them. Questions are in English.
+
+### Security
+
+Staff and student passwords lock for five minutes after five wrong tries, and staff sessions end after twelve hours. Every page is served with
+a strict content security policy (scripts only from this server), and pages
+cannot be framed by other sites. The API description at `/api/docs` is off
+unless `API_DOCS=1` is set. The app speaks plain HTTP on the school network:
+keep the lab network closed to the internet, or put it behind an HTTPS proxy.
 
 ## Development
 
 ```bash
 uv sync
-uv run pytest          # 261 tests; they use a fake model, so no Ollama needed
+uv run pytest          # 297 tests; they use a fake model, so no Ollama needed
 ```
 
 | Path | What it is |

@@ -15,8 +15,8 @@ from ..domain.errors import NotFound, ValidationFailed
 from .db.engine import SQLiteEngine
 from .db.migrations import migration_files
 
-_NAME = re.compile(r"^school-(\d{8}-\d{6}(?:-\d+)?)-(daily|manual|before-restore)\.db$")
-KEEP = {"daily": 14, "manual": 10, "before-restore": 5}
+_NAME = re.compile(r"^school-(\d{8}-\d{6}(?:-\d+)?)-(daily|manual|before-restore|before-upgrade)\.db$")
+KEEP = {"daily": 14, "manual": 10, "before-restore": 5, "before-upgrade": 5}
 USB_ROOTS = ("/media/", "/run/media/")
 
 

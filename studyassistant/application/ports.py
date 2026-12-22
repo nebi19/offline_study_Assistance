@@ -24,8 +24,11 @@ from ..domain.school.entities import (
     TeachingAssignment,
 )
 from ..domain.school.gradebook import Cell, Component, MarkSource, SheetStatus
+from ..domain.school.attendance import Entry, Summary
+from ..domain.school.report_cards import Remark
 from ..domain.school.insights import Tally
-from ..domain.school.learning import Assignment, CatalogUnit
+from ..domain.school.learning import Assignment, CatalogUnit, Mistake
+from ..domain.school.live_quiz import LiveGame
 from ..domain.school.question_bank import BankQuestion, QuestionStatus
 from ..domain.school.students import EnrolledStudent, Enrollment, EnrollmentStatus, Student
 
@@ -54,6 +57,8 @@ class TokenService(Protocol):
     def digest(self, token: str) -> str: ...  # what is stored; the token itself never is
 
     def new_pin(self, digits: int) -> str: ...
+
+    def new_password(self, length: int) -> str: ...  # a temporary password, easy to read off a card
 
 
 class Transactions(Protocol):
@@ -98,9 +103,17 @@ class ClassSectionRepository(Protocol):
 
     def find(self, year_id: str, grade: str, name: str) -> ClassSection | None: ...
 
-    def list(self, year_id: str) -> list[ClassSection]: ...
+    def list(self, year_id: str) -> list[ClassSection]: ...  # school classes only, never tutoring groups
 
     def save(self, section: ClassSection) -> None: ...
+
+    def groups(self, year_id: str, owner_staff_id: str | None = None) -> list[ClassSection]: ...
+
+    def by_code(self, code: str) -> ClassSection | None: ...
+
+    def group_names(self, year_id: str) -> set[str]: ...
+
+    def remove(self, section_id: str) -> None: ...  # tutoring groups only
 
 
 @dataclass(frozen=True)
@@ -146,9 +159,10 @@ class TeachingAssignmentRepository(Protocol):
 @dataclass(frozen=True)
 class StudentCredentials:
     student: Student
-    pin_hash: str | None
-    failed_pins: int
+    password_hash: str | None
+    failed_logins: int
     locked_until: float | None
+    must_change_password: bool
 
 
 class StudentRepository(Protocol):
@@ -164,15 +178,29 @@ class StudentRepository(Protocol):
 
     def active_enrollment(self, student_id: str, academic_year_id: str) -> Enrollment | None: ...
 
-    def in_class(self, class_section_id: str) -> list[EnrolledStudent]: ...  # active only, by roster number
+    def in_class(self, class_section_id: str) -> list[EnrolledStudent]: ...  # active only, by roster number; group members too
+
+    def add_member(self, group_id: str, student_id: str, at: float) -> None: ...
+
+    def remove_member(self, group_id: str, student_id: str) -> None: ...
+
+    def add_guest(self, student: Student, tutor_id: str) -> None: ...
+
+    def guest_of(self, student_id: str) -> str | None: ...  # the tutor who added a guest learner
+
+    def remove_guest_if_alone(self, student_id: str) -> bool: ...
 
     def by_roster_no(self, class_section_id: str, roster_no: int) -> EnrolledStudent | None: ...
 
     def credentials(self, student_id: str) -> StudentCredentials | None: ...
 
-    def set_pin(self, student_id: str, pin_hash: str | None) -> None: ...
+    def by_login_id(self, login_id: str) -> StudentCredentials | None: ...
 
-    def record_pin_attempt(self, student_id: str, *, success: bool, locked_until: float | None) -> None: ...
+    def set_password(self, student_id: str, password_hash: str | None, *, temporary: bool) -> None: ...
+
+    def record_login_attempt(self, student_id: str, *, success: bool, locked_until: float | None) -> None: ...
+
+    def memberships(self, student_id: str) -> list[str]: ...  # tutoring groups the student is in
 
     def count_in_class(self, class_section_id: str) -> int: ...
 
@@ -314,6 +342,10 @@ class GradebookRepository(Protocol):
 
     def set_sheet_status(self, class_id: str, subject_id: str, term_id: str, status: SheetStatus, by: str, at: float) -> None: ...
 
+    def remarks(self, class_id: str) -> dict[tuple[str, str], Remark]: ...  # (student, term)
+
+    def set_remark(self, class_id: str, student_id: str, term_id: str, remark: Remark, by: str, at: float) -> None: ...
+
 
 # ------------------------------------------------------------------ system
 
@@ -419,6 +451,15 @@ class ActivityRepository(Protocol):
 
     def visit_count(self, student_id: str, low: float, high: float) -> int: ...
 
+    def practice_days(self, low: float, high: float, class_id: str | None = None,
+                      student_id: str | None = None) -> dict[date, int]:
+        """Quizzes, exercise checks and lessons finished per local day (the whole school if no class or student)."""
+        ...
+
+    def practice_days_by_student(self, low: float, high: float, class_id: str) -> dict[str, dict[date, int]]: ...
+
+    def mistakes(self, student_id: str, limit: int) -> list[Mistake]: ...  # newest first
+
 
 # ------------------------------------------------------------- question bank
 
@@ -461,3 +502,30 @@ class JobQueue(Protocol):
     def submit(self, kind: str, target: str, work) -> Job: ...
 
     def jobs(self) -> list[Job]: ...
+
+
+class LiveGameStore(Protocol):
+    """Live class quizzes being played. They last a lesson, so memory is enough."""
+
+    def add(self, game: LiveGame) -> None: ...
+
+    def get(self, game_id: str) -> LiveGame | None: ...
+
+    def by_code(self, code: str) -> LiveGame | None: ...
+
+    def all(self) -> list[LiveGame]: ...
+
+    def remove(self, game_id: str) -> None: ...
+
+
+# ------------------------------------------------------------------ attendance
+
+
+class AttendanceRepository(Protocol):
+    def day(self, class_id: str, day: date) -> dict[str, Entry]: ...  # by student; empty: not taken
+
+    def save_day(self, class_id: str, day: date, entries: dict[str, Entry], by: str, at: float) -> None: ...
+
+    def summaries(self, class_id: str, low: date, high: date) -> dict[str, Summary]: ...  # by student, both days included
+
+    def days_taken(self, class_id: str, low: date, high: date) -> list[date]: ...

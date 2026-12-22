@@ -1,4 +1,4 @@
-"""Students: roster import, class lists, PIN cards (staff) and sign-in (students)."""
+"""Students: roster import, class lists, sign-in cards (staff) and sign-in (students)."""
 
 from __future__ import annotations
 
@@ -12,8 +12,10 @@ from ...infrastructure.network import lan_addresses
 from ...infrastructure.qr import qr_matrix
 from ..dependencies import current_staff, services
 from ..schemas import (
-    IssuePinsIn,
+    IssueCardsIn,
     StudentLoginIn,
+    StudentPasswordIn,
+    SwitchClassIn,
     StudentUpdateIn,
     TransferIn,
     class_out,
@@ -86,18 +88,18 @@ def addresses(request: Request, _: Staff = Depends(current_staff)) -> dict:
     return {"addresses": [f"http://{ip}{f':{port}' if port and port != 80 else ''}" for ip in lan_addresses()]}
 
 
-@staff_router.post("/classes/{class_id}/pins")
-def issue_pins(class_id: str, response: Response, body: IssuePinsIn | None = None,
-               staff: Staff = Depends(current_staff), s: SchoolServices = Depends(services)) -> dict:
-    """New PINs for printing. They are shown only in this response."""
+@staff_router.post("/classes/{class_id}/cards")
+def issue_cards(class_id: str, response: Response, body: IssueCardsIn | None = None,
+                staff: Staff = Depends(current_staff), s: SchoolServices = Depends(services)) -> dict:
+    """Sign-in cards: student IDs and new temporary passwords, shown only in this response."""
     response.headers.update(NO_STORE)
-    issued = s.students.issue_pins(staff, class_id, body.student_ids if body else None)
+    issued = s.students.issue_cards(staff, class_id, body.student_ids if body else None)
     section = s.academic.class_section(class_id)
     return {"class": class_out(section),
             "cards": [{"student_id": c.student.id, "full_name": c.student.full_name, "roster_no": c.roster_no,
-                       "pin": c.pin,
+                       "login_id": c.login_id, "password": c.password,
                        # The part after "#" stays in the browser; it is never sent to a server.
-                       "qr": qr_matrix(f"{body.address}/#card={section.id}.{c.student.id}.{c.pin}") if body and body.address else None}
+                       "qr": qr_matrix(f"{body.address}/#card={c.login_id}.{c.password}") if body and body.address else None}
                       for c in issued]}
 
 
@@ -111,26 +113,33 @@ def student_token(x_student_token: str = Header(default="")) -> str:
 @student_router.get("/classes")
 def current_classes(s: SchoolServices = Depends(services)) -> dict:
     if not s.setup.is_configured():
-        return {"student_mode": "anonymous", "classes": []}
-    mode = str(s.academic.school().student_mode)
-    return {"student_mode": mode, "classes": [class_out(c) for c in s.student_auth.current_classes()]}
-
-
-@student_router.get("/classes/{class_id}/roster")
-def sign_in_roster(class_id: str, s: SchoolServices = Depends(services)) -> dict:
-    section, students = s.student_auth.sign_in_roster(class_id)
-    # Only what a child needs to find their own name.
-    return {"class": class_out(section),
-            "students": [{"id": e.student.id, "roster_no": e.enrollment.roster_no, "full_name": e.student.full_name}
-                         for e in students]}
+        return {"student_mode": "anonymous", "classes": [], "tutoring": False}
+    school = s.academic.school()
+    return {"student_mode": str(school.student_mode), "tutoring": school.tutoring_allowed,
+            "classes": [class_out(c) for c in s.student_auth.current_classes()]}
 
 
 @student_router.post("/login")
 def student_login(body: StudentLoginIn, response: Response, s: SchoolServices = Depends(services)) -> dict:
     response.headers.update(NO_STORE)
-    token, student, section = s.student_auth.login(body.class_id, body.student_id, body.pin)
-    return {"token": token, "student": {"id": student.id, "full_name": student.full_name},
-            "class": class_out(section)}
+    token, student, section = s.student_auth.login(body.login_id, body.password)
+    return {"token": token, **student_session_out(s, student, section)}
+
+
+@student_router.post("/password", status_code=204)
+def student_password(body: StudentPasswordIn, token: str = Depends(student_token),
+                     s: SchoolServices = Depends(services)) -> Response:
+    s.student_auth.change_password(token, body.current_password, body.new_password)
+    return Response(status_code=204)
+
+
+@student_router.post("/switch")
+def switch_class(body: SwitchClassIn, response: Response, token: str = Depends(student_token),
+                 s: SchoolServices = Depends(services)) -> dict:
+    """Learn in another of the student's classes or groups: a new session there."""
+    response.headers.update(NO_STORE)
+    new_token, student, section = s.student_auth.switch_class(token, body.class_id)
+    return {"token": new_token, **student_session_out(s, student, section)}
 
 
 @student_router.post("/logout", status_code=204)
@@ -143,4 +152,11 @@ def student_logout(token: str = Depends(student_token), s: SchoolServices = Depe
 @student_router.get("/me")
 def student_me(token: str = Depends(student_token), s: SchoolServices = Depends(services)) -> dict:
     student, section = s.student_auth.authenticate(token)
-    return {"student": {"id": student.id, "full_name": student.full_name}, "class": class_out(section)}
+    return student_session_out(s, student, section)
+
+
+def student_session_out(s: SchoolServices, student, section) -> dict:
+    return {"student": {"id": student.id, "full_name": student.full_name, "login_id": student.login_id},
+            "class": class_out(section),
+            "classes": [class_out(c) for c in s.student_auth.classes_of(student.id)],
+            "must_change_password": s.student_auth.must_change_password(student.id)}
