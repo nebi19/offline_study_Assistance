@@ -856,3 +856,25 @@ button.lq-option:disabled { cursor: default; filter: none; transform: none; }
 .peer-group li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 4px; border-top: 1px solid var(--line); }
 .peer-group .grow { flex: 1; font-weight: 600; }
 .peer-units { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+
+/* Grade 8 exam readiness card (student page) */
+.readiness { display: grid; gap: 10px; padding-bottom: 14px; }
+.readiness h2 { margin-bottom: 0; }
+.readiness p { margin: 0; }
+.readiness-count { display: grid; gap: 2px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--primary-soft); color: var(--primary); }
+.readiness-count strong { font-size: 1.05rem; }
+.readiness-main { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.readiness-chip { font-size: .9rem; padding: 5px 12px; }
+.readiness-chip.warn { background: var(--warn-soft); color: var(--warn); border-color: var(--warn-line); }
+.readiness-chip.bad { background: var(--bad-soft); color: var(--bad); border-color: var(--bad-line); }
+.readiness-score { display: inline-flex; gap: 6px; align-items: baseline; }
+.readiness-score strong { font-size: 1.5rem; font-weight: 750; color: var(--text); }
+.readiness-facts { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; }
+.readiness-units { display: grid; gap: 6px; }
+.readiness-units > div { display: grid; gap: 6px; }
+.readiness-unit { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 8px; width: 100%; text-align: left; padding: 8px 12px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--surface-2); color: var(--text); }
+.readiness-unit:hover { border-color: var(--primary); color: var(--primary); }
+.readiness-unit .eyebrow { grid-column: 1; font-size: .72rem; color: var(--muted); }
+.readiness-unit > span:nth-child(2) { grid-column: 1; font-weight: 600; overflow-wrap: anywhere; }
+.readiness-unit svg { grid-column: 2; grid-row: 1 / span 2; width: 18px; height: 18px; }
+.readiness-note { font-size: .8rem; }

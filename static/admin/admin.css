@@ -582,3 +582,22 @@ textarea { background: var(--surface); border: 1px solid var(--line-strong); bor
   .plan-head th { background: #eee; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .plan-table tr { break-inside: avoid; }
 }
+
+/* ---------- Exam readiness ---------- */
+.ready-exam .row { align-items: center; justify-content: space-between; gap: 12px; }
+.ready-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 12px 0; }
+.ready-tile { border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; background: var(--surface); display: flex; flex-direction: column; }
+.ready-tile strong { font-size: 1.6rem; line-height: 1.1; }
+.ready-tile span { color: var(--muted); font-size: .9rem; }
+.ready-tile.ready { border-color: var(--good-line); background: var(--good-soft); }
+.ready-tile.almost { border-color: var(--warn-line); background: var(--warn-soft); }
+.ready-tile.not_yet { border-color: var(--bad-line); background: var(--bad-soft); }
+.ready-chip { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: .85rem; font-weight: 600; border: 1px solid var(--line); background: var(--surface-2); color: var(--text-2); white-space: nowrap; }
+.ready-chip.ready { background: var(--good-soft); border-color: var(--good-line); color: var(--good); }
+.ready-chip.almost { background: var(--warn-soft); border-color: var(--warn-line); color: var(--warn); }
+.ready-chip.not_yet { background: var(--bad-soft); border-color: var(--bad-line); color: var(--bad); }
+.ready-bar { display: inline-block; width: 70px; height: 8px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--line); vertical-align: middle; overflow: hidden; }
+.ready-bar i { display: block; height: 100%; background: var(--primary); }
+.ready-unit { display: inline-block; margin: 0 4px 2px 0; padding: 1px 6px; border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid var(--line); font-size: .8rem; white-space: nowrap; }
+.ready-table td { vertical-align: middle; }
+@media print { .ready-tile, .ready-chip { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }

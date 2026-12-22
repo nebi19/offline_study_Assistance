@@ -27,6 +27,8 @@ from ..errors import ValidationFailed
 TITLE_LENGTH = (3, 80)
 DURATION_MINUTES = (5, 180)
 PROBLEM_COUNT = (3, 40)
+MOCK_PROBLEM_COUNT = (10, 60)    # a mock exam covers the whole syllabus
+KINDS = ("contest", "mock")
 MAX_CLASSES = 12
 LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
@@ -61,16 +63,20 @@ class Contest:
     class_ids: tuple[str, ...]
     created_at: float = 0.0
     ended_early_at: float | None = None
+    kind: str = "contest"            # or "mock": a mock exam over the exam syllabus
 
     def __post_init__(self) -> None:
+        if self.kind not in KINDS:
+            raise ValidationFailed("Unknown kind of contest")
         title = " ".join((self.title or "").split())
         if not TITLE_LENGTH[0] <= len(title) <= TITLE_LENGTH[1]:
             raise ValidationFailed(f"The contest's name must be {TITLE_LENGTH[0]}-{TITLE_LENGTH[1]} characters")
         object.__setattr__(self, "title", title)
         if not DURATION_MINUTES[0] <= self.duration_minutes <= DURATION_MINUTES[1]:
             raise ValidationFailed(f"A contest lasts {DURATION_MINUTES[0]}-{DURATION_MINUTES[1]} minutes")
-        if not PROBLEM_COUNT[0] <= len(self.problems) <= PROBLEM_COUNT[1]:
-            raise ValidationFailed(f"Choose {PROBLEM_COUNT[0]}-{PROBLEM_COUNT[1]} problems")
+        low, high = MOCK_PROBLEM_COUNT if self.kind == "mock" else PROBLEM_COUNT
+        if not low <= len(self.problems) <= high:
+            raise ValidationFailed(f"Choose {low}-{high} problems")
         if len({p.question_id for p in self.problems}) != len(self.problems):
             raise ValidationFailed("A problem is chosen twice")
         if not 1 <= len(set(self.class_ids)) <= MAX_CLASSES:

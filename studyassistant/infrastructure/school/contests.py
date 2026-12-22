@@ -18,10 +18,10 @@ class SqlContestRepository:
                      "answer_index": p.answer_index, "explanation": p.explanation} for p in c.problems]
         with self.db.transaction():
             self.db.execute(
-                """INSERT INTO contests (id, title, created_by, starts_at, duration_minutes, exam_mode, problems_json, created_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                """INSERT INTO contests (id, title, created_by, starts_at, duration_minutes, exam_mode, problems_json, created_at, kind)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (c.id, c.title, c.created_by, c.starts_at, c.duration_minutes, int(c.exam_mode),
-                 json.dumps(problems, ensure_ascii=False), c.created_at))
+                 json.dumps(problems, ensure_ascii=False), c.created_at, c.kind))
             for class_id in c.class_ids:
                 self.db.execute("INSERT INTO contest_classes (contest_id, class_section_id) VALUES (?, ?)", (c.id, class_id))
 
@@ -81,4 +81,14 @@ class SqlContestRepository:
         problems = tuple(Problem(p["question_id"], p["unit_id"], p["question"], tuple(p["options"]), p["answer_index"],
                                  p.get("explanation", "")) for p in json.loads(row["problems_json"]))
         return Contest(row["id"], row["title"], row["created_by"] or "", row["starts_at"], row["duration_minutes"],
-                       bool(row["exam_mode"]), problems, tuple(classes), row["created_at"], row["ended_early_at"])
+                       bool(row["exam_mode"]), problems, tuple(classes), row["created_at"], row["ended_early_at"], row["kind"])
+
+    def official_answers(self, student_ids: list[str]) -> list[tuple[str, str, int, bool]]:
+        """(contest_id, student_id, problem_no, correct) of these students' official answers, in any contest."""
+        if not student_ids:
+            return []
+        marks = ",".join("?" * len(student_ids))
+        rows = self.db.fetch_all(
+            f"""SELECT contest_id, student_id, problem_no, correct FROM contest_answers
+                WHERE practice = 0 AND student_id IN ({marks})""", tuple(student_ids))
+        return [(r[0], r[1], r[2], bool(r[3])) for r in rows]

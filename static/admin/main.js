@@ -1,6 +1,6 @@
 // School administration: one page, hash routes, a view module per screen.
 
-import { api, can, session, whenSignedOut } from "./api.js";
+import { api, can, hasRole, session, whenSignedOut } from "./api.js";
 import { h, mount, toast } from "./ui.js";
 import { renderLogin, renderPasswordChange, renderSetup } from "./views/auth.js";
 import { renderOverview } from "./views/overview.js";
@@ -24,6 +24,7 @@ import { renderAtRisk } from "./views/atrisk.js";
 import { renderTutoring } from "./views/tutoring.js";
 import { renderContests } from "./views/contests.js";
 import { renderMastery } from "./views/mastery.js";
+import { renderReadiness } from "./views/readiness.js";
 import { renderGroups } from "./views/groups.js";
 import { renderPlans } from "./views/plans.js";
 import { renderData, renderSystem } from "./views/system.js";
@@ -37,6 +38,7 @@ const ROUTES = [
   { path: "plans", label: "Lesson plans", render: renderPlans, show: () => can("units.manage") || hasRole("admin", "academic_lead") },
   { path: "insights", label: "Insights", render: renderInsights, show: () => can("insights.view") },
   { path: "mastery", label: "Mastery grid", render: renderMastery, show: () => can("insights.view") },
+  { path: "readiness", label: "Exam readiness", render: renderReadiness, show: () => can("insights.view") },
   { path: "awards", label: "Badges & certificates", render: renderAwards, show: () => can("insights.view") },
   { path: "attendance", label: "Attendance", render: renderAttendance, show: () => can("attendance.take") || can("insights.view") },
   { path: "atrisk", label: "Students at risk", render: renderAtRisk, show: () => can("insights.view") || can("overview.view") },

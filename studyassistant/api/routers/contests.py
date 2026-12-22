@@ -39,11 +39,12 @@ class ContestIn(BaseModel):
 
 
 class AnswerIn(BaseModel):
-    problem: int = Field(ge=0, le=39)
+    problem: int = Field(ge=0, le=59)
     choice: int = Field(ge=0, le=9)          # the position as shown to this student
 
 
-def starts_at(body: ContestIn, now: float) -> float:
+def starts_at(body: ContestIn | BaseModel, now: float) -> float:
+    """From ``starts_in_minutes``, or ``start_day`` and ``start_time``, of a contest or mock exam form."""
     if body.starts_in_minutes is not None:
         return now + body.starts_in_minutes * 60
     m = re.fullmatch(r"(\d{1,2}):(\d{2})", body.start_time.strip())
@@ -55,7 +56,7 @@ def starts_at(body: ContestIn, now: float) -> float:
 
 def contest_out(c: Contest, phase: Phase, now: float) -> dict:
     return {
-        "id": c.id, "title": c.title, "phase": phase, "exam_mode": c.exam_mode,
+        "id": c.id, "title": c.title, "kind": c.kind, "phase": phase, "exam_mode": c.exam_mode,
         "starts_at": c.starts_at, "ends_at": c.ends_at, "duration_minutes": c.duration_minutes,
         "problems": len(c.problems), "class_ids": list(c.class_ids), "created_by": c.created_by,
         "ended_early": c.ended_early_at is not None, "now": now,

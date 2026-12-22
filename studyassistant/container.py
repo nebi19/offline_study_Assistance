@@ -33,6 +33,7 @@ from .application.school.contests import ContestService
 from .application.school.mastery import MasteryService
 from .application.school.peer_groups import PeerGroupService
 from .application.school.lesson_plans import LessonPlanService
+from .application.school.readiness import ReadinessService
 from .application.school.tutoring import TutoringService
 from .infrastructure.backups import BackupStore
 from .infrastructure.curriculum_catalog import StaticCatalog
@@ -73,6 +74,7 @@ class SchoolServices:
     mastery: MasteryService
     peer_groups: PeerGroupService
     lesson_plans: LessonPlanService
+    readiness: ReadinessService
     early_warning: EarlyWarningService
     mistakes: MistakesService
     gradebook: GradebookService
@@ -148,6 +150,7 @@ def build_school_services(
         mastery=mastery,
         peer_groups=PeerGroupService(ctx, mastery),
         lesson_plans=LessonPlanService(ctx),
+        readiness=ReadinessService(ctx),
         early_warning=EarlyWarningService(ctx, gradebook),
         mistakes=MistakesService(ctx),
         system=SystemService(ctx),

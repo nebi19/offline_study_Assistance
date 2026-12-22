@@ -326,6 +326,15 @@ class LearningRepository(Protocol):
         """Textbook exercises by (student_id, unit_id): (right at least once, tried)."""
         ...
 
+    # By student, whatever class they were in (exam readiness spans years)
+    def quiz_results_of(self, student_ids: list[str]) -> list[QuizResult]: ...
+
+    def exercise_tallies_of(self, student_ids: list[str]) -> dict[tuple[str, str], tuple[int, int]]:
+        """(student, unit) -> (exercises right at least once, exercises tried), over all classes."""
+        ...
+
+    def sections_read_by(self, student_ids: list[str]) -> set[tuple[str, str]]: ...  # (student, section)
+
 
 # --------------------------------------------------------------- gradebook
 
@@ -556,6 +565,8 @@ class ContestRepository(Protocol):
     def answer(self, contest_id: str, submission: Submission) -> bool: ...  # False: already answered
 
     def submissions(self, contest_id: str, student_id: str | None = None) -> list[Submission]: ...
+
+    def official_answers(self, student_ids: list[str]) -> list[tuple[str, str, int, bool]]: ...
 
 
 class PeerGroupRepository(Protocol):

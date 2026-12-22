@@ -99,6 +99,11 @@ const TEXT = {
     contestMinutes: (m) => `${m} min`, contestRight: "Right!", contestWrong: "Not right",
     peerTitle: (n) => `Your 1-to-5 group (group ${n})`, peerYouLead: "You lead this group. Help your classmates with the units below.",
     peerLeader: (name) => `Your leader: ${name}`, peerHelpWith: "Help with:",
+    rdTitle: "Grade 8 exam", rdDays: (n) => `${n} days to the Grade 8 exam`, rdTomorrow: "The exam is tomorrow", rdToday: "The exam is today",
+    rdReady: "Ready", rdAlmost: "Almost", rdNotYet: "Not yet", rdTooLittle: "Practise more",
+    rdTooLittleNote: "Practise more units so we can tell how ready you are.", rdScore: "Readiness",
+    rdUnits: (a, b) => `${a} of ${b} units practised`, rdMock: (r, n) => `Last mock exam: ${r}/${n}`,
+    rdWorkOn: "Work on these units", rdNote: "This is an estimate from your practice, not the official result.",
   },
   am: {
     appName: "የጥናት ረዳት", tagline: "ሂሳብ · ያለ ኢንተርኔት ይሰራል", unit: "ምዕራፍ", grade: "ክፍል",
@@ -197,6 +202,11 @@ const TEXT = {
     contestMinutes: (m) => `${m} ደቂቃ`, contestRight: "ትክክል!", contestWrong: "ትክክል አይደለም",
     peerTitle: (n) => `የእርስዎ 1 ለ 5 ቡድን (ቡድን ${n})`, peerYouLead: "እርስዎ የዚህ ቡድን መሪ ነዎት። የክፍል ጓደኞችዎን ከታች ባሉት ምዕራፎች ይርዷቸው።",
     peerLeader: (name) => `መሪዎ፦ ${name}`, peerHelpWith: "እርዳታ በ፦",
+    rdTitle: "የ8ኛ ክፍል ፈተና", rdDays: (n) => `ለ8ኛ ክፍል ፈተና ${n} ቀናት ቀርተዋል`, rdTomorrow: "ፈተናው ነገ ነው", rdToday: "ፈተናው ዛሬ ነው",
+    rdReady: "ዝግጁ ነዎት", rdAlmost: "ተቃርበዋል", rdNotYet: "ገና ነው", rdTooLittle: "ተጨማሪ ይለማመዱ",
+    rdTooLittleNote: "ምን ያህል ዝግጁ እንደሆኑ ለማወቅ ተጨማሪ ምዕራፎችን ይለማመዱ።", rdScore: "ዝግጁነት",
+    rdUnits: (a, b) => `ከ${b} ምዕራፎች ${a} ተለማምደዋል`, rdMock: (r, n) => `የመጨረሻው የሙከራ ፈተና፦ ${r}/${n}`,
+    rdWorkOn: "እነዚህን ምዕራፎች ይለማመዱ", rdNote: "ይህ ከልምምድዎ የተገመተ ነው እንጂ ይፋዊ ውጤት አይደለም።",
   },
 };
 
@@ -633,6 +643,7 @@ function renderHome() {
     renderLiveEntry(),
     renderContestsCard(),
     renderWork(),
+    renderReadinessCard(),
     renderPeerGroup(),
     renderAwards(),
     renderAgainCard(),
@@ -2200,6 +2211,43 @@ function renderPeerGroup() {
           ? el("span", { class: "peer-units" }, el("small", { class: "muted" }, t("peerHelpWith")),
               m.struggling.map((u) => el("span", { class: "chip", title: u.title }, `${t("unit")} ${u.number}`)))
           : null)))));
+  }).catch(() => {});
+  return box;
+}
+
+/** Grade 8 students: a countdown to the exam and an estimate of how ready they are. */
+const VERDICTS = { ready: ["good", "rdReady"], almost: ["warn", "rdAlmost"], not_yet: ["bad", "rdNotYet"], too_little: ["", "rdTooLittle"] };
+function renderReadinessCard() {
+  if (!state.studentToken || state.exam) return null;
+  const box = el("div", {});
+  api("/api/student/readiness").then((r) => r.json()).then(({ readiness: r, exam, work_on: workOn }) => {
+    if (!r || state.exam) return;
+    const [tone, label] = VERDICTS[r.verdict] || VERDICTS.too_little;
+    const countdown = exam && exam.days_left >= 0
+      ? el("div", { class: "readiness-count" },
+          el("strong", {}, exam.days_left === 0 ? t("rdToday") : exam.days_left === 1 ? t("rdTomorrow") : t("rdDays")(exam.days_left)),
+          el("small", { class: "muted" }, state.lang === "am" ? exam.label_am : exam.label_en))
+      : null;
+    fill(box, el("section", { class: "work card readiness" },
+      el("h2", {}, t("rdTitle")),
+      countdown,
+      el("div", { class: "readiness-main" },
+        el("span", { class: `chip readiness-chip ${tone}` }, t(label)),
+        r.score !== null && r.score !== undefined
+          ? el("span", { class: "readiness-score" }, el("strong", {}, `${r.score}%`), el("small", { class: "muted" }, t("rdScore")))
+          : null),
+      r.verdict === "too_little" ? el("p", {}, t("rdTooLittleNote")) : null,
+      el("p", { class: "readiness-facts muted" },
+        el("span", {}, t("rdUnits")(r.units_counted, r.units)),
+        r.latest_mock ? el("span", {}, t("rdMock")(r.latest_mock.right, r.latest_mock.total)) : null),
+      workOn?.length
+        ? el("div", { class: "readiness-units" },
+            el("small", { class: "muted" }, t("rdWorkOn")),
+            el("div", {}, workOn.map((u) => el("button", { class: "readiness-unit", onclick: () => go(unitHash(u.id)) },
+              el("span", { class: "eyebrow" }, `${t("grade")} ${u.grade} · ${t("unit")} ${u.number}`),
+              el("span", {}, u.title), icon("right")))))
+        : null,
+      el("p", { class: "readiness-note muted" }, t("rdNote"))));
   }).catch(() => {});
   return box;
 }

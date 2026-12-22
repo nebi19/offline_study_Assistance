@@ -637,6 +637,35 @@ class SqlLearningRepository:
         )
         return {(r["student_id"], r["unit_id"]): (int(r["right_count"] or 0), int(r["tried"])) for r in rows}
 
+    def quiz_results_of(self, student_ids: list[str]) -> list[QuizResult]:
+        if not student_ids:
+            return []
+        rows = self.db.fetch_all(
+            f"""SELECT a.student_id, a.assignment_id, q.unit_id, a.score, a.total, a.submitted_at
+               FROM quiz_attempts a JOIN quizzes q ON q.id = a.quiz_id
+               WHERE a.student_id IN ({_marks(student_ids)})""", tuple(student_ids))
+        return [QuizResult(r["student_id"], r["assignment_id"], r["unit_id"], r["score"], r["total"], r["submitted_at"])
+                for r in rows]
+
+    def exercise_tallies_of(self, student_ids: list[str]) -> dict[tuple[str, str], tuple[int, int]]:
+        if not student_ids:
+            return {}
+        rows = self.db.fetch_all(
+            f"""SELECT student_id, unit_id, SUM(ok) AS right_count, COUNT(*) AS tried FROM (
+                   SELECT student_id, unit_id, exercise_key, MAX(COALESCE(correct, 0)) AS ok FROM exercise_attempts
+                   WHERE student_id IN ({_marks(student_ids)}) AND exercise_key IS NOT NULL
+                   GROUP BY student_id, unit_id, exercise_key)
+               GROUP BY student_id, unit_id""", tuple(student_ids))
+        return {(r["student_id"], r["unit_id"]): (int(r["right_count"] or 0), int(r["tried"])) for r in rows}
+
+    def sections_read_by(self, student_ids: list[str]) -> set[tuple[str, str]]:
+        if not student_ids:
+            return set()
+        rows = self.db.fetch_all(
+            f"SELECT student_id, section_id FROM section_progress WHERE student_id IN ({_marks(student_ids)})",
+            tuple(student_ids))
+        return {(r["student_id"], r["section_id"]) for r in rows}
+
     def class_activity(self, class_section_id: str) -> list[UnitActivity]:
         stats: dict[str, dict] = {}
         for r in self.db.fetch_all(
@@ -724,3 +753,8 @@ def _bank_question(row: sqlite3.Row) -> BankQuestion:
         source=json.loads(row["source_json"]), status=row["status"], checked_by=row["checked_by"],
         created_by=row["created_by"], reviewed_by=row["reviewed_by"],
     )
+
+
+def _marks(values: list) -> str:
+    """Placeholders for an IN (...) list."""
+    return ",".join("?" * len(values))

@@ -8,7 +8,7 @@ export const GROUPS = [
   { id: "home", label: "", paths: ["overview"] },
   { id: "teach", label: "Teaching", paths: ["learning", "plans", "play", "contests", "worksheets", "groups", "tutoring", "bank"] },
   { id: "students", label: "Students", paths: ["students", "attendance", "atrisk", "awards"] },
-  { id: "results", label: "Results", paths: ["marks", "insights", "mastery"] },
+  { id: "results", label: "Results", paths: ["marks", "insights", "mastery", "readiness"] },
   { id: "admin", label: "School setup", paths: ["classes", "staff", "years", "school", "system", "data", "audit"] },
   { id: "more", label: "More", paths: [] },
 ];
@@ -33,6 +33,7 @@ const ICONS = {
   marks: "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4",
   insights: "M4 20V11M10 20V4M16 20v-6M2 20h20",
   mastery: "M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM13.5 13.5H20V20h-6.5z",
+  readiness: "M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z",
   classes: "M3 21h18M5 21V8l7-5 7 5v13M9.5 21v-5h5v5M10 10h4",
   staff: "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M19 8v6M16 11h6",
   years: "M4 5h16v16H4zM4 10h16M8 3v4M16 3v4M8 14h3M8 17.5h6",
