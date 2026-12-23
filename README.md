@@ -143,10 +143,18 @@ can become the administrator. From there the school:
   new card (*Students → New password*);
 - per class, chooses which **units** students can open, **sets work** (read a
   section, chosen textbook exercises, or a quiz, with an optional due date) and sees **who has
-  done it** and how the class uses each unit;
+  done it** and how the class uses each unit. The same work can go to several
+  classes at once, open on a later day, be edited, and be set again later;
+- opens the **answers** to a piece of work: every student against every
+  question, the most common wrong answer, and a short **note** to a student.
+  Answers only the AI could check are marked "?" for the teacher to judge;
+- **sets practice** from where the need shows: the answers, Insights, the
+  mastery grid, a student's report, students at risk, exam readiness, past live
+  quizzes and contests;
 - keeps a **question bank**: the AI drafts quiz questions, teachers approve,
   edit or write their own, and quizzes then open at once. A quiz set as work
-  uses only approved questions (at least 3 per unit). While nobody uses the
+  uses only approved questions (at least 3 per unit). The academic lead
+  approves them, and teachers too if *School settings* allows it. While nobody uses the
   app, the AI writes more drafts by itself, up to 10 per unit; reviewers can
   turn that off;
 - shares approved questions and lesson plans with another school as a
@@ -221,7 +229,10 @@ the director can allow it. See `docs/requirements/teacher_and_tutoring.md`.
 
 Students sign in with their student ID and password (schools that keep no
 names can instead let students just choose their class). Work from the teacher appears at the top of
-their page. A signed-in student also gets **Try again**: the textbook
+their page. A signed-in student gets
+**Smart review**: questions they missed in quizzes, contests and exercises come
+back after 1, 3 and 7 days, mixed across topics, up to 10 a day. Under a typed answer there are
+**maths keys** for roots, powers, fractions and set signs. They also get **Try again**: the textbook
 exercises they got wrong (only those the calculator or the teacher's answer
 key marked wrong), to answer again until they are right. Without a school set up, the app works as before.
 
@@ -500,7 +511,7 @@ keep the lab network closed to the internet, or put it behind an HTTPS proxy.
 
 ```bash
 uv sync
-uv run pytest          # 297 tests; they use a fake model, so no Ollama needed
+uv run pytest          # 458 tests; they use a fake model, so no Ollama needed
 ```
 
 | Path | What it is |

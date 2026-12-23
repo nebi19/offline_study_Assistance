@@ -10,12 +10,11 @@ const STATUS = [["draft", "To review"], ["approved", "Approved"], ["rejected", "
 const CHECKED = { calculator: "Answer computed", model: "Answer checked by the AI", teacher: "Written by a teacher" };
 
 export async function renderBank(unitId, status) {
-  const { units, write_ahead: ahead } = await api("/school/question-bank/units");
+  const { units, write_ahead: ahead, can_approve: reviewer } = await api("/school/question-bank/units");
   if (!units.length) return h("div", {}, pageHead("Question bank"), empty("No textbook units are loaded on this computer."));
   unitId = units.some((u) => u.id === unitId) ? unitId : (units.find((u) => u.id === recall("bankUnit"))?.id || units[0].id);
   remember("bankUnit", unitId);
   status = STATUS.some(([s]) => s === status) ? status : "draft";
-  const reviewer = can("question_bank.approve");
 
   const [{ unit, questions }, { jobs }] = await Promise.all([
     api(`/school/question-bank/units/${encodeURIComponent(unitId)}/questions`),
@@ -54,7 +53,7 @@ export async function renderBank(unitId, status) {
         }) }, "Write questions")),
     !running && last ? h("p", { class: last.state === "failed" ? "bad-text small" : "muted small" },
       last.state === "failed" ? `Last try failed: ${last.message}` : `Last run: ${last.message}`) : null);
-  generate.append(reviewer
+  generate.append(can("question_bank.approve")
     ? h("label", { class: "check small" }, h("input", { type: "checkbox", checked: ahead, onchange: (e) => busy(null, async () => {
         const on = e.target.checked;
         await api("/school/question-bank/write-ahead", { method: "PUT", body: { on } });

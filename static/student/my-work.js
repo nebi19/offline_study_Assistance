@@ -92,8 +92,20 @@ function drawMyWork() {
   const tabs = el("nav", { class: "mw-tabs", "aria-label": t("placeWork") }, Object.entries(MW_TABS).map(([key, [label]]) =>
     el("a", { href: `#mywork/${key}`, class: `${key}${key === mw.tab ? " active" : ""}`, "aria-current": key === mw.tab ? "page" : null },
       el("span", {}, t(label)), counts ? el("b", {}, String(counts[key])) : null)));
-  fill($("#myWork"), el("h1", {}, t("placeWork")), tabs,
+  fill($("#myWork"), el("h1", {}, t("placeWork")), tabs, mw.tab === "todo" ? keep("notes", teacherNotes) : null,
     mw.error ? el("p", { class: "error", role: "alert" }, mw.error) : !mw.data ? mwBusy() : mw.tab === "done" ? drawHistory() : drawWaiting());
+}
+
+/** What the teacher wrote about a piece of work, newest first. */
+function teacherNotes() {
+  const box = el("div", {});
+  api("/api/student/notes").then((r) => r.json()).then(({ notes }) => {
+    const row = (n) => el("li", {}, el("p", {}, n.text), el("small", { class: "muted" }, [n.title, n.teacher, mwLabel(n.day)].filter(Boolean).join(" · ")));
+    fill(box, notes.length ? el("section", { class: "work card teacher-notes" }, el("h2", {}, icon("chat"), t("tnTitle")),
+      el("ul", {}, notes.slice(0, 3).map(row)),
+      notes.length > 3 ? el("details", {}, el("summary", {}, t("mwMore")), el("ul", {}, notes.slice(3).map(row))) : null) : null);
+  }).catch(() => {});
+  return box;
 }
 
 function drawWaiting() {

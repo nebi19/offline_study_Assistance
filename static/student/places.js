@@ -25,14 +25,14 @@ function startVisit() {
 /** The page on screen again: other language, reading or game mode, or grade. */
 function redrawPlace() {
   renderPlaces();
-  ({ home: renderHome, practice: openPractice, progress: openMyProgress })[state.view]?.();
+  ({ home: renderHome, practice: openPractice, progress: openMyProgress, smartreview: openSmartReview })[state.view]?.();
 }
 
 // ----------------------------------------------------------------- the bar
 const PLACES = [
   { name: "home", label: "placeHome", icon: "home", href: "#", views: ["home"] },
   { name: "work", label: "placeWork", icon: "file", href: "#mywork", views: ["mywork", "review", "contest", "work"], own: true },
-  { name: "practice", label: "placePractice", icon: "pencil", href: "#practice", views: ["practice", "unit", "live"] },
+  { name: "practice", label: "placePractice", icon: "pencil", href: "#practice", views: ["practice", "unit", "live", "smartreview"] },
   { name: "progress", label: "placeProgress", icon: "chart", href: "#progress", views: ["progress"], own: true },
 ];
 let todo = { token: "", count: null };       // work to do, as last counted by /api/student/my-work
@@ -76,6 +76,7 @@ function studentHome() {
     el("a", { class: "row-link card", href: "#practice" }, icon("book"), el("strong", { class: "grow" }, t("plLessons")), icon("right")),
     keep("todo", todoCard),
     news,
+    keep("smart", () => smartReviewCard()),
     keep("daily", renderDailyCard),
     line,
   ];
@@ -128,9 +129,9 @@ const examText = (days) => (days === 0 ? t("rdToday") : days === 1 ? t("rdTomorr
 
 const NEWS = {
   marks: ["chart", "plMarks"], answer: ["chat", "plAnswer"], results: ["star", "plResults"],
-  work: ["file", "plWork"], contest: ["clock", "plContest"], badge: ["star", "plBadge"],
+  work: ["file", "plWork"], contest: ["clock", "plContest"], badge: ["star", "plBadge"], note: ["chat", "plNote"],
 };
-const NEWS_LIST = { work: "#mywork", contest: "#mywork", results: "#mywork/done" };   // where several are listed
+const NEWS_LIST = { work: "#mywork", contest: "#mywork", results: "#mywork/done", note: "#mywork" };   // where several are listed
 
 function newsRow(n) {
   const [sign, text] = NEWS[n.kind];
@@ -154,6 +155,7 @@ function openPractice() {
     el("div", { class: "page-head" }, el("h1", {}, t("placePractice"))),
     askedFor ? questions : null,
     renderLiveEntry(),
+    keep("smart", () => smartReviewCard(true)),
     keep("again", renderAgainCard),
     renderUnits(),
     el("div", { class: "practice-more" },

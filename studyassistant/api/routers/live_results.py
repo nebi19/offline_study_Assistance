@@ -49,7 +49,7 @@ def _player_out(p: PlayerResult) -> dict:
 
 
 def game_out(g: GameResult) -> dict:
-    return {"id": g.id, "title": g.unit_label, "class_label": g.class_label, **_when(g.finished_at),
+    return {"id": g.id, "title": g.unit_label, "unit_id": g.unit_id, "class_label": g.class_label, **_when(g.finished_at),
             "started_at": g.started_at, "ended_early": g.ended_early, "asked": g.asked, "players": len(g.players),
             "average_percent": g.average_percent(), "hard": sum(g.hard(no) for no in range(g.asked))}
 

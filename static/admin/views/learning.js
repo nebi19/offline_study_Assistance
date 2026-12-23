@@ -1,5 +1,5 @@
 import { api, can, session } from "../api.js";
-import { busy, ecDateInput, ecLabel, empty, field, formData, h, input, pageHead, select, toast } from "../ui.js";
+import { busy, ecDateInput, ecLabel, empty, field, formData, formDialog, h, input, pageHead, select, toast } from "../ui.js";
 import { currentYear, myClasses, recall, remember, workMark } from "./shared.js";
 
 const KIND = { section: ["", "Read"], quiz: ["accent-chip", "Quiz"], exercises: ["accent-chip", "Exercises"] };
@@ -22,6 +22,9 @@ export async function renderLearning(classId) {
   const bank = manage ? await api("/school/question-bank/units").then((r) => r.units).catch(() => []) : [];
   const box = h("div", {});
   const refresh = async () => box.replaceWith(await renderLearning(classId));
+  const sameGrade = classes.filter((c) => c.grade === section.grade);
+  const today = new Date().toLocaleDateString("en-CA");         // YYYY-MM-DD on this computer
+  const waiting = (a) => a.opens_on && a.opens_on.gregorian > today;
 
   const tabs = h("nav", { class: "class-tabs", "aria-label": "Classes" }, h("span", { class: "tabs-label" }, "Class"), classes.map((c) =>
     h("a", { href: `#/learning/${c.id}`, class: c.id === classId ? "active" : "", "aria-current": c.id === classId ? "page" : null }, c.label)));
@@ -30,23 +33,27 @@ export async function renderLearning(classId) {
   const setWork = manage && units.length ? h("details", { class: "card set-work", id: "set-work", open: !assignments.length },
     h("summary", {}, h("span", { class: "plus", "aria-hidden": "true" }, "+"), h("span", {}, "Set new work"),
       h("small", { class: "muted" }, "Reading, exercises or a practice quiz")),
-    assignmentForm(classId, units, year, refresh, bank)) : null;
-
+    assignmentForm(classId, units, year, refresh, bank, sameGrade.filter((c) => c.id !== classId))) : null;
 
   // ------------------------------------------------------------- assignments
   const work = h("section", { class: "card" }, h("h2", {}, "Work set for the class"),
     assignments.length ? h("ul", { class: "work-list" }, assignments.map((a) => h("li", {},
       h("span", { class: `chip ${KIND[a.kind][0]}` }, KIND[a.kind][1]),
-      h("div", { class: "grow" }, h("strong", {}, a.title),
+      h("div", { class: "grow" }, h("strong", {}, a.title), waiting(a) ? h("span", { class: "chip" }, "From ", ecLabel(a.opens_on)) : null,
         h("small", { class: "muted" }, a.unit?.label || "", a.due_on ? ` · due ${ecLabel(a.due_on)}` : "", a.exercise_count ? ` · ${a.exercise_count} exercises` : "", a.note ? ` · ${a.note}` : ""),
         a.kind === "quiz" && bank.some((b) => b.id === a.unit?.id && !b.ready)
           ? h("small", { class: "bad-text" }, "Students cannot open this quiz: approve more questions in the ", h("a", { class: "link", href: `#/bank/${encodeURIComponent(a.unit.id)}` }, "question bank")) : null),
-      manage ? h("button", { class: "link", onclick: (e) => busy(e.target, async () => {
-        await api(`/school/assignments/${a.id}/archive`, { method: "POST" });
-        toast("Removed from the students' list");
-        await refresh();
-      }) }, "Done with it") : null)))
-      : h("p", { class: "muted" }, "Nothing set yet. Students see new work at the top of their page."));
+      h("div", { class: "work-actions" },
+        a.kind !== "section" && signedIn && can("insights.view") ? h("a", { class: "btn small-btn", href: `#/answers/${a.id}` }, "See answers") : null,
+        manage ? h("button", { class: "link", onclick: () => editWork(a, year, refresh) }, "Edit") : null,
+        manage ? h("button", { class: "link", onclick: () => setAgain(a, sameGrade, classId, year, refresh) }, "Set again") : null,
+        manage ? h("button", { class: "link", onclick: (e) => busy(e.target, async () => {
+          await api(`/school/assignments/${a.id}/archive`, { method: "POST" });
+          toast("Removed from the students' list");
+          await refresh();
+        }) }, "Done with it") : null))))
+      : h("p", { class: "muted" }, "Nothing set yet. Students see new work at the top of their page."),
+    manage ? earlierWork(classId, sameGrade, year, refresh) : null);
 
   // ------------------------------------------------------------------- units
   const unitList = h("section", { class: "card" }, h("h2", {}, `Units students of ${section.label} can open`),
@@ -93,7 +100,69 @@ export async function renderLearning(classId) {
   return box;
 }
 
-function assignmentForm(classId, units, year, refresh, bank = []) {
+/** Work that is done with, fetched when opened: put it back, or set it again. */
+function earlierWork(classId, classes, year, refresh) {
+  const list = h("div", {});
+  const box = h("details", { class: "earlier-work" }, h("summary", {}, "Earlier work"), list);
+  box.addEventListener("toggle", async () => {
+    if (!box.open || list.childElementCount) return;
+    list.replaceChildren(h("p", { class: "muted" }, "Loading…"));
+    const old = await api(`/school/classes/${classId}/assignments?include_archived=true`).then((r) => r.assignments.filter((a) => a.archived))
+      .catch((err) => { toast(err.message, "bad"); box.open = false; return null; });
+    if (!old) { list.replaceChildren(); return; }
+    list.replaceChildren(old.length ? h("ul", { class: "work-list" }, old.map((a) => h("li", {},
+      h("span", { class: `chip ${KIND[a.kind][0]}` }, KIND[a.kind][1]),
+      h("div", { class: "grow" }, h("strong", {}, a.title), h("small", { class: "muted" }, a.unit?.label || "")),
+      h("div", { class: "work-actions" },
+        a.kind !== "section" && can("insights.view") && session.school?.settings?.student_mode === "signed_in"
+          ? h("a", { class: "btn small-btn", href: `#/answers/${a.id}` }, "See answers") : null,
+        h("button", { class: "link", onclick: () => setAgain(a, classes, classId, year, refresh) }, "Set again"),
+        h("button", { class: "link", onclick: (e) => busy(e.target, async () => {
+          await api(`/school/assignments/${a.id}/reopen`, { method: "POST" });
+          toast("Back on the students' list");
+          await refresh();
+        }) }, "Put it back")))))
+      : h("p", { class: "muted" }, "Work you are done with is kept here."));
+  });
+  return box;
+}
+
+function editWork(a, year, refresh) {
+  const day = (d) => d?.ec || "";
+  formDialog("Edit the work", [
+    field("Title", input("title", { maxlength: 160, minlength: 2, required: true, value: a.title })),
+    field("Note for students", input("note", { maxlength: 1000, value: a.note })),
+    field("Students see it from (optional)", ecDateInput("opens_on", day(a.opens_on), { year: year?.ec_year })),
+    field("Due (optional)", ecDateInput("due_on", day(a.due_on), { year: year?.ec_year })),
+    h("p", { class: "muted small" }, "The unit and the questions stay as they are, so nobody loses what they did."),
+  ], async (d) => {
+    await api(`/school/assignments/${a.id}`, { method: "PATCH", body: { title: d.title, note: d.note, due_on: d.due_on || null, opens_on: d.opens_on || null } });
+    toast("Saved");
+    await refresh();
+  });
+}
+
+/** The same work once more, for this class or others of the grade. */
+function setAgain(a, classes, classId, year, refresh) {
+  formDialog("Set it again", [
+    h("p", {}, h("strong", {}, a.title)),
+    classChecks("class_ids", "Classes", classes, [classId]),
+    field("Students see it from (optional)", ecDateInput("opens_on", "", { year: year?.ec_year })),
+    field("Due (optional)", ecDateInput("due_on", "", { year: year?.ec_year })),
+    a.student_ids.length ? h("p", { class: "muted small" }, "This was practice for some students. Set again, it is for the whole class.") : null,
+  ], async (d) => {
+    if (!d.class_ids?.length) throw new Error("Choose at least one class");
+    await api(`/school/assignments/${a.id}/copy`, { method: "POST", body: { class_ids: d.class_ids, due_on: d.due_on || null, opens_on: d.opens_on || null } });
+    toast("Work set. Students see it on their page.");
+    await refresh();
+  }, "Set work");
+}
+
+const classChecks = (name, legend, classes, chosen = []) => h("fieldset", { class: "class-checks" }, h("legend", {}, legend),
+  classes.map((c) => h("label", { class: "check" },
+    h("input", { type: "checkbox", name, dataset: { multi: "1" }, value: c.id, checked: chosen.includes(c.id) }), h("span", {}, c.label))));
+
+function assignmentForm(classId, units, year, refresh, bank = [], others = []) {
   const unitSel = select("unit_id", units.map((u) => [u.id, u.label]), units.find((u) => !u.hidden)?.id || units[0].id);
   const sectionSel = select("section_id", [], "");
   const fillSections = () => {
@@ -133,7 +202,7 @@ function assignmentForm(classId, units, year, refresh, bank = []) {
     busy(form.querySelector("button[type=submit]"), async () => {
       await api(`/school/classes/${classId}/assignments`, { method: "POST", body: {
         kind: d.kind, unit_id: d.unit_id, section_id: d.kind === "quiz" ? null : d.section_id, exercises,
-        title: d.title, note: d.note, due_on: d.due_on || null } });
+        title: d.title, note: d.note, due_on: d.due_on || null, opens_on: d.opens_on || null, also_class_ids: d.also || [] } });
       toast("Work set. Students see it on their page.");
       await refresh();
     });
@@ -142,7 +211,9 @@ function assignmentForm(classId, units, year, refresh, bank = []) {
   quizHint,
   h("div", { class: "grid2" }, field("Unit", unitSel), sectionField,
     field("Title", input("title", { maxlength: 160, placeholder: "Leave empty for an automatic title" })),
-    field("Due (optional)", ecDateInput("due_on", "", { year: year?.ec_year }))),
+    field("Due (optional)", ecDateInput("due_on", "", { year: year?.ec_year })),
+    field("Students see it from (optional)", ecDateInput("opens_on", "", { year: year?.ec_year }))),
+  others.length ? classChecks("also", "Also for", others) : null,
   picker.node,
   field("Note for students", input("note", { maxlength: 1000, placeholder: "e.g. Try exercises 1–5" })),
   h("div", { class: "actions" }, submit));

@@ -1087,3 +1087,22 @@ h3 + .subject-marks { border-top: 0; }
 .topic:hover { border-color: var(--line-strong); box-shadow: var(--shadow-sm); }
 .topic .glyph { width: 36px; height: 36px; font-size: 1rem; }
 /* (end: Places) */
+
+/* ------------------------------ maths keys, smart review, teacher's notes */
+.q-type { flex: 1; min-width: 0; display: grid; gap: 8px; }
+.math-keys { display: flex; flex-wrap: wrap; gap: 6px; }
+.math-keys button { min-width: 42px; min-height: 40px; padding: 4px 9px; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--text); font: inherit; font-size: 1.02em; cursor: pointer; }
+.math-keys button:hover { border-color: var(--primary); }
+.math-keys button:active { background: var(--primary-soft); }
+.q-row:has(.math-keys) { align-items: flex-start; }
+.smart-question { display: grid; gap: 16px; }
+.smart-question > .btn { justify-self: start; }
+.smart-question .qbox + div { margin-top: 14px; }
+#smartReview > .muted { margin: 6px 0 14px; }
+.smart-card .chip.accented { background: var(--primary-soft); color: var(--primary); }
+.smart-text { font-size: 1.12rem; }
+.teacher-notes h2 { display: flex; gap: 8px; align-items: center; }
+.teacher-notes h2 svg { width: 18px; height: 18px; }
+.teacher-notes ul { list-style: none; margin: 0; padding: 0; }
+.teacher-notes li { padding: 10px 0; border-top: 1px solid var(--line); }
+.teacher-notes li p { white-space: pre-line; overflow-wrap: anywhere; }

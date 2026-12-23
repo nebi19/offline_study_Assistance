@@ -715,3 +715,24 @@ textarea { background: var(--surface); border: 1px solid var(--line-strong); bor
 /* Live quiz: one past game opened below the list */
 .past-game { margin-top: 20px; }
 h3.past-game { margin-bottom: 8px; }
+
+/* Class work: actions of one piece; answers of a class */
+.work-actions { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; justify-content: flex-end; }
+.earlier-work { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.earlier-work > summary { cursor: pointer; font-weight: 600; color: var(--text-2); min-height: 32px; }
+.class-checks { display: flex; flex-wrap: wrap; gap: 6px 18px; border: 0; padding: 0; margin: 0 0 14px; }
+.class-checks legend { font-weight: 600; font-size: .9rem; padding: 0; margin-bottom: 6px; }
+.cell-btn { width: 100%; min-height: 30px; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
+.cell-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.mastery th .link .chip { margin-left: 8px; }
+.mastery-cell.to-judge { background: var(--warn-soft); color: var(--warn); box-shadow: inset 0 0 0 1px var(--warn-line); }
+.answer-detail:not(:empty) { margin: 16px 0; }
+.note-form textarea { font: inherit; }
+.note-form .actions { margin-top: 10px; }
+.work-list strong + .chip { margin-left: 8px; }
+.answer-list { list-style: none; margin: 0 0 16px; padding: 0; }
+.answer-list li { display: flex; gap: 12px; padding: 10px 8px; border-bottom: 1px solid var(--line); border-radius: 6px; }
+.answer-list li:focus { outline: 2px solid var(--primary); }
+.answer-list i { display: grid; place-items: center; flex: none; width: 28px; height: 28px; min-width: 0; border-radius: 6px; font-style: normal; border: 0; }
+.answer-list p { margin: 0 0 2px; overflow-wrap: anywhere; }
+.note-form textarea { width: 100%; }

@@ -3,6 +3,7 @@
 
 import { api } from "../api.js";
 import { busy, ecLabel, empty, field, h, pageHead, select, toast } from "../ui.js";
+import { practiceButton } from "./practice.js";
 import { myClasses, recall, remember } from "./shared.js";
 
 const MARKS = ["▲", "◆", "●", "■"];   // shape and letter as well as colour, for colour-blind students
@@ -75,7 +76,7 @@ async function pastGames(box, classId) {
   const open = async (id, button) => busy(button, async () => {
     const r = await api(`/school/live-results/${id}`);
     details.replaceChildren(
-      h("h3", { class: "past-game" }, r.title, " · ", ecLabel(r.finished_on)),
+      h("h3", { class: "past-game" }, r.title, " · ", ecLabel(r.finished_on), " ", practiceButton({ classId, unitId: r.unit_id })),
       h("table", { class: "table compact" },
         h("thead", {}, h("tr", {}, h("th", {}, "No."), h("th", {}, "Question"), h("th", { class: "num" }, "Right"), h("th", {}, ""))),
         h("tbody", {}, r.questions.map((q) => h("tr", {},

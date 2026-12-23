@@ -5,6 +5,7 @@
 
 import { api, can } from "../api.js";
 import { ecDateInput, ecLabel, empty, field, formDialog, h, input, pageHead, select, toast } from "../ui.js";
+import { practiceButton } from "./practice.js";
 import { classTabs, currentYear, myClasses, pickClass } from "./shared.js";
 
 const VERDICTS = [
@@ -73,7 +74,8 @@ export async function renderReadiness(classId) {
   return h("div", {}, head, classTabs(classes, section.id, "readiness"), examCard, summary,
     revise.length ? h("section", { class: "card notice" }, h("h2", {}, "Revise together"),
       h("p", { class: "muted small" }, "The units most students in this class still need to work on."),
-      h("ul", {}, revise.map(([id, n]) => h("li", {}, h("strong", {}, unitTitle(id)), ` — ${n} of ${data.students.length} students`)))) : null,
+      h("ul", {}, revise.map(([id, n]) => h("li", {}, h("strong", {}, unitTitle(id)), ` — ${n} of ${data.students.length} students `,
+        can("units.manage") && units[id]?.grade === section.grade ? practiceButton({ classId: section.id, unitId: id }) : null)))) : null,
     table ? h("section", { class: "card flush" }, h("div", { class: "scroll-x" }, table)) : empty("This class has no students yet."),
     mocks,
     h("p", { class: "muted small" }, "Readiness pools every quiz, textbook exercise, contest and mock exam answer in the Grade 7 and Grade 8 units, from all the classes a student has been in. Each unit counts the same. It is this app's estimate from practice, not the official pass mark."));

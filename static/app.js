@@ -77,6 +77,12 @@ const TEXT = {
     whereYouLearn: "Where you learn", groupLabel: "Tutoring group",
     signInAgain: "Please sign in again.", classGone: "Your class is not in this year's list. Choose it again.",
     yourWork: "Work from your teacher", workRead: "Read", workQuiz: "Quiz", workExercises: "Exercises", triedOf: (i, n) => `${i} of ${n} tried`, openLesson: "Open the lesson", allTried: "You tried them all. Well done!", due: (d) => `Due ${d}`, done: "Done",
+    srTitle: "Smart review", srHint: (n) => `${n} ${n === 1 ? "question" : "questions"} you missed before. Try again today.`, srGo: "Start", srNone: "Nothing to review today. Well done!",
+    srLater: (n) => `${n} more will come back in a few days.`, srLearned: (n) => `${n} learned for good.`, srHow: "A question you miss comes back after 1, 3 and 7 days. Get it right each time and it is learned.",
+    srNext: "Next", srLast: "Finish", srDone: "Review finished", srScore: (r, n) => `${r} of ${n} right`, srNowLearned: "Learned! It will not come back.", srSoon: "It will come back in a few days.", srSkip: "Skip",
+    srSignIn: "Sign in to review the questions you missed.", srMore: (n) => `${n} more are waiting. Do another round?`, srAgain: "Another round",
+    tnTitle: "Notes from your teacher", plNote: () => "Your teacher wrote you a note", plNoteN: (n) => `${n} new notes from your teacher`,
+    keys: "Maths keys", keySquare: "squared", keyCube: "cubed", keyRoot: "square root", keyCubeRoot: "cube root", keyFraction: "fraction", keyTimes: "times", keyDivide: "divided by", keyMinus: "minus", keyPower: "to the power of", keyPi: "pi", keyIn: "is in the set", keyNotIn: "is not in the set", keySubset: "is a subset of", keyUnion: "union", keyMeet: "intersection", keyEmpty: "empty set", keyBraces: "set brackets", keyBrackets: "brackets", keyLessEqual: "less than or equal", keyMoreEqual: "greater than or equal", keyDegree: "degrees",
     againTitle: "Try again", againHint: (n) => `${n} ${n === 1 ? "exercise" : "exercises"} you got wrong. Answer them right to clear them.`, againUnit: (n) => `${n} to try again`, againGo: "Practise", againDone: "All cleared. Well done!", againNone: "Nothing to try again in this unit.",
     liveJoin: "Join the live quiz", liveHint: "Your teacher shows the code on the board.", liveCode: "Code on the board", liveName: "Your name",
     liveJoinBtn: "Join", liveIn: (n) => `You're in, ${n}!`, liveWait: "Look at the board. The quiz starts soon.", liveQ: (i, n) => `Question ${i} of ${n}`,
@@ -249,6 +255,12 @@ const TEXT = {
     whereYouLearn: "የሚማሩበት", groupLabel: "የማጠናከሪያ ቡድን",
     signInAgain: "እባክዎ እንደገና ይግቡ።", classGone: "ክፍልዎ በዚህ ዓመት ዝርዝር ውስጥ የለም። እንደገና ይምረጡ።",
     yourWork: "ከመምህርዎ የተሰጠ ሥራ", workRead: "ንባብ", workQuiz: "ፈተና", workExercises: "መልመጃ", triedOf: (i, n) => `ከ${n} ${i} ተሞክሯል`, openLesson: "ትምህርቱን ክፈት", allTried: "ሁሉንም ሞክረዋል። ጎበዝ!", due: (d) => `እስከ ${d}`, done: "ተሠርቷል",
+    srTitle: "ብልህ ክለሳ", srHint: (n) => `ከዚህ በፊት የተሳሳቱባቸው ${n} ጥያቄዎች። ዛሬ እንደገና ይሞክሩ።`, srGo: "ጀምር", srNone: "ዛሬ የሚከለስ የለም። ጎበዝ!",
+    srLater: (n) => `ሌሎች ${n} ከጥቂት ቀናት በኋላ ይመለሳሉ።`, srLearned: (n) => `${n} በሚገባ ተምረዋል።`, srHow: "የተሳሳቱት ጥያቄ ከ1፣ ከ3 እና ከ7 ቀናት በኋላ ይመለሳል። በእያንዳንዱ ጊዜ በትክክል ከመለሱ ተምረውታል ማለት ነው።",
+    srNext: "ቀጣይ", srLast: "ጨርስ", srDone: "ክለሳው ተጠናቀቀ", srScore: (r, n) => `ከ${n} ${r} ትክክል`, srNowLearned: "ተምረውታል! ከእንግዲህ አይመለስም።", srSoon: "ከጥቂት ቀናት በኋላ ይመለሳል።", srSkip: "እለፍ",
+    srSignIn: "የተሳሳቱባቸውን ጥያቄዎች ለመከለስ ይግቡ።", srMore: (n) => `ሌሎች ${n} እየጠበቁ ነው። ሌላ ዙር ይቀጥሉ?`, srAgain: "ሌላ ዙር",
+    tnTitle: "የመምህርዎ ማስታወሻዎች", plNote: () => "መምህርዎ ማስታወሻ ጽፈውልዎታል", plNoteN: (n) => `ከመምህርዎ ${n} አዲስ ማስታወሻዎች`,
+    keys: "የሒሳብ ቁልፎች", keySquare: "ካሬ", keyCube: "ኩብ", keyRoot: "ካሬ ዘር", keyCubeRoot: "ኩብ ዘር", keyFraction: "ክፍልፋይ", keyTimes: "ሲባዛ", keyDivide: "ሲካፈል", keyMinus: "ሲቀነስ", keyPower: "አርቢ", keyPi: "ፓይ", keyIn: "የስብስቡ አባል ነው", keyNotIn: "የስብስቡ አባል አይደለም", keySubset: "ንዑስ ስብስብ ነው", keyUnion: "ኅብረት", keyMeet: "ጋራ", keyEmpty: "ባዶ ስብስብ", keyBraces: "የስብስብ ቅንፍ", keyBrackets: "ቅንፍ", keyLessEqual: "ያነሰ ወይም እኩል", keyMoreEqual: "የበለጠ ወይም እኩል", keyDegree: "ዲግሪ",
     againTitle: "እንደገና ይሞክሩ", againHint: (n) => `የተሳሳቱባቸው ${n} መልመጃዎች። በትክክል ሲመልሱ ይጠፋሉ።`, againUnit: (n) => `${n} እንደገና የሚሞከሩ`, againGo: "ተለማመድ", againDone: "ሁሉም ተጠናቀቀ። ጎበዝ!", againNone: "በዚህ ምዕራፍ እንደገና የሚሞከር የለም።",
     liveJoin: "የቀጥታ ውድድሩን ይቀላቀሉ", liveHint: "መምህርዎ ኮዱን በሰሌዳው ላይ ያሳያሉ።", liveCode: "በሰሌዳው ላይ ያለው ኮድ", liveName: "ስምዎ",
     liveJoinBtn: "ተቀላቀል", liveIn: (n) => `ገብተዋል፣ ${n}!`, liveWait: "ሰሌዳውን ይመልከቱ። ውድድሩ በቅርቡ ይጀምራል።", liveQ: (i, n) => `ጥያቄ ${i} ከ${n}`,
@@ -654,6 +666,7 @@ function route() {
   }
   if (parts[0] === "mywork") { openMyWork(parts[1] || "todo"); return; }
   if (parts[0] === "review" && parts[2]) { openReview(parts[1], parts[2]); return; }
+  if (parts[0] === "smartreview") { openSmartReview(); return; }
   if (parts[0] === "practice") { openPractice(); return; }
   if (parts[0] === "progress") { openMyProgress(); return; }
   if (parts[0] === "live") {
@@ -1045,7 +1058,7 @@ function keyRow(q, options, shown, redraw) {
 const answers = new Map();
 
 function questionBox(q) {
-  const unit = currentUnit();
+  const unit = (q.unitId && unitById(q.unitId)) || currentUnit();
   const id = `${q.sectionId || state.section?.id}|${q.label}|${q.context.slice(0, 30)}|${q.text.slice(0, 80)}`;
   if (q.fresh) answers.delete(id);
   const st = answers.get(id) || { choice: null, text: "", result: null, revealed: false, busy: false, error: "" };
@@ -1084,7 +1097,7 @@ function questionBox(q) {
       return;
     }
 
-    const input = options.length
+    const field = options.length
       ? el("div", { class: `q-opts${q.type === "tf" ? " tf" : ""}`, role: "radiogroup" }, shown.map((opt, j) => {
           const cls = r && j === st.choice ? (r.correct ? " good" : sure ? " bad" : " differs")
             : r && st.revealed && j === r.answer_index ? (sure ? " good" : " theirs") : "";
@@ -1098,6 +1111,7 @@ function questionBox(q) {
           oninput: (e) => { st.text = e.target.value; checkBtn.disabled = !st.text.trim(); },
           onkeydown: (e) => { if (e.key === "Enter" && st.text.trim()) check(); },
         });
+    const input = options.length || locked ? field : el("div", { class: "q-type" }, field, mathKeys(field, `${q.context} ${q.text}`));
     const checkBtn = el("button", { class: "btn primary s", type: "button", disabled: !ready, onclick: check }, t("check"));
 
     let feedback = null;

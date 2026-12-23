@@ -4,6 +4,7 @@
 
 import { api } from "../api.js";
 import { busy, confirmDialog, empty, field, h, input, pageHead, select, toast, when } from "../ui.js";
+import { practiceButton } from "./practice.js";
 import { myClasses, percent, printPages } from "./shared.js";
 
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -252,14 +253,16 @@ function standingsTable(c) {
 
 function problemTable(c) {
   return h("section", { class: "card flush" }, h("h2", { class: "pad" }, "Problems"), h("table", { class: "table compact" },
-    h("thead", {}, h("tr", {}, h("th", {}, ""), h("th", {}, "Question"), h("th", {}, "Right answer"), h("th", {}, "Got it right"), h("th", {}, "Most common wrong answer"))),
+    h("thead", {}, h("tr", {}, h("th", {}, ""), h("th", {}, "Question"), h("th", {}, "Right answer"), h("th", {}, "Got it right"), h("th", {}, "Most common wrong answer"), h("th", { class: "no-print" }, ""))),
     h("tbody", {}, c.problem_list.map((p) => h("tr", {},
       h("td", {}, h("strong", {}, String(p.number))),
       h("td", {}, p.question),
       h("td", {}, `${LETTERS[p.answer_index]}. ${p.options[p.answer_index]}`),
       h("td", {}, p.answered ? `${percent(p.percent)} (${p.correct}/${p.answered})` : "–"),
       h("td", {}, p.common_wrong === null || p.common_wrong === undefined ? "–"
-        : `${LETTERS[p.common_wrong]}. ${p.options[p.common_wrong]} (${p.common_wrong_count})`))))));
+        : `${LETTERS[p.common_wrong]}. ${p.options[p.common_wrong]} (${p.common_wrong_count})`),
+      h("td", { class: "no-print" }, c.phase === "ended" && p.unit_id && p.answered && p.percent < 60
+        ? c.classes.map((k) => practiceButton({ classId: k.id, unitId: p.unit_id }, c.classes.length > 1 ? ["Set practice", ` · ${k.label}`] : "Set practice")) : null))))));
 }
 
 function printBoard(c) {

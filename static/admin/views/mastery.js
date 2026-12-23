@@ -6,8 +6,9 @@
 // and set them practice that only they see; or make 1-to-5 groups for the class.
 
 import { api } from "../api.js";
-import { ecDateInput, empty, field, formDialog, h, input, pageHead, select, toast } from "../ui.js";
-import { classTabs, currentYear, myClasses, pickClass } from "./shared.js";
+import { busy, empty, h, pageHead, toast } from "../ui.js";
+import { setPractice } from "./practice.js";
+import { classTabs, myClasses, pickClass } from "./shared.js";
 
 const LEVELS = [
   ["mastered", "Mastered", "M", "80% or more right, on at least 5 answers"],
@@ -56,7 +57,7 @@ export async function renderMastery(classId) {
     bar.hidden = !chosen.size;
     bar.replaceChildren(
       h("strong", {}, `${chosen.size} chosen`),
-      h("button", { class: "btn primary", onclick: () => assignPractice(section, data, [...chosen], focusUnit) }, "Set practice for them"),
+      h("button", { class: "btn primary", onclick: (e) => busy(e.currentTarget, () => setPractice({ classId: section.id, students: [...chosen], unitId: focusUnit?.id })) }, "Set practice for them"),
       h("button", { class: "link", onclick: () => { chosen.clear(); update(); } }, "Clear"));
   };
   const pickUnit = (i) => {
@@ -103,39 +104,4 @@ export async function renderMastery(classId) {
     h("section", { class: "card flush" }, h("div", { class: "scroll-x" }, table)),
     h("p", { class: "muted small" }, "Each cell pools the student's best quiz, textbook exercises and contest answers in the unit. Point at a cell for the numbers; open a name for the student's report."),
     h("p", { class: "muted small no-print" }, "To set practice: tick students, or press a unit (U1, U2 …) to choose everyone struggling with it. Only the chosen students see the work, and it does not count for marks."));
-}
-
-async function assignPractice(section, data, studentIds, unit) {
-  const [{ units: bank }, year] = await Promise.all([api("/school/question-bank/units"), currentYear()]);
-  const ready = new Set(bank.filter((u) => u.ready).map((u) => u.id));
-  const unitSel = select("unit_id", data.units.map((u) => [u.id, `Unit ${u.number}: ${u.title}`]), unit?.id || data.units[0].id);
-  const kindSel = h("select", { name: "kind" });
-  const sectionSel = h("select", { name: "section_id" });
-  const sectionField = field("Section to read", sectionSel);
-  const units = await api(`/school/classes/${section.id}/units`);
-  const fill = () => {
-    const quiz = ready.has(unitSel.value);
-    kindSel.replaceChildren(
-      h("option", { value: "quiz", disabled: !quiz }, quiz ? "A quiz on the unit" : "A quiz on the unit (needs 3 approved questions)"),
-      h("option", { value: "section" }, "Read a section again"));
-    kindSel.value = quiz ? "quiz" : "section";
-    const u = units.units.find((x) => x.id === unitSel.value);
-    sectionSel.replaceChildren(...(u?.sections || []).map((s) => h("option", { value: s.id }, `${s.number} ${s.title}`)));
-    sectionField.hidden = kindSel.value !== "section";
-  };
-  unitSel.addEventListener("change", fill);
-  kindSel.addEventListener("change", () => { sectionField.hidden = kindSel.value !== "section"; });
-  fill();
-  formDialog(`Practice for ${studentIds.length} student${studentIds.length === 1 ? "" : "s"}`, [
-    field("Unit", unitSel),
-    field("Work", kindSel),
-    sectionField,
-    field("Title (optional)", input("title", { maxlength: 160, placeholder: "e.g. Extra practice: Sets" })),
-    field("Due (optional)", ecDateInput("due_on", "", { year: year?.ec_year })),
-  ], async (d) => {
-    const body = { kind: d.kind, unit_id: d.unit_id, student_ids: studentIds, title: d.title || "",
-      section_id: d.kind === "section" ? d.section_id : null, due_on: d.due_on || null };
-    await api(`/school/classes/${section.id}/assignments`, { method: "POST", body });
-    toast(`Practice set for ${studentIds.length} student${studentIds.length === 1 ? "" : "s"}. Only they see it.`);
-  }, "Set practice");
 }

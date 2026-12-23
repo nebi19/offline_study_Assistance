@@ -11,6 +11,7 @@ import { renderStaff } from "./views/staff.js";
 import { renderStudents } from "./views/students.js";
 import { renderCards } from "./views/cards.js";
 import { renderLearning } from "./views/learning.js";
+import { renderAnswers } from "./views/answers.js";
 import { renderBank } from "./views/bank.js";
 import { renderAwards } from "./views/awards.js";
 import { renderWorksheets } from "./views/worksheets.js";
@@ -69,6 +70,7 @@ const ROUTES = [
 const HIDDEN_ROUTES = [
   { path: "cards", menu: "students", render: renderCards, show: () => can("students.print_cards") },
   { path: "student", menu: "students", render: renderStudent, show: () => can("insights.view") },
+  { path: "answers", menu: "learning", render: renderAnswers, show: () => can("insights.view") },
   { path: "live", menu: "insights", render: renderLive, show: () => can("insights.view") },
   { path: "groups", menu: "mastery", render: renderGroups, show: () => can("insights.view") },
   { path: "reports", menu: "marks", render: renderReports, show: () => can("marks.enter") || can("marks.lock") },

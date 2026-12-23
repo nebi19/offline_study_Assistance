@@ -2,6 +2,7 @@
 
 import { api, can } from "../api.js";
 import { busy, empty, h, pageHead, when } from "../ui.js";
+import { practiceButton } from "./practice.js";
 import { ago, classTabs, currentYear, download, myClasses, percent, periodPicker, periodQuery, pickClass, workMark } from "./shared.js";
 
 export async function renderInsights(classId) {
@@ -25,6 +26,7 @@ export async function renderInsights(classId) {
       h("p", { class: "muted small" }, "Sections with the lowest share of right answers (at least 5 answers, below 60%)."),
       h("ul", { class: "work-list" }, weak.map((s) => h("li", {}, h("span", { class: "chip bad-chip" }, percent(s.score)),
         h("div", { class: "grow" }, h("strong", {}, s.title), h("small", { class: "muted" }, s.unit)),
+        can("units.manage") ? practiceButton({ classId: section.id, unitId: s.unit_id, sectionId: s.id || "" }) : null,
         can("units.manage") && s.id ? h("a", { class: "btn small no-print", href: `#/worksheets/${encodeURIComponent(s.unit_id)}/${encodeURIComponent(s.id)}`,
           title: "A worksheet with this section's exercises" }, "Print practice") : null)))) : null,
     data.signed_in && data.inactive.length ? h("section", { class: "card" }, h("h2", {}, `Not active for two weeks (${data.inactive.length})`),
@@ -60,6 +62,14 @@ const askedList = (asked) => h("ul", { class: "asked" }, asked.map((q) => h("li"
 
 // ---------------------------------------------------------------- one student
 
+/** What to set for one student: the first unit they struggle with, or else one they still practise. */
+export async function practiceFor(classId, studentId) {
+  const data = await api(`/school/classes/${classId}/mastery`).catch(() => null);
+  const cells = data?.students.find((s) => s.id === studentId)?.cells || [];
+  const at = ["struggling", "practising"].map((level) => cells.findIndex((c) => c.level === level)).find((i) => i >= 0);
+  return { classId, students: [studentId], unitId: at === undefined ? "" : data.units[at].id };
+}
+
 export async function renderStudent(studentId) {
   const [year, s] = await Promise.all([currentYear(), api(`/school/students/${studentId}/report?${periodQuery()}`)]);
   const box = h("div", {});
@@ -71,7 +81,9 @@ export async function renderStudent(studentId) {
   const right = s.units.reduce((n, u) => n + (u.quiz_percent || 0) * u.quiz_answers / 100, 0);
   box.append(...[
     h("a", { class: "back-link no-print", href: `#/students/${s.class.id}` }, "← Students"),
-    pageHead(s.full_name, `${s.class.label} · No. ${s.roster_no}`, h("button", { class: "btn no-print", onclick: () => window.print() }, "Print")),
+    pageHead(s.full_name, `${s.class.label} · No. ${s.roster_no}`,
+      can("units.manage") ? practiceButton(() => practiceFor(s.class.id, studentId), "Set practice", "btn primary no-print") : null,
+      h("button", { class: "btn no-print", onclick: () => window.print() }, "Print")),
     periodPicker(year, refresh),
     h("div", { class: "stats" }, stat("Sections read", `${read}/${sections.length}`), stat("Quizzes taken", s.quizzes.length),
       stat("Quiz answers right", answered ? percent(100 * right / answered) : "–"), stat("Lab visits", s.visits), stat("Last active", ago(s.last_active))),
