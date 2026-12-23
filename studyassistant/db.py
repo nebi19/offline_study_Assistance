@@ -69,15 +69,15 @@ class Database:
     def log_exercise(
         self, unit_id: str, correct: bool | None, class_section_id: str | None = None, student_id: str | None = None,
         section_id: str | None = None, exercise_key: str | None = None, exercise_json: str | None = None,
-        given_json: str | None = None,
+        given_json: str | None = None, checked_by: str | None = None,
     ) -> None:
         """A textbook exercise checked by the app (``correct`` is None when it could not decide)."""
         self._execute(
             """INSERT INTO exercise_attempts (checked_at, unit_id, class_section_id, student_id, correct, section_id, exercise_key, exercise_json,
-                                              given_json)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                                              given_json, checked_by)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (time.time(), unit_id, class_section_id, student_id, None if correct is None else int(correct), section_id, exercise_key,
-             exercise_json, given_json),
+             exercise_json, given_json, checked_by),
         )
 
     # ----------------------------------------------------------- saved answers

@@ -48,6 +48,7 @@ class NewsKind(StrEnum):
 
     MARKS = "marks"              # a mark sheet was locked
     ANSWER = "answer"            # the teacher answered the student's question
+    NOTE = "note"                # the teacher wrote a note about the student's work
     RESULTS = "results"          # a contest the student took has ended
     WORK = "work"
     CONTEST = "contest"          # a contest was set

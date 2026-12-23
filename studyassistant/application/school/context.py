@@ -49,6 +49,8 @@ class SchoolContext:
     daily_problem: ports.DailyProblemRepository
     my_work: ports.MyWorkRepository
     my_progress: ports.MyProgressRepository
+    work_notes: ports.WorkNoteRepository
+    reviews: ports.ReviewRepository
 
     def log(self, actor: Staff | None, action: str, target_type: str = "", target_id: str = "", **details: object) -> None:
         self.audit.record(actor.id if actor else None, action, target_type, target_id, details, at=self.clock.now())

@@ -100,6 +100,10 @@ class Assignment:
     archived: bool = False
     exercises: tuple[Exercise, ...] = ()
     student_ids: tuple[str, ...] = ()   # only these students; empty: the whole class
+    opens_on: date | None = None        # students see it from this day on; None: at once
+
+    def is_open(self, today: date) -> bool:
+        return self.opens_on is None or self.opens_on <= today
 
     def is_for(self, student_id: str | None) -> bool:
         return not self.student_ids or (student_id is not None and student_id in self.student_ids)
@@ -117,6 +121,8 @@ class Assignment:
         object.__setattr__(self, "note", (self.note or "").strip())
         if len(self.note) > 1000:
             raise ValidationFailed("The note must be at most 1000 characters")
+        if self.opens_on and self.due_on and self.opens_on > self.due_on:
+            raise ValidationFailed("The work must open before it is due")
         if self.kind != AssignmentKind.QUIZ and not self.section_id:
             raise ValidationFailed("Choose the section to read")
         if self.kind == AssignmentKind.EXERCISES:

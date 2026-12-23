@@ -36,6 +36,7 @@ from ..domain.school.peer_groups import PeerGroup
 from ..domain.school.lesson_plans import Draft, LessonPlan
 from ..domain.school.report_cards import Remark
 from ..domain.school.insights import Tally
+from ..domain.school.review import Answered, Card
 from ..domain.school.learning import Assignment, CatalogUnit, Mistake
 from ..domain.school.live_quiz import GameResult, LiveGame, PlayedGame
 from ..domain.school.my_work import ContestResult, ExerciseTry, QuizAnswer, QuizAttempt
@@ -299,6 +300,37 @@ class UnitActivity:
     exercises_correct: int = 0
 
 
+@dataclass(frozen=True)
+class WorkNote:
+    """A teacher's note to one student about one piece of class work."""
+
+    assignment_id: str
+    student_id: str
+    staff_id: str | None    # None: the teacher's account is gone
+    text: str
+    written_at: float
+
+
+class WorkNoteRepository(Protocol):
+    def save(self, note: WorkNote) -> None: ...
+
+    def remove(self, assignment_id: str, student_id: str) -> None: ...
+
+    def for_assignment(self, assignment_id: str) -> list[WorkNote]: ...
+
+    def for_student(self, student_id: str) -> list[WorkNote]: ...  # newest first
+
+
+class ReviewRepository(Protocol):
+    def cards(self, student_id: str) -> list[Card]: ...
+
+    def save(self, card: Card) -> None: ...
+
+    def answered(self, student_id: str) -> list[Answered]:
+        """What the student answered in exercises, quizzes, daily problems and live quizzes, where the verdict is sure."""
+        ...
+
+
 class LearningRepository(Protocol):
     # visibility
     def school_hidden_units(self) -> set[str]: ...
@@ -313,6 +345,10 @@ class LearningRepository(Protocol):
     def get_assignment(self, assignment_id: str) -> Assignment | None: ...
 
     def assignments(self, class_section_id: str, include_archived: bool = False) -> list[Assignment]: ...
+
+    def update_assignment(self, assignment: Assignment) -> None:
+        """Save its title, note, days and whether it is archived; what the work is stays."""
+        ...
 
     def archive_assignment(self, assignment_id: str) -> None: ...
 
@@ -331,7 +367,7 @@ class LearningRepository(Protocol):
 
     def exercise_tallies(self, class_section_id: str) -> dict[tuple[str, str], tuple[int, int]]:
         """Textbook exercises by (student_id, unit_id): (right at least once, tried).
-        Answers the app could not judge are left out."""
+        Left out: answers the app could not judge, and those only the AI called wrong."""
         ...
 
     # By student, whatever class they were in (exam readiness spans years)
@@ -339,7 +375,7 @@ class LearningRepository(Protocol):
 
     def exercise_tallies_of(self, student_ids: list[str]) -> dict[tuple[str, str], tuple[int, int]]:
         """(student, unit) -> (exercises right at least once, exercises tried), over all classes.
-        Answers the app could not judge are left out."""
+        Left out: answers the app could not judge, and those only the AI called wrong."""
         ...
 
     def sections_read_by(self, student_ids: list[str]) -> set[tuple[str, str]]: ...  # (student, section)

@@ -36,6 +36,8 @@ from .api.routers import class_questions as class_questions_routes
 from .api.routers import daily_problem as daily_problem_routes
 from .api.routers import packs as packs_routes
 from .api.routers import my_work as my_work_routes
+from .api.routers import answers as answers_routes
+from .api.routers import review as review_routes
 from .api.routers import my_progress as my_progress_routes
 from .api.routers import awards as awards_routes
 from .api.routers import highlights as highlights_routes
@@ -230,6 +232,9 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
     app.include_router(daily_problem_routes.student_router)
     app.include_router(packs_routes.router)
     app.include_router(my_work_routes.student_router)
+    app.include_router(answers_routes.router)
+    app.include_router(answers_routes.student_router)
+    app.include_router(review_routes.student_router)
     app.include_router(my_progress_routes.student_router)
     app.include_router(gradebook_routes.router)
     app.include_router(system_routes.router)
@@ -435,6 +440,7 @@ def create_app(assistant: StudyAssistant | None = None, status=None) -> FastAPI:
             exercise_key=exercise_key(req.section_id, req.question, req.options, req.context) if in_unit else None,
             exercise_json=json.dumps(exercise, ensure_ascii=False) if in_unit and surely_wrong and signed_in and req.type else None,
             given_json=json.dumps(given, ensure_ascii=False) if signed_in else None,
+            checked_by=result.get("checked_by"),
             **who(learner))
         return result
 

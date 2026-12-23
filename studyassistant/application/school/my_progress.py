@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass
+from datetime import datetime, time
 from urllib.parse import quote
 
 from ...domain.errors import PermissionDenied
@@ -146,6 +147,8 @@ class MyProgressService:
         for q in self.ctx.class_questions.list(learner.class_section_id):
             if q.student_id == learner.student_id and q.answer:
                 yield News(NewsKind.ANSWER, q.answer.answered_at, link="#practice/questions")
+        for note in self.ctx.work_notes.for_student(learner.student_id):
+            yield News(NewsKind.NOTE, note.written_at, link="#mywork")
         yield from self._new_work(learner)
         for contest, phase in self.contests.for_learner(learner):
             link = f"#contest/{contest.id}"
@@ -171,7 +174,9 @@ class MyProgressService:
         set_at = self.ctx.my_progress.work_set_at(learner.class_section_id)
         for work in self.learning.student_home(learner):
             if work.assignment.id in set_at and not work.status.done:
-                yield News(NewsKind.WORK, set_at[work.assignment.id], work.assignment.title, link=work_link(work.assignment))
+                opened = work.assignment.opens_on      # work prepared ahead is new on the day it opens
+                at = max(set_at[work.assignment.id], datetime.combine(opened, time.min).timestamp() if opened else 0.0)
+                yield News(NewsKind.WORK, at, work.assignment.title, link=work_link(work.assignment))
 
     def _took(self, student_id: str, contest_id: str) -> bool:
         return any(not s.practice for s in self.ctx.contests.submissions(contest_id, student_id))

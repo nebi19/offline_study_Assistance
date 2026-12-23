@@ -2,7 +2,7 @@
 
 The AI model is slow on a school computer (a quiz takes minutes). So questions
 are written in the background, checked (calculator or blind answer), and
-reviewed by an academic lead. Quizzes are then built from approved questions
+reviewed by an academic lead, or by teachers where the school lets them. Quizzes are then built from approved questions
 instantly, and every question a student sees has been read by a person.
 """
 
@@ -182,7 +182,7 @@ class QuestionBankService:
     def edit(self, actor: Staff, question_id: str, data: QuestionInput) -> BankQuestion:
         with self.ctx.tx.transaction():
             current = self._get(question_id)
-            reviewer = actor.can(Permission.QUESTION_BANK_APPROVE)
+            reviewer = self.may_approve(actor)
             if not reviewer:
                 self._may_write(actor)
                 if current.status != QuestionStatus.DRAFT:
@@ -204,8 +204,16 @@ class QuestionBankService:
             self.ctx.log(actor, "question_bank.edit", "question", question.id, unit_id=unit.id)
         return question
 
+    def may_approve(self, actor: Staff) -> bool:
+        """Academic leads and administrators; every teacher too, if the school chose so."""
+        if actor.can(Permission.QUESTION_BANK_APPROVE):
+            return True
+        school = self.ctx.schools.get()
+        return bool(school and school.teachers_approve_questions and actor.can(Permission.UNITS_MANAGE))
+
     def review(self, actor: Staff, question_id: str, approve: bool) -> BankQuestion:
-        require(actor, Permission.QUESTION_BANK_APPROVE)
+        if not self.may_approve(actor):
+            require(actor, Permission.QUESTION_BANK_APPROVE)
         with self.ctx.tx.transaction():
             current = self._get(question_id)
             status = QuestionStatus.APPROVED if approve else QuestionStatus.REJECTED

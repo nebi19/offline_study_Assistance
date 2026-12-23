@@ -21,7 +21,8 @@ from ...domain.school.roles import Permission, Role
 from .context import SchoolContext, require
 
 _PROFILE_FIELDS = {"name_en", "name_am", "national_id", "school_type", "region", "zone", "woreda", "phone"}
-_SETTING_FIELDS = {"student_mode", "show_question_text", "retention_years", "tutoring_allowed", "tutoring_own_students"}
+_SETTING_FIELDS = {"student_mode", "show_question_text", "retention_years", "tutoring_allowed", "tutoring_own_students",
+                   "teachers_approve_questions"}
 
 
 @dataclass(frozen=True)

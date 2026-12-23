@@ -65,6 +65,7 @@ class School:
     retention_years: int = 2
     tutoring_allowed: bool = False         # teachers may run their own tutoring groups
     tutoring_own_students: bool = False    # ... with students from classes they teach
+    teachers_approve_questions: bool = False   # not only academic leads approve questions for the bank
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "name_en", _text(self.name_en, "School name"))

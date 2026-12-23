@@ -174,3 +174,17 @@ def test_class_progress_over_http_with_practice_for_some(client, admin_token):  
     assert res.status_code == 200, res.text
     work = {s["full_name"]: s["work"][made.json()["id"]] for s in res.json()["students"]}
     assert work["Abebe"] is not None and work["Sara"] is None
+
+
+def test_a_wrong_from_the_ai_alone_does_not_count(svc, worked, engine):
+    db, a, abebe = Database(engine), worked["7A"].id, worked["abebe"].id
+    repo = SqlLearningRepository(engine)
+    log = lambda key, ok, by: db.log_exercise(  # noqa: E731
+        "g7:u1", ok, class_section_id=a, student_id=abebe, section_id=S1, exercise_key=key, checked_by=by)
+    log("ai-wrong", False, "model")
+    assert repo.exercise_tallies(a)[(abebe, "g7:u1")] == (2, 4)
+    log("ai-right", True, "model")
+    log("sure-wrong", False, "calculator")
+    log("key-wrong", False, "teacher")
+    assert repo.exercise_tallies(a)[(abebe, "g7:u1")] == (3, 7)
+    assert repo.exercise_tallies_of([abebe])[(abebe, "g7:u1")] == (3, 7)

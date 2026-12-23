@@ -47,6 +47,8 @@ class SqlPrivacyRepository:
                 """UPDATE live_game_players SET student_id = NULL, name = 'Player ' || rank
                    WHERE game_id IN (SELECT id FROM live_game_results WHERE finished_at < ?)
                      AND (student_id IS NOT NULL OR name NOT LIKE 'Player %')""", (at,)).rowcount
+            self.db.execute("DELETE FROM review_cards WHERE answered_at < ?", (at,))
+            self.db.execute("DELETE FROM work_notes WHERE written_at < ?", (at,))
             count += self.db.execute("DELETE FROM lab_visits WHERE last_seen_at < ?", (at,)).rowcount
         return count
 

@@ -42,6 +42,8 @@ from .application.school.packs import PackService
 from .application.school.my_work import MyWorkService
 from .application.school.my_progress import MyProgressService
 from .application.school.tutoring import TutoringService
+from .application.school.answers import AnswersService
+from .application.school.review import ReviewService
 from .infrastructure.backups import BackupStore
 from .infrastructure.curriculum_catalog import StaticCatalog
 from .infrastructure.db.engine import SQLiteEngine
@@ -57,6 +59,8 @@ from .infrastructure.school.class_questions import SqlClassQuestionRepository
 from .infrastructure.school.daily_problem import SqlDailyProblemRepository
 from .infrastructure.school.my_work import SqlMyWorkRepository
 from .infrastructure.school.my_progress import SqlMyProgressRepository
+from .infrastructure.school.review import SqlReviewRepository
+from .infrastructure.school.work_notes import SqlWorkNoteRepository
 from .infrastructure.question_generator import NoGenerator, NoLessonPlanWriter
 from .infrastructure.school import repositories as repo
 from .infrastructure.school.activity import SqlActivityRepository
@@ -95,6 +99,8 @@ class SchoolServices:
     packs: PackService
     my_work: MyWorkService
     my_progress: MyProgressService
+    answers: AnswersService
+    review: ReviewService
     early_warning: EarlyWarningService
     mistakes: MistakesService
     gradebook: GradebookService
@@ -140,6 +146,8 @@ def build_school_context(db: SQLiteEngine, catalog: CurriculumCatalog | None = N
         daily_problem=SqlDailyProblemRepository(db),
         my_work=SqlMyWorkRepository(db),
         my_progress=SqlMyProgressRepository(db),
+        work_notes=SqlWorkNoteRepository(db),
+        reviews=SqlReviewRepository(db),
     )
     parts.update(overrides)
     return SchoolContext(**parts)  # type: ignore[arg-type]
@@ -187,6 +195,8 @@ def build_school_services(
         packs=PackService(ctx),
         my_work=MyWorkService(ctx, learning, student_auth),
         my_progress=MyProgressService(ctx, student_auth, learning, contests, awards, readiness),
+        answers=AnswersService(ctx),
+        review=ReviewService(ctx, learning),
         early_warning=EarlyWarningService(ctx, gradebook),
         mistakes=MistakesService(ctx),
         system=SystemService(ctx),

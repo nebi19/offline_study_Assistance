@@ -19,7 +19,8 @@ def _input(body: BankQuestionIn) -> QuestionInput:
 
 @router.get("/units")
 def units(staff: Staff = Depends(current_staff), s: SchoolServices = Depends(services)) -> dict:
-    return {"units": [bank_unit_out(b) for b in s.question_bank.units(staff)], "write_ahead": s.question_bank.writes_ahead()}
+    return {"units": [bank_unit_out(b) for b in s.question_bank.units(staff)], "write_ahead": s.question_bank.writes_ahead(),
+            "can_approve": s.question_bank.may_approve(staff)}
 
 
 @router.put("/write-ahead")

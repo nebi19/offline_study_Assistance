@@ -7,7 +7,7 @@ what a class sees and reports on what it did.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 
 from ...domain.errors import Conflict, NotFound, PermissionDenied, ValidationFailed
@@ -39,6 +39,7 @@ class AssignmentInput:
     due_on: date | None = None
     exercises: tuple[Exercise, ...] = ()
     student_ids: tuple[str, ...] = ()   # only these students of the class; empty: everyone
+    opens_on: date | None = None
 
 
 @dataclass(frozen=True)
@@ -121,6 +122,7 @@ class LearningService:
             assignment = Assignment(
                 self.ctx.ids.new_id(), section.id, data.kind, unit.id, title, actor.id,
                 data.section_id, data.note, data.due_on, exercises=data.exercises, student_ids=tuple(data.student_ids),
+                opens_on=data.opens_on,
             )
             if unit.id not in self.visible_unit_ids(section.id):
                 self.ctx.learning.set_class_visibility(section.id, unit.id, False, self.ctx.clock.now())
@@ -130,6 +132,50 @@ class LearningService:
                          students=len(assignment.student_ids) or "class")
         return assignment
 
+    def create_for_classes(self, actor: Staff, class_ids: list[str], data: AssignmentInput) -> list[Assignment]:
+        """The same work for several classes, each with its own copy: all of them get it, or none."""
+        class_ids = list(dict.fromkeys(class_ids))
+        if data.student_ids and len(class_ids) > 1:
+            raise ValidationFailed("Work for chosen students is set for one class at a time")
+        with self.ctx.tx.transaction():
+            return [self.create_assignment(actor, class_id, data) for class_id in class_ids]
+
+    def copy_assignment(self, actor: Staff, assignment_id: str, class_ids: list[str], due_on: date | None = None,
+                        opens_on: date | None = None) -> list[Assignment]:
+        """Set earlier work again (also work that is done with), for the same class or others."""
+        a = self._managed(actor, assignment_id)
+        return self.create_for_classes(actor, class_ids, AssignmentInput(
+            str(a.kind), a.unit_id, a.title, a.section_id, a.note, due_on, a.exercises, opens_on=opens_on))
+
+    def edit_assignment(self, actor: Staff, assignment_id: str, title: str, note: str, due_on: date | None,
+                        opens_on: date | None) -> Assignment:
+        """Change its title, note or days. What students were asked to do stays, so nobody's progress is lost."""
+        with self.ctx.tx.transaction():
+            changed = replace(self._managed(actor, assignment_id), title=title, note=note, due_on=due_on, opens_on=opens_on)
+            self.ctx.learning.update_assignment(changed)
+            self.ctx.log(actor, "assignment.edited", "assignment", assignment_id)
+        return changed
+
+    def reopen_assignment(self, actor: Staff, assignment_id: str) -> Assignment:
+        """Undo "Done with it"."""
+        with self.ctx.tx.transaction():
+            opened = replace(self._managed(actor, assignment_id), archived=False)
+            self.ctx.learning.update_assignment(opened)
+            self.ctx.log(actor, "assignment.reopened", "assignment", assignment_id)
+        return opened
+
+    def _managed(self, actor: Staff, assignment_id: str) -> Assignment:
+        assignment = self.ctx.learning.get_assignment(assignment_id)
+        if assignment is None:
+            raise NotFound("Assignment not found")
+        self.ctx.require_class(actor, Permission.UNITS_MANAGE, assignment.class_section_id)
+        return assignment
+
+    def _open_for(self, learner: Learner) -> list[Assignment]:
+        """The work this learner sees today."""
+        today = self.ctx.clock.today()
+        return [a for a in self.ctx.learning.assignments(learner.class_section_id) if a.is_for(learner.student_id) and a.is_open(today)]
+
     def assignments(self, actor: Staff, class_id: str, include_archived: bool = False) -> list[AssignedWork]:
         section = self._class(actor, class_id, Permission.UNITS_MANAGE, Permission.INSIGHTS_VIEW)
         return [AssignedWork(a, self.ctx.catalog.unit(a.unit_id))
@@ -137,10 +183,7 @@ class LearningService:
 
     def archive_assignment(self, actor: Staff, assignment_id: str) -> None:
         with self.ctx.tx.transaction():
-            assignment = self.ctx.learning.get_assignment(assignment_id)
-            if assignment is None:
-                raise NotFound("Assignment not found")
-            self.ctx.require_class(actor, Permission.UNITS_MANAGE, assignment.class_section_id)
+            self._managed(actor, assignment_id)
             self.ctx.learning.archive_assignment(assignment_id)
             self.ctx.log(actor, "assignment.archived", "assignment", assignment_id)
 
@@ -149,7 +192,8 @@ class LearningService:
     def class_progress(self, actor: Staff, class_id: str) -> ClassProgress:
         """Who has done which assignment (signed-in students only)."""
         section = self.ctx.require_class(actor, Permission.INSIGHTS_VIEW, class_id)
-        progress = ClassProgress(section, self.ctx.learning.assignments(section.id),
+        today = self.ctx.clock.today()
+        progress = ClassProgress(section, [a for a in self.ctx.learning.assignments(section.id) if a.is_open(today)],
                                  self.ctx.students.in_class(section.id))
         done = self.ctx.learning.completed_sections(section.id)
         quizzes = self.ctx.learning.quiz_results(section.id)
@@ -171,7 +215,7 @@ class LearningService:
 
     def student_home(self, learner: Learner) -> list[AssignedWork]:
         """Open work for the learner's class, newest due date first; with status when signed in."""
-        assignments = [a for a in self.ctx.learning.assignments(learner.class_section_id) if a.is_for(learner.student_id)]
+        assignments = self._open_for(learner)
         done, quizzes, tried = {}, [], {}
         if learner.student_id:
             done = self.ctx.learning.completed_sections(learner.class_section_id, learner.student_id)
@@ -214,7 +258,8 @@ class LearningService:
     def assignment_for(self, learner: Learner, assignment_id: str) -> Assignment:
         """An open assignment of the learner's class (to link a quiz attempt to it)."""
         a = self.ctx.learning.get_assignment(assignment_id)
-        if a is None or a.archived or a.class_section_id != learner.class_section_id or not a.is_for(learner.student_id):
+        if (a is None or a.archived or a.class_section_id != learner.class_section_id or not a.is_for(learner.student_id)
+                or not a.is_open(self.ctx.clock.today())):
             raise NotFound("Assignment not found")
         return a
 
@@ -224,8 +269,7 @@ class LearningService:
         The AI must not fill in then: its unread questions would count for the work.
         """
         return not self._quiz_ready(unit_id) and any(
-            a.kind == AssignmentKind.QUIZ and a.unit_id == unit_id and a.is_for(learner.student_id)
-            for a in self.ctx.learning.assignments(learner.class_section_id))
+            a.kind == AssignmentKind.QUIZ and a.unit_id == unit_id for a in self._open_for(learner))
 
     def unit(self, unit_id: str) -> CatalogUnit | None:
         return self.ctx.catalog.unit(unit_id)

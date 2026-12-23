@@ -48,6 +48,7 @@ class SqlSchoolRepository:
             phone=row["phone"], student_mode=row["student_mode"], show_question_text=bool(row["show_question_text"]),
             retention_years=row["retention_years"], tutoring_allowed=bool(row["tutoring_allowed"]),
             tutoring_own_students=bool(row["tutoring_own_students"]),
+            teachers_approve_questions=bool(row["teachers_approve_questions"]),
         )
 
     def save(self, school: School) -> None:
@@ -55,20 +56,22 @@ class SqlSchoolRepository:
         self.db.execute(
             """INSERT INTO school (id, name_en, name_am, national_id, school_type, region, zone, woreda, phone,
                                    student_mode, show_question_text, retention_years, tutoring_allowed,
-                                   tutoring_own_students, created_at, updated_at)
+                                   tutoring_own_students, teachers_approve_questions, created_at, updated_at)
                VALUES (:id, :name_en, :name_am, :national_id, :school_type, :region, :zone, :woreda, :phone,
                        :student_mode, :show_question_text, :retention_years, :tutoring_allowed,
-                       :tutoring_own_students, :now, :now)
+                       :tutoring_own_students, :teachers_approve_questions, :now, :now)
                ON CONFLICT(id) DO UPDATE SET
                    name_en = excluded.name_en, name_am = excluded.name_am, national_id = excluded.national_id,
                    school_type = excluded.school_type, region = excluded.region, zone = excluded.zone,
                    woreda = excluded.woreda, phone = excluded.phone, student_mode = excluded.student_mode,
                    show_question_text = excluded.show_question_text, retention_years = excluded.retention_years,
                    tutoring_allowed = excluded.tutoring_allowed, tutoring_own_students = excluded.tutoring_own_students,
+                   teachers_approve_questions = excluded.teachers_approve_questions,
                    updated_at = excluded.updated_at""",
             {**school.__dict__, "school_type": str(school.school_type), "student_mode": str(school.student_mode),
              "show_question_text": int(school.show_question_text), "tutoring_allowed": int(school.tutoring_allowed),
-             "tutoring_own_students": int(school.tutoring_own_students), "now": now},
+             "tutoring_own_students": int(school.tutoring_own_students),
+             "teachers_approve_questions": int(school.teachers_approve_questions), "now": now},
         )
 
 
@@ -531,6 +534,11 @@ def _enrollment(row: sqlite3.Row, id_column: str = "id") -> Enrollment:
 # ------------------------------------------------------------------ learning
 
 
+# Answers that say something about a student. Left out: those the app could not judge,
+# and a "wrong" that only the AI model gave, since the model is mistaken too often.
+_JUDGED = "(correct = 1 OR (correct = 0 AND COALESCE(checked_by, '') <> 'model'))"
+
+
 class SqlLearningRepository:
     def __init__(self, db: SQLiteEngine) -> None:
         self.db = db
@@ -558,11 +566,11 @@ class SqlLearningRepository:
 
     def add_assignment(self, a: Assignment, created_at: float) -> None:
         self.db.execute(
-            """INSERT INTO assignments (id, class_section_id, kind, unit_id, section_id, title, note, due_on, created_by, created_at, archived, exercises_json)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            """INSERT INTO assignments (id, class_section_id, kind, unit_id, section_id, title, note, due_on, created_by, created_at, archived, exercises_json, opens_on)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (a.id, a.class_section_id, str(AssignmentKind.SECTION if a.exercises else a.kind), a.unit_id, a.section_id, a.title, a.note,
              a.due_on.isoformat() if a.due_on else None, a.created_by, created_at, int(a.archived),
-             json.dumps([asdict(e) for e in a.exercises], ensure_ascii=False)),
+             json.dumps([asdict(e) for e in a.exercises], ensure_ascii=False), a.opens_on.isoformat() if a.opens_on else None),
         )
         for student_id in a.student_ids:
             self.db.execute("INSERT INTO assignment_students (assignment_id, student_id) VALUES (?, ?)", (a.id, student_id))
@@ -587,6 +595,11 @@ class SqlLearningRepository:
         ):
             targets.setdefault(r[0], []).append(r[1])
         return [_assignment(r, targets.get(r["id"], ())) for r in rows]
+
+    def update_assignment(self, a: Assignment) -> None:
+        self.db.execute("UPDATE assignments SET title = ?, note = ?, due_on = ?, opens_on = ?, archived = ? WHERE id = ?",
+                        (a.title, a.note, a.due_on.isoformat() if a.due_on else None,
+                         a.opens_on.isoformat() if a.opens_on else None, int(a.archived), a.id))
 
     def archive_assignment(self, assignment_id: str) -> None:
         self.db.execute("UPDATE assignments SET archived = 1 WHERE id = ?", (assignment_id,))
@@ -629,9 +642,9 @@ class SqlLearningRepository:
 
     def exercise_tallies(self, class_section_id: str) -> dict[tuple[str, str], tuple[int, int]]:
         rows = self.db.fetch_all(
-            """SELECT student_id, unit_id, SUM(ok) AS right_count, COUNT(*) AS tried FROM (
+            f"""SELECT student_id, unit_id, SUM(ok) AS right_count, COUNT(*) AS tried FROM (
                    SELECT student_id, unit_id, exercise_key, MAX(correct) AS ok FROM exercise_attempts
-                   WHERE class_section_id = ? AND student_id IS NOT NULL AND exercise_key IS NOT NULL AND correct IS NOT NULL
+                   WHERE class_section_id = ? AND student_id IS NOT NULL AND exercise_key IS NOT NULL AND {_JUDGED}
                    GROUP BY student_id, unit_id, exercise_key)
                GROUP BY student_id, unit_id""",
             (class_section_id,),
@@ -654,7 +667,7 @@ class SqlLearningRepository:
         rows = self.db.fetch_all(
             f"""SELECT student_id, unit_id, SUM(ok) AS right_count, COUNT(*) AS tried FROM (
                    SELECT student_id, unit_id, exercise_key, MAX(correct) AS ok FROM exercise_attempts
-                   WHERE student_id IN ({_marks(student_ids)}) AND exercise_key IS NOT NULL AND correct IS NOT NULL
+                   WHERE student_id IN ({_marks(student_ids)}) AND exercise_key IS NOT NULL AND {_JUDGED}
                    GROUP BY student_id, unit_id, exercise_key)
                GROUP BY student_id, unit_id""", tuple(student_ids))
         return {(r["student_id"], r["unit_id"]): (int(r["right_count"] or 0), int(r["tried"])) for r in rows}
@@ -694,7 +707,7 @@ def _assignment(row: sqlite3.Row, student_ids: Iterable[str] = ()) -> Assignment
         row["id"], row["class_section_id"], AssignmentKind.EXERCISES if exercises else row["kind"], row["unit_id"], row["title"], row["created_by"],
         row["section_id"], row["note"],
         date.fromisoformat(row["due_on"]) if row["due_on"] else None, bool(row["archived"]), exercises,
-        tuple(student_ids),
+        tuple(student_ids), date.fromisoformat(row["opens_on"]) if row["opens_on"] else None,
     )
 
 

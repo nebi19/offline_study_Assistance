@@ -13,6 +13,8 @@ from ...domain.school.entities import Staff
 from ...domain.school.learning import Exercise
 from ..dependencies import current_learner, current_staff, services
 from ..schemas import (
+    AssignmentCopyIn,
+    AssignmentEditIn,
     AssignmentIn,
     UnitVisibilityIn,
     class_out,
@@ -26,6 +28,10 @@ from ..schemas import (
 
 staff_router = APIRouter(prefix="/api/school", tags=["class learning"])
 student_router = APIRouter(prefix="/api/student", tags=["student learning"])
+
+
+def _day(value: str | None):
+    return parse_ec_date(value) if value else None
 
 
 # ---------------------------------------------------------------- staff side
@@ -54,9 +60,29 @@ def list_assignments(class_id: str, include_archived: bool = False, staff: Staff
 def create_assignment(class_id: str, body: AssignmentIn, staff: Staff = Depends(current_staff),
                       s: SchoolServices = Depends(services)) -> dict:
     data = AssignmentInput(body.kind, body.unit_id, body.title, body.section_id, body.note,
-                           parse_ec_date(body.due_on) if body.due_on else None,
-                           tuple(Exercise(**e.model_dump()) for e in body.exercises), tuple(body.student_ids))
-    a = s.learning.create_assignment(staff, class_id, data)
+                           _day(body.due_on),
+                           tuple(Exercise(**e.model_dump()) for e in body.exercises), tuple(body.student_ids), _day(body.opens_on))
+    made = s.learning.create_for_classes(staff, [class_id, *body.also_class_ids], data)
+    return work_assignment_out(made[0], s.learning.unit(made[0].unit_id))
+
+
+@staff_router.patch("/assignments/{assignment_id}")
+def edit_assignment(assignment_id: str, body: AssignmentEditIn, staff: Staff = Depends(current_staff),
+                    s: SchoolServices = Depends(services)) -> dict:
+    a = s.learning.edit_assignment(staff, assignment_id, body.title, body.note, _day(body.due_on), _day(body.opens_on))
+    return work_assignment_out(a, s.learning.unit(a.unit_id))
+
+
+@staff_router.post("/assignments/{assignment_id}/copy", status_code=201)
+def copy_assignment(assignment_id: str, body: AssignmentCopyIn, staff: Staff = Depends(current_staff),
+                    s: SchoolServices = Depends(services)) -> dict:
+    made = s.learning.copy_assignment(staff, assignment_id, body.class_ids, _day(body.due_on), _day(body.opens_on))
+    return {"assignments": [work_assignment_out(a, s.learning.unit(a.unit_id)) for a in made]}
+
+
+@staff_router.post("/assignments/{assignment_id}/reopen")
+def reopen_assignment(assignment_id: str, staff: Staff = Depends(current_staff), s: SchoolServices = Depends(services)) -> dict:
+    a = s.learning.reopen_assignment(staff, assignment_id)
     return work_assignment_out(a, s.learning.unit(a.unit_id))
 
 

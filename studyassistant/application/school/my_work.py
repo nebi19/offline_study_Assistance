@@ -260,7 +260,7 @@ class MyWorkService:
     def _open_work(self, student_id: str, assignment_id: str) -> Assignment | None:
         """Work the student can open now: still set, for them, in a class they are in, on a unit the class sees."""
         a = self.ctx.learning.get_assignment(assignment_id)
-        if a is None or a.archived or not a.is_for(student_id):
+        if a is None or a.archived or not a.is_for(student_id) or not a.is_open(self.ctx.clock.today()):
             return None
         if a.class_section_id not in {c.id for c in self.auth.classes_of(student_id)}:
             return None
