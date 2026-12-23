@@ -250,3 +250,10 @@ def test_set_membership_is_decided_exactly(statement, truth):
 )
 def test_set_membership_leaves_unclear_statements_alone(statement):
     assert set_membership(statement) is None
+
+
+def test_typed_roots_and_powers_are_worked_out():
+    from studyassistant.mathcheck import typed_value
+    for text, value in {"√16": 4, "2√9": 6, "√(9 + 16)": 5, "5²": 25, "2^3": 8, "3/4": 0.75, "-4": -4, "125 cm²": 125, "4 cm": 4}.items():
+        assert typed_value(text) == value, text
+    assert typed_value("√") is None and typed_value("two") is None

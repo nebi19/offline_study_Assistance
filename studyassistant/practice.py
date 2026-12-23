@@ -20,9 +20,10 @@ Where a key exists it decides at once, and the model is not asked.
 from __future__ import annotations
 
 import hashlib
+import re
 
 from .assistant import LANGUAGES, GenerationFailed, StudyAssistant, _language, _plain, _sources, _within_budget
-from .mathcheck import asked_expression, evaluate, option_value, same, set_membership
+from .mathcheck import asked_expression, evaluate, option_value, same, set_membership, typed_value
 
 # Less textbook text than for a question in the Ask tab: the student waits
 # for this after every exercise question.
@@ -93,7 +94,7 @@ def save_answer_key(
 
 def _same_answer(given: str, expected: str) -> bool:
     """Typed answers that mean the same: numbers by value, sets in any order, otherwise the same text."""
-    a, b = option_value(given), option_value(expected)
+    a, b = typed_value(given), typed_value(expected)
     if a is not None and b is not None:
         return same(a, b)
 
@@ -235,11 +236,15 @@ def _check_calculation(question: str, answer: str, options: list[str], choice: i
             return None  # no option, or several, equal the result: let the model read the question
         result.update(correct=matches[0] == choice, answer_index=matches[0])
     else:
-        given = option_value(answer)
-        if given is None:
-            return None
+        given = typed_value(answer)
+        if given is None or _bare(answer) == _bare(expression):
+            return None  # not a number, or the question written again instead of worked out
         result.update(correct=same(given, value), expected=_number(value))
     return result
+
+
+def _bare(text: str) -> str:
+    return re.sub(r"[\s()]", "", text.replace("²", "^2").replace("³", "^3").replace("sqrt", "√"))
 
 
 def _number(value: float) -> str:

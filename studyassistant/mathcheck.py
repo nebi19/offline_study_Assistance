@@ -88,6 +88,23 @@ def option_value(option: str) -> float | None:
     return evaluate(numbers[0].replace(" ", ""))
 
 
+def typed_value(answer: str) -> float | None:
+    """The number a typed answer means: like ``option_value``, and "√16", "2√9", "5²" or "2^3" worked out.
+
+    "125 cm²" stays 125: with a unit the answer is not an expression.
+    """
+    text = answer.replace("²", "^2").replace("³", "^3").replace(" ", "")
+    if re.search(r"[√^]", text):
+        text = re.sub(r"√(\d+(?:\.\d+)?)", r"√(\1)", text)          # √16 -> √(16)
+        text = re.sub(r"(?<=[\d)])(?=√)", "*", text)                 # 2√9 -> 2*√(9)
+        value = evaluate(text)
+        if value is not None:
+            return value
+        if re.fullmatch(r"[\d\s.,+*/×÷−–()^√-]+", text):
+            return None                                             # an expression we cannot read: not the number in it
+    return option_value(answer)
+
+
 def same(a: float, b: float) -> bool:
     return math.isclose(a, b, rel_tol=1e-6, abs_tol=1e-6) or (
         # Options are often rounded: accept agreement to 2 decimal places.

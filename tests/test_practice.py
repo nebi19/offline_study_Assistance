@@ -138,3 +138,10 @@ def test_set_membership_true_false_uses_the_calculator_not_the_model(assistant, 
     assert wrong["explanation"].startswith("False:")
     assert right["correct"] is True and right["answer_index"] == 0
     assert model.calls == []
+
+
+def test_a_typed_root_or_power_is_worked_out_but_not_the_question_itself(assistant, model):
+    assert check_answer(assistant, UNIT, "What is 2 + 2?", answer="√16")["correct"] is True
+    assert check_answer(assistant, UNIT, "What is 2 + 2?", answer="√25")["correct"] is False
+    model.json_replies = [{"reasoning": "r", "expected": "25", "explanation": "e"}]
+    assert check_answer(assistant, UNIT, "What is 5²?", answer="5^2")["correct"] is None
