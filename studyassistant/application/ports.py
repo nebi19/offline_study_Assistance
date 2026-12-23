@@ -330,14 +330,16 @@ class LearningRepository(Protocol):
     def class_activity(self, class_section_id: str) -> list[UnitActivity]: ...
 
     def exercise_tallies(self, class_section_id: str) -> dict[tuple[str, str], tuple[int, int]]:
-        """Textbook exercises by (student_id, unit_id): (right at least once, tried)."""
+        """Textbook exercises by (student_id, unit_id): (right at least once, tried).
+        Answers the app could not judge are left out."""
         ...
 
     # By student, whatever class they were in (exam readiness spans years)
     def quiz_results_of(self, student_ids: list[str]) -> list[QuizResult]: ...
 
     def exercise_tallies_of(self, student_ids: list[str]) -> dict[tuple[str, str], tuple[int, int]]:
-        """(student, unit) -> (exercises right at least once, exercises tried), over all classes."""
+        """(student, unit) -> (exercises right at least once, exercises tried), over all classes.
+        Answers the app could not judge are left out."""
         ...
 
     def sections_read_by(self, student_ids: list[str]) -> set[tuple[str, str]]: ...  # (student, section)

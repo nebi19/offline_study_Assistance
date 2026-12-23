@@ -8,6 +8,7 @@ from studyassistant.db import Database
 from studyassistant.domain.errors import NotFound, PermissionDenied, ValidationFailed
 from studyassistant.domain.school.mastery import Evidence, Level
 from studyassistant.domain.school.peer_groups import Ranked, make_groups
+from studyassistant.infrastructure.school.repositories import SqlLearningRepository
 
 from .test_api import admin_token, auth, client  # noqa: F401 (fixtures)
 from .test_learning import approve_questions, school, svc  # noqa: F401 (fixtures)
@@ -51,6 +52,15 @@ def test_the_grid_pools_each_students_work_per_unit(svc, worked):
     assert abebe[1].level == Level.STARTED and abebe[1].sections_read == 1
     assert sara[1].level == Level.NOT_STARTED
     assert grid.unit_counts(0)[Level.MASTERED] == 1 and grid.unit_counts(1)[Level.NOT_STARTED] == 1
+
+
+def test_answers_the_app_could_not_judge_do_not_count_as_wrong(svc, worked, engine):
+    db, a, abebe = Database(engine), worked["7A"].id, worked["abebe"].id
+    repo = SqlLearningRepository(engine)
+    for key in ("k0", "k2", "typed1", "typed2", "typed3"):   # also after a right (k0) and a wrong (k2) answer
+        db.log_exercise("g7:u1", None, class_section_id=a, student_id=abebe, section_id=S1, exercise_key=key)
+    assert repo.exercise_tallies(a)[(abebe, "g7:u1")] == (2, 4)
+    assert repo.exercise_tallies_of([abebe])[(abebe, "g7:u1")] == (2, 4)
 
 
 def test_only_teachers_of_the_class_see_its_grid(svc, worked):

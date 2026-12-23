@@ -630,8 +630,8 @@ class SqlLearningRepository:
     def exercise_tallies(self, class_section_id: str) -> dict[tuple[str, str], tuple[int, int]]:
         rows = self.db.fetch_all(
             """SELECT student_id, unit_id, SUM(ok) AS right_count, COUNT(*) AS tried FROM (
-                   SELECT student_id, unit_id, exercise_key, MAX(COALESCE(correct, 0)) AS ok FROM exercise_attempts
-                   WHERE class_section_id = ? AND student_id IS NOT NULL AND exercise_key IS NOT NULL
+                   SELECT student_id, unit_id, exercise_key, MAX(correct) AS ok FROM exercise_attempts
+                   WHERE class_section_id = ? AND student_id IS NOT NULL AND exercise_key IS NOT NULL AND correct IS NOT NULL
                    GROUP BY student_id, unit_id, exercise_key)
                GROUP BY student_id, unit_id""",
             (class_section_id,),
@@ -653,8 +653,8 @@ class SqlLearningRepository:
             return {}
         rows = self.db.fetch_all(
             f"""SELECT student_id, unit_id, SUM(ok) AS right_count, COUNT(*) AS tried FROM (
-                   SELECT student_id, unit_id, exercise_key, MAX(COALESCE(correct, 0)) AS ok FROM exercise_attempts
-                   WHERE student_id IN ({_marks(student_ids)}) AND exercise_key IS NOT NULL
+                   SELECT student_id, unit_id, exercise_key, MAX(correct) AS ok FROM exercise_attempts
+                   WHERE student_id IN ({_marks(student_ids)}) AND exercise_key IS NOT NULL AND correct IS NOT NULL
                    GROUP BY student_id, unit_id, exercise_key)
                GROUP BY student_id, unit_id""", tuple(student_ids))
         return {(r["student_id"], r["unit_id"]): (int(r["right_count"] or 0), int(r["tried"])) for r in rows}
