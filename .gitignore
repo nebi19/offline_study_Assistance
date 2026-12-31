@@ -12,3 +12,6 @@ __pycache__/
 
 # Downloaded AI models (translation)
 models/
+
+# Supporting files (screenshots, requirements): kept locally, not in git
+docs/

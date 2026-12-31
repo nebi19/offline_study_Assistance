@@ -123,7 +123,25 @@ def test_answer_key_endpoints_need_the_teacher_pin(assistant, monkeypatch):
     assert client.put("/api/teacher/answer-keys", json=body, headers=pin).json() == {"saved": True}
     assert client.get(f"/api/teacher/answer-keys/{UNIT}").status_code == 401
     keys = client.get(f"/api/teacher/answer-keys/{UNIT}", headers=pin).json()["keys"]
-    assert keys == [{"question": QUESTION, "options": OPTIONS, "answer_index": 3, "answer": None}]
+    [key] = keys
+    assert key.pop("updated_at") > 0
+    assert key == {"question": QUESTION, "options": OPTIONS, "answer_index": 3, "answer": None, "set_by": None}  # shared PIN: no name
     # Students get the benefit without a PIN.
     assert client.post("/api/check", json={"unit_id": UNIT, "question": QUESTION, "options": OPTIONS, "choice": 3}).json()["correct"] is True
     assert client.put("/api/teacher/answer-keys", json={**body, "answer_index": 7}, headers=pin).status_code == 422
+
+
+def test_set_membership_true_false_uses_the_calculator_not_the_model(assistant, model):
+    wrong = check_answer(assistant, UNIT, "0 ∈ {0.5,1.2,4,10}", options=["True", "False"], choice=0)
+    right = check_answer(assistant, UNIT, "8 ∉ {1,3,5, ... }", options=["True", "False"], choice=0)
+    assert wrong["correct"] is False and wrong["answer_index"] == 1 and wrong["checked_by"] == "calculator"
+    assert wrong["explanation"].startswith("False:")
+    assert right["correct"] is True and right["answer_index"] == 0
+    assert model.calls == []
+
+
+def test_a_typed_root_or_power_is_worked_out_but_not_the_question_itself(assistant, model):
+    assert check_answer(assistant, UNIT, "What is 2 + 2?", answer="√16")["correct"] is True
+    assert check_answer(assistant, UNIT, "What is 2 + 2?", answer="√25")["correct"] is False
+    model.json_replies = [{"reasoning": "r", "expected": "25", "explanation": "e"}]
+    assert check_answer(assistant, UNIT, "What is 5²?", answer="5^2")["correct"] is None

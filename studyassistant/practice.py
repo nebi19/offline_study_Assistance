@@ -20,9 +20,10 @@ Where a key exists it decides at once, and the model is not asked.
 from __future__ import annotations
 
 import hashlib
+import re
 
 from .assistant import LANGUAGES, GenerationFailed, StudyAssistant, _language, _plain, _sources, _within_budget
-from .mathcheck import asked_expression, evaluate, option_value, same
+from .mathcheck import asked_expression, evaluate, option_value, same, set_membership, typed_value
 
 # Less textbook text than for a question in the Ask tab: the student waits
 # for this after every exercise question.
@@ -73,6 +74,7 @@ def save_answer_key(
     options: list[str] | None = None,
     answer_index: int | None = None,
     answer: str = "",
+    set_by: str | None = None,
 ) -> dict:
     """Store (or, with no answer given, remove) the teacher's answer to a question."""
     unit = assistant.unit(unit_id, include_hidden=True)
@@ -86,13 +88,13 @@ def save_answer_key(
         raise ValueError("Choose one of the options as the answer.")
     if not options and not answer:
         raise ValueError("Type the answer.")
-    assistant.db.set_answer_key(key, unit.id, question, options, answer_index if options else None, None if options else answer)
+    assistant.db.set_answer_key(key, unit.id, question, options, answer_index if options else None, None if options else answer, set_by)
     return {"saved": True}
 
 
 def _same_answer(given: str, expected: str) -> bool:
     """Typed answers that mean the same: numbers by value, sets in any order, otherwise the same text."""
-    a, b = option_value(given), option_value(expected)
+    a, b = typed_value(given), typed_value(expected)
     if a is not None and b is not None:
         return same(a, b)
 
@@ -129,6 +131,8 @@ def check_answer(
     choice: int | None = None,
     context: str = "",
     language: str = "en",
+    *,
+    include_hidden: bool = False,
 ) -> dict:
     """Is the student's answer right?
 
@@ -140,7 +144,7 @@ def check_answer(
     typed answer the calculator cannot compare (see the module docstring).
     """
     language = _language(language)
-    unit = assistant.unit(unit_id)
+    unit = assistant.unit(unit_id, include_hidden)
     question, answer, context = question.strip(), answer.strip(), context.strip()
     options = [o.strip() for o in options or []]
     if options and (choice is None or not 0 <= choice < len(options)):
@@ -153,7 +157,7 @@ def check_answer(
     if by_key:
         return by_key
 
-    by_calculator = _check_calculation(question, answer, options, choice)
+    by_calculator = _check_membership(question, options, choice) or _check_calculation(question, answer, options, choice)
     if by_calculator:
         return by_calculator
 
@@ -197,6 +201,26 @@ def check_answer(
     return result
 
 
+def _check_membership(question: str, options: list[str], choice: int | None) -> dict | None:
+    """Decide a true/false "x ∈ {…}" statement exactly, or None if this is not one."""
+    if [o.lower() for o in options] != ["true", "false"]:
+        return None
+    found = set_membership(question)
+    if not found:
+        return None
+    truth, why = found
+    right = 0 if truth else 1
+    return {
+        "correct": choice == right,
+        "hint": "",
+        "explanation": f"{'True' if truth else 'False'}: {why}.",
+        "answer_index": right,
+        "expected": None,
+        "checked_by": "calculator",
+        "sources": [],
+    }
+
+
 def _check_calculation(question: str, answer: str, options: list[str], choice: int | None) -> dict | None:
     """Decide a plain calculation with the calculator, or None if this is not one."""
     expression = asked_expression(question)
@@ -212,11 +236,15 @@ def _check_calculation(question: str, answer: str, options: list[str], choice: i
             return None  # no option, or several, equal the result: let the model read the question
         result.update(correct=matches[0] == choice, answer_index=matches[0])
     else:
-        given = option_value(answer)
-        if given is None:
-            return None
+        given = typed_value(answer)
+        if given is None or _bare(answer) == _bare(expression):
+            return None  # not a number, or the question written again instead of worked out
         result.update(correct=same(given, value), expected=_number(value))
     return result
+
+
+def _bare(text: str) -> str:
+    return re.sub(r"[\s()]", "", text.replace("²", "^2").replace("³", "^3").replace("sqrt", "√"))
 
 
 def _number(value: float) -> str:

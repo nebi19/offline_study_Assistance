@@ -29,9 +29,13 @@ ollama_running() { curl -sf "$OLLAMA_URL/api/tags" >/dev/null 2>&1; }
 ensure_ollama() {
   find_ollama || die "Ollama is not installed. See README → Setup (step 1)."
   if ! ollama_running; then
-    say "Starting Ollama (log: data/ollama.log)"
-    mkdir -p data
-    nohup "$OLLAMA" serve >data/ollama.log 2>&1 &
+    if [ -n "${OLLAMA_MANAGED:-}" ]; then
+      say "Waiting for the Ollama service"  # systemd starts it; a second copy would take its port
+    else
+      say "Starting Ollama (log: data/ollama.log)"
+      mkdir -p data
+      nohup "$OLLAMA" serve >data/ollama.log 2>&1 &
+    fi
     for _ in $(seq 30); do ollama_running && break; sleep 1; done
     ollama_running || die "Ollama did not start; see data/ollama.log"
   fi
